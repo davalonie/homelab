@@ -49,6 +49,19 @@ Comprueba cada tres horas. Para que se ejecute tras reiniciar la VM aunque no ab
 
 Selecciona `COMPOSE_FILE=compose.yaml` en el `.env`. Crea `secrets/` con `install -d -m 700 secrets`, copia el perfil con `install -m 600 /ruta/al/perfil.conf secrets/wg0.conf` y arranca con `docker compose up -d --wait`. Puedes usar otra ruta mediante `MEDIA_WG_FILE`. Usa un túnel completo con `AllowedIPs = 0.0.0.0/0` y un `Endpoint` con IP y puerto. Omite el paso `python3 scripts/vpnbook.py` en esta modalidad. Si habías habilitado el temporizador, desactívalo con `systemctl --user disable --now "$timer"`. [Proveedor WireGuard personalizado en Gluetun](https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/custom.md)
 
+## Intel Quick Sync en Jellyfin
+
+En la VM Debian, comprueba que `ls -l /dev/dri/by-path/` vincula la GPU Intel con `renderD128`. Ejecuta `stat -c 'JELLYFIN_RENDER_GID=%g' /dev/dri/renderD128` y copia la línea que imprime en el `.env` de este stack. Añade `:compose.intel.yaml` al final del valor actual de `COMPOSE_FILE`. Con VPNBook queda `compose.yaml:compose.vpnbook.yaml:compose.intel.yaml` y con WireGuard queda `compose.yaml:compose.intel.yaml`.
+
+Desde `stacks/media/`, aplica el cambio a Jellyfin y comprueba el acceso a los perfiles de vídeo desde el contenedor.
+
+```bash
+docker compose up -d --no-deps jellyfin
+docker compose exec jellyfin /usr/lib/jellyfin-ffmpeg/vainfo --display drm --device /dev/dri/renderD128
+```
+
+En el panel de administración de Jellyfin, abre **Reproducción → Transcodificación**, selecciona **Intel QuickSync (QSV)** y activa la codificación por hardware. Si aparece el campo de dispositivo, usa `/dev/dri/renderD128`. Activa la decodificación para los códecs que `vainfo` muestre con `VAEntrypointVLD`. Para probar la codificación, reproduce un vídeo, baja la calidad para forzar la transcodificación y busca `h264_qsv` o `hevc_qsv` como codificador de salida en el registro FFmpeg de esa reproducción. [Aceleración Intel en Jellyfin](https://jellyfin.org/docs/general/post-install/transcoding/hardware-acceleration/intel/)
+
 ## Acceso privado
 
 Por defecto las interfaces web escuchan en la VM a través de `127.0.0.1`. Para dar acceso a los usuarios, configura `MEDIA_BIND` con la IP privada de la VM, restringe sus puertos 8096 y 5055 al LXC de Caddy en el cortafuegos de Proxmox y publica un nombre HTTPS privado para cada uno. En Jellyfin añade la IP de Caddy en **Redes → Proxies conocidos**. [DNS privado y Caddy](../../docs/tailscale.md) · [Proxy inverso de Jellyfin](https://jellyfin.org/docs/general/post-install/networking/reverse-proxy/)

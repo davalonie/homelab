@@ -1,0 +1,6 @@
+services:
+  jellyfin:
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128:rw
+    group_add:
+      - "${JELLYFIN_RENDER_GID:?Indica en .env el GID del dispositivo renderD128 de la VM}"
