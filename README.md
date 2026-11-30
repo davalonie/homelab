@@ -2,7 +2,7 @@
 
 Proxmox VE aloja LXC independientes para Tailscale (subnet router), Pi-hole, Caddy y Authentik. Un LXC dedicado a observabilidad permite vigilar la VM Debian donde se ejecutan los stacks principales. Authentik utiliza Docker Compose en un LXC no privilegiado.
 
-Los clientes consultan el DNS privado y llegan por Tailscale a Caddy, que termina HTTPS y reenvía cada petición al backend correspondiente. El mapa representa la arquitectura objetivo. La integración de Authentik mediante OpenID Connect se habilita progresivamente en las aplicaciones compatibles.
+Los clientes llegan por el subnet router de Tailscale. Pi-hole resuelve los nombres privados a la IP de Caddy y Caddy termina HTTPS. Los invitados tienen IP estática en `vmbr0` y salen a Internet por el NAT de Proxmox en su adaptador Wi-Fi USB. El mapa representa la arquitectura objetivo. La integración de Authentik mediante OpenID Connect se habilita progresivamente en las aplicaciones compatibles.
 
 ![Mapa del homelab con la entrada VPN, el almacenamiento y los grupos de servicios](Homelab%20completo.png)
 
