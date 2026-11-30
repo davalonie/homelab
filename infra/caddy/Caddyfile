@@ -52,6 +52,16 @@
 		reverse_proxy {$OVERLEAF_UPSTREAM}
 	}
 
+	@grafana host {$GRAFANA_HOST:grafana.invalid}
+	handle @grafana {
+		reverse_proxy {$OBS_LXC_IP:observabilidad.invalid}:3000
+	}
+
+	@kuma host {$KUMA_HOST:kuma.invalid}
+	handle @kuma {
+		reverse_proxy {$OBS_LXC_IP:observabilidad.invalid}:3001
+	}
+
 	handle {
 		respond "Servicio no configurado" 404
 	}

@@ -7,7 +7,7 @@ El LXC de Tailscale tiene `eth0` en `vmbr0`, una IP privada estática y acceso a
 | Paso | Recorrido |
 | --- | --- |
 | Resolver un nombre | Cliente con DNS de Tailscale → subnet router → Pi-hole. El comodín DNS de la zona privada devuelve la IP de Caddy. |
-| Abrir una aplicación | Cliente → Tailscale → subnet router → Caddy por HTTPS → backend por su IP privada en `vmbr0`. Para las aplicaciones de la VM, el último destino está en Debian. Para Grafana será el LXC de observabilidad cuando se active su ruta. |
+| Abrir una aplicación | Cliente → Tailscale → subnet router → Caddy por HTTPS → backend por su IP privada en `vmbr0`. Para las aplicaciones de la VM, el último destino está en Debian. Para Grafana y Uptime Kuma, el destino configurado en la plantilla es el LXC de observabilidad. |
 | Iniciar sesión con OIDC | Si la aplicación lo tiene configurado, el navegador llega a Authentik a través de Caddy y vuelve al callback de la aplicación. El login de los dos usuarios de Armonía queda pendiente de verificación. |
 | Descargar paquetes e imágenes | El LXC sale directamente por la puerta de enlace Proxmox, que aplica NAT en la interfaz Wi-Fi. [Red del nodo](proxmox.md) |
 
@@ -48,18 +48,21 @@ EnvironmentFile=/etc/caddy/.env
 
 Desde un cliente conectado a Tailscale, abre cada nombre por HTTPS y comprueba la confianza del certificado. Para verificar las rutas nuevas, consulta `/alive` en Vaultwarden, `/api/server/ping` en Immich y `/status` en Overleaf. Un nombre sin ruta dentro del comodín, si resuelve a Caddy, devuelve `404 Servicio no configurado`.
 
-## Rutas de observabilidad previstas
+## Grafana y Uptime Kuma
 
-Cuando Grafana y Kuma respondan en la IP privada del LXC, se pueden incorporar estos bloques dentro del sitio wildcard, antes del `handle` final. Define en el entorno privado de Caddy `GRAFANA_HOST` y `KUMA_HOST` con los nombres completos de la zona y `OBS_LXC_IP` con la IP estática del CT. Valida el Caddyfile con el entorno efectivo antes de aplicarlo. Para probar el recorrido desde un cliente autorizado, abre Grafana en `/api/health` y Kuma en `/`. Las métricas y Prometheus se consultan dentro de la red de monitorización.
+El [Caddyfile](../infra/caddy/Caddyfile) incluye dos rutas bajo el certificado comodín. En el archivo de entorno que carga el servicio Caddy, añade o actualiza estas tres variables con los valores de tu red. Conserva las variables y el token existentes. [Ejemplo de entorno](../infra/caddy/.env.example)
 
-```caddyfile
-@grafana host {$GRAFANA_HOST}
-handle @grafana {
-	reverse_proxy {$OBS_LXC_IP}:3000
-}
-
-@kuma host {$KUMA_HOST}
-handle @kuma {
-	reverse_proxy {$OBS_LXC_IP}:3001
-}
+```dotenv
+GRAFANA_HOST=grafana.home.example.org
+KUMA_HOST=kuma.home.example.org
+OBS_LXC_IP=192.0.2.50
 ```
+
+| Nombre HTTPS de ejemplo | Destino HTTP en el LXC | Comprobación desde un cliente autorizado |
+| --- | --- | --- |
+| `grafana.home.example.org` | `OBS_LXC_IP:3000` | Abrir `/api/health` y comprobar que `database` vale `ok`. |
+| `kuma.home.example.org` | `OBS_LXC_IP:3001` | Abrir `/`, iniciar sesión y comprobar que se actualiza el estado de los monitores. |
+
+En el LXC de observabilidad, `OBS_BIND` debe ser su IP privada. En el `.env` del stack, establece `GF_SERVER_ROOT_URL` en la URL HTTPS completa de Grafana, incluida la barra final, para que sus enlaces usen el nombre privado. Aplica el cambio con `docker compose up -d --no-deps --wait grafana`. Prometheus mantiene su puerto 9090 en loopback.
+
+En el LXC de Caddy, comprueba primero que puedes abrir `http://IP_DEL_LXC:3000/api/health` y `http://IP_DEL_LXC:3001/`. Incorpora los dos bloques de la plantilla antes del `handle` genérico del Caddyfile activo. Valida y aplica el archivo con el entorno del servicio siguiendo los pasos anteriores. Caddy reenvía las conexiones WebSocket de las dos aplicaciones. Pi-hole ya resuelve los dos nombres mediante el comodín existente. [Proxy inverso de Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming) · [Grafana detrás de un proxy](https://grafana.com/tutorials/run-grafana-behind-a-proxy/)
