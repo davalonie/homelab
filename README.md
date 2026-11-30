@@ -1,6 +1,6 @@
 # Homelab
 
-Proxmox VE aloja cuatro LXC independientes para Tailscale (subnet router), Pi-hole, Caddy y Authentik. Authentik utiliza Docker Compose en un LXC no privilegiado. Una VM Debian ejecuta los stacks principales de Compose.
+Proxmox VE aloja LXC independientes para Tailscale (subnet router), Pi-hole, Caddy y Authentik. Un LXC dedicado a observabilidad permite vigilar la VM Debian donde se ejecutan los stacks principales. Authentik utiliza Docker Compose en un LXC no privilegiado.
 
 Los clientes consultan el DNS privado y llegan por Tailscale a Caddy, que termina HTTPS y reenvía cada petición al backend correspondiente. El mapa representa la arquitectura objetivo. La integración de Authentik mediante OpenID Connect se habilita progresivamente en las aplicaciones compatibles.
 
@@ -13,6 +13,7 @@ Los clientes consultan el DNS privado y llegan por Tailscale a Caddy, que termin
 | [Immich](stacks/immich/README.md) | Fototeca, aprendizaje automático y almacenamiento de originales. |
 | [Vaultwarden](stacks/vaultwarden/README.md) | Gestor de contraseñas con SQLite y registro privado. |
 | [Overleaf CE+](stacks/overleaf/README.md) | Editor LaTeX colaborativo con MongoDB y Redis. |
+| [Observabilidad](stacks/observabilidad/README.md) | Uptime Kuma, Prometheus y Grafana en un LXC independiente, con métricas del host Proxmox y de la VM Debian. |
 | [Gestión](stacks/gestion/README.md) | Plan de administración, monitorización y almacenamiento compartido. |
 
 Cada stack de aplicaciones incluye su Compose y una guía de arranque. Gestión sigue en planificación. El stack de Música descarga la imagen publicada de Armonía en GHCR. La guía explica el aprovisionamiento y los metadatos opcionales de Last.fm. [Preparación de música y Last.fm](stacks/music/README.md#lastfm)

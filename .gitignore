@@ -1,4 +1,5 @@
 runtime/
+/todo.md
 secrets/
 .env
 .env.*

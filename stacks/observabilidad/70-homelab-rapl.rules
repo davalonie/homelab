@@ -1,0 +1,2 @@
+# Node Exporter en Debian se ejecuta como prometheus. Solo este grupo necesita leer los contadores.
+ACTION=="add|change", SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", TEST=="energy_uj", RUN+="/usr/bin/chgrp prometheus /sys%p/energy_uj", RUN+="/usr/bin/chmod g+r /sys%p/energy_uj"

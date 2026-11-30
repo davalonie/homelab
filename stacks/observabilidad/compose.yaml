@@ -1,0 +1,71 @@
+name: observabilidad
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.12@sha256:8e4b6bef96417ec98a35dc103c99cc64fc229a01e584e56d95d9004d2003c02a
+    ports:
+      - "${OBS_BIND:-127.0.0.1}:3001:3001"
+    volumes:
+      - ${OBS_DATA_DIR:-/srv/homelab/observabilidad}/kuma:/app/data
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    ports:
+      - "127.0.0.1:9090:9090"
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+    volumes:
+      - ${OBS_DATA_DIR:-/srv/homelab/observabilidad}/prometheus:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    ports:
+      - "${OBS_BIND:-127.0.0.1}:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    secrets:
+      - grafana_password
+    volumes:
+      - ${OBS_DATA_DIR:-/srv/homelab/observabilidad}/grafana:/var/lib/grafana
+      - ./grafana/datasource.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./grafana/provider.yaml:/etc/grafana/provisioning/dashboards/homelab.yaml:ro
+      - ./grafana/dashboards:/etc/grafana/homelab-dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+
+secrets:
+  grafana_password:
+    file: ./secrets/grafana_password
+
+configs:
+  prometheus:
+    content: |
+      global:
+        scrape_interval: 15s
+      storage:
+        tsdb:
+          retention:
+            time: 15d
+            size: 4GB
+      scrape_configs:
+        - job_name: node
+          static_configs:
+            - targets: ["${PROXMOX_TARGET:-192.0.2.20:9100}"]
+              labels:
+                host: proxmox
+            - targets: ["${DEBIAN_TARGET:-192.0.2.40:9100}"]
+              labels:
+                host: debian
