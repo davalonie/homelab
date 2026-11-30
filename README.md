@@ -14,8 +14,7 @@ Los clientes llegan por el subnet router de Tailscale. Pi-hole resuelve los nomb
 | [Vaultwarden](stacks/vaultwarden/README.md) | Gestor de contraseñas con SQLite y registro privado. |
 | [Overleaf CE+](stacks/overleaf/README.md) | Editor LaTeX colaborativo con MongoDB y Redis. |
 | [Observabilidad](stacks/observabilidad/README.md) | Uptime Kuma, Prometheus y Grafana en un LXC independiente, con métricas del host Proxmox y de la VM Debian. |
-| [Gestión](stacks/gestion/README.md) | Plan de administración, monitorización y almacenamiento compartido. |
 
-Cada stack de aplicaciones incluye su Compose y una guía de arranque. Gestión sigue en planificación. El stack de Música descarga la imagen publicada de Armonía en GHCR. La guía explica el aprovisionamiento y los metadatos opcionales de Last.fm. [Preparación de música y Last.fm](stacks/music/README.md#lastfm)
+Cada stack de aplicaciones incluye su Compose y una guía de arranque. El stack de Música descarga la imagen publicada de Armonía en GHCR. La guía explica el aprovisionamiento y los metadatos opcionales de Last.fm. [Preparación de música y Last.fm](stacks/music/README.md#lastfm)
 
 La documentación del servidor se organiza por [Proxmox](docs/proxmox.md), [acceso por Tailscale](docs/tailscale.md), [copias](docs/copias.md) y [discos](docs/discos.md). La configuración de este repositorio se distribuye bajo la [licencia MIT](LICENSE).
