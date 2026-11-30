@@ -85,7 +85,18 @@ pct enter "$CTID"
 
 ## Preparar los servicios
 
-Dentro del LXC, instala Docker Engine y el complemento Compose desde el repositorio oficial para la versión de Debian instalada. El campo `configs.content` requiere Compose 2.23.1 o posterior. Instala también `git`, `curl` y `openssl` y coloca el repositorio del homelab en `/opt/homelab`. [Docker en Debian](https://docs.docker.com/engine/install/debian/)
+El mismo LXC reúne observabilidad y gestión. En su copia del repositorio, `stacks/observabilidad` contiene el Compose de Kuma, Prometheus y Grafana. En `stacks/gestion` se planifican las herramientas de administración. [Plan de gestión](../gestion/README.md)
+
+Dentro del LXC, instala Docker Engine y el complemento Compose desde el repositorio oficial para la versión de Debian instalada. El campo `configs.content` requiere Compose 2.23.1 o posterior. Instala también `git`, `curl` y `openssl`. [Docker en Debian](https://docs.docker.com/engine/install/debian/)
+
+Para una instalación nueva, prepara la copia con las dos carpetas dentro del LXC.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse --branch main https://github.com/davalonie/homelab.git /opt/homelab
+git -C /opt/homelab sparse-checkout set stacks/observabilidad stacks/gestion
+```
+
+Si ya tienes la copia con observabilidad, ejecuta `git -C /opt/homelab sparse-checkout add stacks/gestion`. Puedes comprobar la selección con `git -C /opt/homelab sparse-checkout list` y actualizar ambas carpetas con `git -C /opt/homelab pull --ff-only`.
 
 Desde una consola de root **del LXC**, prepara los directorios y la contraseña inicial de Grafana. Los UID 65534 y 472 corresponden a los usuarios de las imágenes de Prometheus y Grafana. El directorio privado `secrets/` protege el archivo que Grafana lee dentro del contenedor.
 

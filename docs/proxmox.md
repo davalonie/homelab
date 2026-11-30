@@ -9,7 +9,7 @@ La instalación reconstruida usa Proxmox VE 9.3.1 sobre Debian 13 (amd64). El mi
 | LXC Caddy | Termina HTTPS y reenvía cada petición al servicio correspondiente. |
 | LXC Authentik | Ejecuta Authentik y PostgreSQL con Docker Compose en un CT no privilegiado. Atiende la autenticación de las aplicaciones que tienen OIDC configurado. |
 | VM Debian | Ejecuta los stacks de Música, Media, Vaultwarden, Immich y Overleaf. |
-| LXC de observabilidad | CT creado para alojar Kuma, Prometheus y Grafana. El Compose está preparado en el repositorio. Quedan por comprobar la red del CT y el despliegue en el nodo. [Guía del stack](../stacks/observabilidad/README.md) |
+| LXC de observabilidad y gestión | En el CT `observabilidad` se trabaja con `stacks/observabilidad` y `stacks/gestion`. Se han comprobado la resolución DNS privada y pública y el arranque de un contenedor Docker. El siguiente despliegue es el de Kuma, Prometheus y Grafana. [Guía del stack](../stacks/observabilidad/README.md) |
 
 ## Cómo sale un invitado a Internet
 
