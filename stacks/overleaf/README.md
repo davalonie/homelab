@@ -16,6 +16,16 @@ MongoDB inicializa el conjunto `overleaf` al arrancar con un directorio vacío. 
 
 Cuando publiques el servicio por HTTPS, ajusta `OVERLEAF_SITE_URL` al origen definitivo y añade `OVERLEAF_SECURE_COOKIE=true` a `.env`. En la prueba HTTP local deja esa variable sin definir.
 
+## Paquetes de LaTeX
+
+La imagen del homelab instala `babel-spanish` y `hyphen-spanish` y regenera el formato de pdfLaTeX para cargar los patrones de separación silábica. Incluye `needspace` para reservar espacio antes de un bloque, además de `float`, `caption`, `listings` y `xcolor`. [Dockerfile del compilador](texlive/Dockerfile)
+
+La imagen también incluye `booktabs` y `colortbl` para tablas, `multitoc` para índices a dos columnas y `pgf` para diagramas TikZ. Para proyectos con BibTeX clásico, sube el archivo `.bib` junto con los `.tex` y las figuras, conservando sus rutas. Al recompilar con pdfLaTeX, `latexmk` ejecuta BibTeX y las pasadas necesarias para resolver las citas. El estilo `alpha` viene con BibTeX.
+
+Compose construye la imagen de Overleaf al ejecutar `docker compose up -d`. Docker reutiliza la capa de TeX Live cuando la imagen base y las instrucciones siguen siendo las mismas. Cada contenedor nuevo incluye los paquetes de esa imagen. Una instalación manual con `docker compose exec` dura hasta que se elimina ese contenedor, porque TeX Live está en `/usr/local/texlive`. Los datos de los proyectos se guardan por separado en los directorios persistentes de Overleaf y MongoDB.
+
+Para añadir otro paquete, inclúyelo en la línea `tlmgr install` del Dockerfile. Para aplicar el cambio a una instalación en marcha, ejecuta `docker compose up -d --build --no-deps --wait sharelatex` desde `stacks/overleaf/` y vuelve a compilar el proyecto. [TeX Live en Overleaf CE](https://docs.overleaf.com/on-premises/installation/upgrading-tex-live)
+
 ## Copia y recuperación
 
 Detén los tres servicios con `docker compose stop`. Copia a otro disco `.env` y todo `OVERLEAF_DATA_DIR`, incluidos `overleaf/` (archivos e historial), `mongo/` (usuarios y proyectos) y `redis/` (estado persistente de edición). Conserva propietarios y permisos. Vuelve a arrancar con `docker compose up -d --wait`.
