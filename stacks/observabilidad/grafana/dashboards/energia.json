@@ -218,6 +218,228 @@
       }
     },
     {
+      "id": 12,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"font-size:16px;font-weight:600;line-height:20px;padding-top:8px\">Mini-PC estimado &nbsp; <span style=\"color:#73BF69\">Margen ${margen:percentencode} %</span></div>"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Potencia media",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Potencia media",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 42
+        }
+      },
+      "description": "Estimación del mini-PC con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+    },
+    {
+      "id": 9,
+      "title": "Energía del periodo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Energía del periodo",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 42
+        }
+      },
+      "description": "Estimación del mini-PC con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+    },
+    {
+      "id": 10,
+      "title": "Coste del periodo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 4,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Coste del periodo",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 42
+        }
+      },
+      "description": "Estimación del mini-PC con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+    },
+    {
+      "id": 11,
+      "title": "Proyección anual",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "Pendiente"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Coste anual proyectado",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 42
+        }
+      },
+      "description": "Proyección de coste con el margen y la tarifa elegidos. Requiere siete días de histórico y al menos el 95 % de las muestras."
+    },
+    {
       "id": 5,
       "title": "Potencia media en 5 minutos",
       "type": "timeseries",
@@ -227,8 +449,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
-        "w": 12,
+        "y": 12,
+        "w": 9,
         "h": 8
       },
       "fieldConfig": {
@@ -263,9 +485,9 @@
         "uid": "homelab-prometheus"
       },
       "gridPos": {
-        "x": 12,
-        "y": 5,
-        "w": 12,
+        "x": 9,
+        "y": 12,
+        "w": 9,
         "h": 8
       },
       "fieldConfig": {
@@ -307,22 +529,23 @@
     },
     {
       "id": 7,
-      "title": "Proyección anual · CPU + DRAM",
+      "title": "Coste anual · CPU y DRAM",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "homelab-prometheus"
       },
       "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 7,
-        "h": 6
+        "x": 18,
+        "y": 12,
+        "w": 6,
+        "h": 8
       },
       "fieldConfig": {
         "defaults": {
           "unit": "currencyEUR",
-          "decimals": 2
+          "decimals": 2,
+          "noValue": "Sin 7 días de datos"
         },
         "overrides": []
       },
@@ -345,125 +568,6 @@
         "graphMode": "none"
       },
       "description": "Potencia media de las últimas 168 h al final del periodo × 8.760 h/año × tarifa / 1.000. Requiere una semana de histórico y al menos el 95 % de las muestras."
-    },
-    {
-      "id": 8,
-      "title": "Mini-PC estimado · margen ${margen} %",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 7,
-        "y": 13,
-        "w": 17,
-        "h": 6
-      },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "A"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "watt"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "B"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "suffix: kWh"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "C"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 4
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "D"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyEUR"
-              },
-              {
-                "id": "decimals",
-                "value": 2
-              }
-            ]
-          }
-        ]
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Potencia media",
-          "instant": true,
-          "range": false
-        },
-        {
-          "refId": "B",
-          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Energía del periodo",
-          "instant": true,
-          "range": false
-        },
-        {
-          "refId": "C",
-          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Coste del periodo",
-          "instant": true,
-          "range": false
-        },
-        {
-          "refId": "D",
-          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Coste anual proyectado",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "colorMode": "none",
-        "wideLayout": false
-      },
-      "description": "Escenario de consumo en el enchufe. Multiplica CPU + DRAM por (1 + margen / 100) para aproximar el resto del equipo y las pérdidas de la fuente. La potencia, la energía y el coste usan el periodo seleccionado. La proyección anual usa la media de siete días con cobertura suficiente."
     }
   ]
 }
