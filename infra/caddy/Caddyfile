@@ -54,6 +54,7 @@
 
 	@grafana host {$GRAFANA_HOST:grafana.invalid}
 	handle @grafana {
+		redir /disponibilidad https://{$KUMA_HOST:kuma.invalid}/ 302
 		reverse_proxy {$OBS_LXC_IP:observabilidad.invalid}:3000
 	}
 

@@ -1,6 +1,92 @@
 # Observabilidad
 
-Uptime Kuma comprueba los servicios y envía los avisos. Prometheus recoge métricas de Node Exporter en Proxmox y en la VM Debian cada 15 segundos. Grafana incluye el panel **Homelab · Proxmox y Debian** con disponibilidad de los exportadores, CPU, memoria, disco, red y potencia RAPL. El despliegue previsto sitúa los tres servicios en un LXC separado de la VM. Una caída del miniPC también detiene el LXC.
+Uptime Kuma comprueba los servicios y envía los avisos. Grafana presenta tres dashboards enlazados. Prometheus consulta Node Exporter en Proxmox y Debian, cAdvisor en la VM y la API de Proxmox a través de PVE Exporter. La VM y el LXC de observabilidad comparten el mismo host físico.
+
+## Actualizar un despliegue existente
+
+### VM Debian con Docker
+
+En la VM que aloja las aplicaciones, guarda `CADVISOR_BIND=IP_PRIVADA_DE_LA_VM` en el `.env` de este directorio. Sustituye el marcador también en la comprobación. El proyecto Compose de cAdvisor es independiente de los stacks de aplicaciones y del LXC. Requiere el Docker Engine del sistema. cAdvisor lee los cgroups y accede a los sockets de Docker y containerd. Limita el acceso al puerto 8085 a la red privada de monitorización.
+
+```bash
+git -C /opt/homelab pull --ff-only
+cd /opt/homelab/stacks/observabilidad
+nano .env
+docker compose -f compose.cadvisor.yaml up -d --wait
+curl -fsS http://IP_PRIVADA_DE_LA_VM:8085/metrics |
+  grep '^container_memory_working_set_bytes{' | grep -E 'name="[^"]+"' | head -5
+```
+
+Si tu clon usa sparse checkout y falta esta carpeta, ejecuta primero `git -C /opt/homelab sparse-checkout add stacks/observabilidad`. Una fila con el nombre de un contenedor confirma que cAdvisor descubre Docker. [cAdvisor](https://github.com/google/cadvisor)
+
+### Nodo Proxmox
+
+Consulta el nombre DNS que figura en el certificado de la API. El ejemplo utiliza la CA interna habitual de Proxmox. Si instalaste un certificado propio en pveproxy, usa su nombre DNS y la CA correspondiente. Prepara un usuario dedicado con el rol de lectura `PVEAuditor` y un token para el exportador. Ejecuta las órdenes de creación de usuario y token una sola vez. Guarda el valor del token para introducirlo en el LXC.
+
+```bash
+openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -ext subjectAltName
+pveum user add monitor@pve
+pveum acl modify / --users monitor@pve --roles PVEAuditor
+pveum user token add monitor@pve grafana --privsep 0
+```
+
+El token hereda los permisos del usuario dedicado. Copia al LXC el certificado público de la CA. Sustituye el ID cuando corresponda.
+
+```bash
+read -rp 'ID del LXC de observabilidad: ' CTID
+pct exec "$CTID" -- install -d -m 700 /opt/homelab/stacks/observabilidad/secrets
+pct push "$CTID" /etc/pve/pve-root-ca.pem /opt/homelab/stacks/observabilidad/secrets/pve_ca.crt
+pct exec "$CTID" -- chmod 444 /opt/homelab/stacks/observabilidad/secrets/pve_ca.crt
+```
+
+### LXC de observabilidad
+
+Actualiza el clon existente. Desde una consola Bash de root en el LXC, guarda el **valor** del token cuando te lo pida. El directorio privado protege el fichero en disco y Compose lo monta en el exportador.
+
+```bash
+git -C /opt/homelab pull --ff-only
+cd /opt/homelab/stacks/observabilidad
+(
+  set -eu
+  umask 077
+  read -rsp 'Valor del token de Proxmox: ' token
+  echo
+  test -n "$token"
+  tmp=$(mktemp secrets/.pve-token.XXXXXX)
+  trap 'rm -f "$tmp"' EXIT
+  printf '%s\n' "$token" > "$tmp"
+  chmod 444 "$tmp"
+  mv "$tmp" secrets/pve_token
+)
+```
+
+Añade estas claves al `.env` **del LXC** junto a las existentes. Usa la IP privada de la VM para cAdvisor. Para la API usa un nombre incluido en el certificado y la IP de Proxmox en el bridge. Compose resuelve ese nombre a esa IP dentro del exportador y verifica el certificado con la CA copiada. El puerto 9221 queda en la red interna del Compose. [PVE Exporter](https://github.com/prometheus-pve/prometheus-pve-exporter)
+
+```dotenv
+CADVISOR_TARGET=192.0.2.40:8085
+COMPOSE_PROFILES=pve
+PVE_API_HOST=proxmox
+PVE_API_IP=192.0.2.20
+```
+
+```bash
+docker compose config --quiet
+docker compose up -d --wait
+curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up'
+```
+
+Espera al menos un minuto para la primera consulta a Proxmox. Deben aparecer dos destinos `node`, uno `cadvisor` y uno `pve` con valor `1`. La sección de Docker necesita muestras de cAdvisor y la tabla de invitados necesita que la API responda. Las instalaciones con solo Node Exporter pueden activar estos dos orígenes por etapas.
+
+### Dashboards y enlace a Kuma
+
+- **Energía** muestra la potencia reciente entre dos lecturas del paquete de CPU y la DRAM, su media y los kWh del periodo, energía diaria y coste. Cambia **Tarifa (€/kWh)** usando un punto decimal. El valor inicial es 0.20. La proyección anual usa 8.760 horas y la potencia media de las últimas 168 horas al final del periodo. Prometheus comprueba que las series se remontan al principio de la semana. Los totales y el coste requieren al menos el 95 % de las muestras previstas con el intervalo de 15 segundos. El precio se aplica solo a la energía de los componentes medidos por RAPL. Los huecos, reinicios y vueltas del contador pueden reducir la precisión.
+- **Proxmox y LXC** conserva el enlace del dashboard anterior. Incluye CPU y memoria del host, espacio de la raíz y de `local-lvm`, red y una tabla de invitados. Usa el selector para seguir la CPU y la RAM de un LXC o de la VM.
+- **Debian y Docker** muestra la RAM **en uso** (`MemTotal − MemAvailable`), la **disponible** y la caché en curvas independientes. Los rankings muestran los cinco contenedores con mayor uso actual de CPU y memoria. El selector sirve para ver el histórico individual. `1 vCPU` equivale a un núcleo ocupado y la RAM de cAdvisor es el *working set*. Para seleccionar el sistema de archivos de los datos, consulta `findmnt -T /srv/homelab` en Debian.
+- **Disponibilidad · Kuma** abre los monitores existentes mediante Caddy. En su LXC, incorpora esta línea al principio de `handle @grafana` y recarga el servicio con su entorno habitual. El destino reutiliza la variable privada del proxy. [Plantilla Caddy](../../infra/caddy/Caddyfile)
+
+```caddyfile
+redir /disponibilidad https://{$KUMA_HOST:kuma.invalid}/ 302
+```
 
 ## Red del LXC en Proxmox
 
@@ -158,9 +244,9 @@ docker compose up -d --wait
 curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="node"}'
 ```
 
-Los dos resultados, `proxmox` y `debian`, deben valer `1`. Si alguno vale `0`, consulta su `lastError` en `http://127.0.0.1:9090/api/v1/targets` desde el LXC y comprueba la dirección y el cortafuegos. En Grafana entra como `admin` con el valor de `secrets/grafana_password` y abre **Dashboards → Homelab · Proxmox y Debian**. La gráfica de potencia comienza al recibir dos muestras. Prometheus conserva hasta 15 días de datos, con un límite de 4 GiB para los bloques más el espacio del registro de escritura y los datos recientes. [Almacenamiento de Prometheus](https://prometheus.io/docs/prometheus/latest/storage/)
+Los dos resultados, `proxmox` y `debian`, deben valer `1`. Si alguno vale `0`, consulta su `lastError` en `http://127.0.0.1:9090/api/v1/targets` desde el LXC y comprueba la dirección y el cortafuegos. En Grafana entra como `admin` con el valor de `secrets/grafana_password` y busca los dashboards con la etiqueta `homelab`. La gráfica de potencia comienza al recibir dos muestras. Prometheus conserva hasta 15 días de datos, con un límite de 4 GiB para los bloques más el espacio del registro de escritura y los datos recientes. [Almacenamiento de Prometheus](https://prometheus.io/docs/prometheus/latest/storage/)
 
 
 ## Ampliaciones pendientes
 
-El Compose actual incluye Kuma, Prometheus y Grafana. Node Exporter se prepara en los dos sistemas que se van a medir. Quedan como propuestas un exportador para la API de Proxmox y cAdvisor para los contenedores de la VM. Alloy y Loki se valorarán para enviar y conservar logs. Grafana Cloud es la opción elegida para vigilancia externa. Quedan por definir el mecanismo de aviso por ausencia de datos y sus credenciales. El OIDC de Grafana también está pendiente.
+Alloy y Loki se valorarán para enviar y conservar logs. Grafana Cloud es la opción elegida para vigilancia externa. Quedan por definir el mecanismo de aviso por ausencia de datos y sus credenciales. El OIDC de Grafana también está pendiente.

@@ -1,6 +1,6 @@
 {
   "uid": "homelab-hosts",
-  "title": "Homelab · Proxmox y Debian",
+  "title": "Homelab · Proxmox y LXC",
   "schemaVersion": 39,
   "timezone": "browser",
   "refresh": "30s",
@@ -8,38 +8,54 @@
     "from": "now-6h",
     "to": "now"
   },
+  "tags": [
+    "homelab"
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "homelab"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Disponibilidad · Kuma",
+      "url": "/disponibilidad",
+      "icon": "external link",
+      "targetBlank": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "invitado",
+        "label": "Invitado",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "homelab-prometheus"
+        },
+        "query": "label_values(pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\"}, name)",
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "options": []
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
-      "title": "Disponibilidad de los exportadores",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "up{job=\"node\"}",
-          "legendFormat": "{{host}}"
-        }
-      ],
-      "description": "1 indica que Prometheus ha recibido las métricas del host. 0 indica un intento fallido."
-    },
-    {
-      "id": 2,
       "title": "CPU en uso",
       "type": "timeseries",
       "datasource": {
@@ -47,56 +63,68 @@
         "uid": "homelab-prometheus"
       },
       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\",host=\"proxmox\",mode=\"idle\"}[$__rate_interval])))",
+          "legendFormat": "CPU",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Memoria del sistema",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
         "x": 12,
         "y": 0,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent"
+          "unit": "suffix: GiB"
         },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{job=\"node\",mode=\"idle\"}[5m])))",
-          "legendFormat": "{{host}}"
+          "expr": "(node_memory_MemTotal_bytes{job=\"node\",host=\"proxmox\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"proxmox\"}) / 1024^3",
+          "legendFormat": "En uso",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "node_memory_MemAvailable_bytes{job=\"node\",host=\"proxmox\"} / 1024^3",
+          "legendFormat": "Disponible",
+          "instant": false,
+          "range": true
         }
-      ]
+      ],
+      "description": "Linux estima la memoria disponible para más aplicaciones. La caché recuperable ya contribuye a esa estimación. Las curvas se leen por separado."
     },
     {
       "id": 3,
-      "title": "Memoria en uso",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=\"node\"} / node_memory_MemTotal_bytes{job=\"node\"})",
-          "legendFormat": "{{host}}"
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "title": "Espacio usado en la raíz",
+      "title": "Tráfico de las interfaces",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -104,37 +132,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 7,
         "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "100 * (1 - node_filesystem_avail_bytes{job=\"node\",mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"node\",mountpoint=\"/\"})",
-          "legendFormat": "{{host}}"
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "title": "Tráfico de red",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 12,
-        "h": 8
+        "h": 7
       },
       "fieldConfig": {
         "defaults": {
@@ -145,19 +145,215 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(node_network_receive_bytes_total{job=\"node\",device=~\"en.*|eth[0-9]+|wl.*\"}[5m])",
-          "legendFormat": "{{host}} · {{device}} · entrada"
+          "expr": "rate(node_network_receive_bytes_total{job=\"node\",host=\"proxmox\",device=~\"en.*|eth[0-9]+|wl.*\"}[$__rate_interval])",
+          "legendFormat": "Entrada · {{device}}",
+          "instant": false,
+          "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(node_network_transmit_bytes_total{job=\"node\",device=~\"en.*|eth[0-9]+|wl.*\"}[5m])",
-          "legendFormat": "{{host}} · {{device}} · salida"
+          "expr": "rate(node_network_transmit_bytes_total{job=\"node\",host=\"proxmox\",device=~\"en.*|eth[0-9]+|wl.*\"}[$__rate_interval])",
+          "legendFormat": "Salida · {{device}}",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Espacio disponible",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: GiB"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_filesystem_avail_bytes{job=\"node\",host=\"proxmox\",mountpoint=\"/\"} / 1024^3",
+          "legendFormat": "Raíz de Proxmox",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "(pve_disk_size_bytes{job=\"pve\",id=~\"storage/.+/local-lvm\"} - pve_disk_usage_bytes{job=\"pve\",id=~\"storage/.+/local-lvm\"}) / 1024^3",
+          "legendFormat": "local-lvm",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Invitados de Proxmox",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Detenido",
+                        "color": "red"
+                      },
+                      "1": {
+                        "text": "En marcha",
+                        "color": "green"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (name) (pve_up{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"})",
+          "legendFormat": "Estado",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (name) (pve_cpu_usage_ratio{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} * 100)",
+          "legendFormat": "CPU",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "expr": "max by (name) (pve_memory_usage_bytes{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3)",
+          "legendFormat": "Memoria",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "expr": "max by (name) (pve_memory_size_bytes{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3)",
+          "legendFormat": "Asignada",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {},
+      "description": "Instantánea de la API. Para la RAM disponible dentro de la VM, abre Debian y Docker.",
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "name",
+            "mode": "outerTabular"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(name|Value #[ABCD])$"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "name": "Invitado",
+              "Value #A": "Estado",
+              "Value #B": "CPU",
+              "Value #C": "RAM usada (GiB)",
+              "Value #D": "RAM asignada (GiB)"
+            }
+          }
         }
       ]
     },
     {
       "id": 6,
-      "title": "Potencia media en 5 minutos",
+      "title": "CPU por invitado",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pve_cpu_usage_ratio{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} * 100",
+          "legendFormat": "{{name}}",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Memoria por invitado",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -165,29 +361,63 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 21,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "watt"
+          "unit": "suffix: GiB"
         },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m])",
-          "legendFormat": "Procesador {{index}}"
+          "expr": "pve_memory_usage_bytes{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3",
+          "legendFormat": "{{name}}",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Recogida de métricas",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"node\",host=\"proxmox\"}",
+          "legendFormat": "Node Exporter · {{host}}",
+          "instant": false,
+          "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m])",
-          "legendFormat": "DRAM {{index}}"
+          "expr": "up{job=\"pve\"}",
+          "legendFormat": "API Proxmox",
+          "instant": false,
+          "range": true
         }
       ],
-      "description": "Potencia estimada por RAPL en el host físico. El consumo en el enchufe incluye otros componentes y las pérdidas de la fuente."
+      "description": "1 indica que Prometheus ha completado la consulta. 0 indica un fallo de recogida."
     }
   ]
 }

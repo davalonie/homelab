@@ -25,6 +25,25 @@ services:
       retries: 8
     restart: unless-stopped
 
+  pve-exporter:
+    image: prompve/prometheus-pve-exporter:3.12.0@sha256:e49466559449074596e762dd09c9a76c9be9b6a1ffacf7bc8ceb827169cb180e
+    profiles: [pve]
+    environment:
+      PVE_USER: ${PVE_USER:-monitor@pve}
+      PVE_TOKEN_NAME: ${PVE_TOKEN_NAME:-grafana}
+      PVE_TOKEN_VALUE_FILE: /run/secrets/pve_token
+      REQUESTS_CA_BUNDLE: /run/secrets/pve_ca
+    extra_hosts:
+      - "${PVE_API_HOST:-pve.invalid}=${PVE_API_IP:-127.0.0.1}"
+    command:
+      - --no-collector.backup-info
+      - --no-collector.qdevice
+      - --no-collector.version
+      - --no-collector.cluster
+      - --no-collector.node
+    secrets: [pve_token, pve_ca]
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     ports:
@@ -48,6 +67,10 @@ services:
     restart: unless-stopped
 
 secrets:
+  pve_token:
+    file: ./secrets/pve_token
+  pve_ca:
+    file: ./secrets/pve_ca.crt
   grafana_password:
     file: ./secrets/grafana_password
 
@@ -70,3 +93,25 @@ configs:
             - targets: ["${DEBIAN_TARGET:-192.0.2.40:9100}"]
               labels:
                 host: debian
+        - job_name: cadvisor
+          static_configs:
+            - targets: ["${CADVISOR_TARGET:-disabled.invalid:8085}"]
+          relabel_configs:
+            - {source_labels: [__address__], regex: 'disabled\.invalid:8085', action: drop}
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: 'container_cpu_usage_seconds_total|container_memory_working_set_bytes'
+              action: keep
+            - {source_labels: [name], regex: '.+', action: keep}
+        - job_name: pve
+          scrape_interval: 60s
+          scrape_timeout: 20s
+          metrics_path: /pve
+          params: {cluster: ["1"], node: ["0"]}
+          static_configs:
+            - targets: ["${PVE_API_HOST:-disabled.invalid}"]
+          relabel_configs:
+            - {source_labels: [__address__], regex: 'disabled\.invalid', action: drop}
+            - {source_labels: [__address__], target_label: __param_target}
+            - {source_labels: [__param_target], target_label: instance}
+            - {target_label: __address__, replacement: 'pve-exporter:9221'}

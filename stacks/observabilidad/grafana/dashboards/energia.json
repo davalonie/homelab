@@ -1,0 +1,338 @@
+{
+  "uid": "homelab-energia",
+  "title": "Homelab · Energía",
+  "schemaVersion": 39,
+  "timezone": "utc",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "tags": [
+    "homelab"
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "homelab"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Disponibilidad · Kuma",
+      "url": "/disponibilidad",
+      "icon": "external link",
+      "targetBlank": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "tarifa",
+        "label": "Tarifa (€/kWh)",
+        "type": "textbox",
+        "query": "0.20",
+        "current": {
+          "text": "0.20",
+          "value": "0.20"
+        },
+        "options": [],
+        "description": "Precio por kWh con punto decimal. Se aplica a todo el periodo."
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Potencia reciente",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(irate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])) + sum(irate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])))",
+          "legendFormat": "CPU + DRAM",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none"
+      },
+      "description": "Media entre las dos últimas muestras, normalmente 15 s. Procesador y DRAM medidos por Intel RAPL. Otros componentes y las pérdidas de la fuente quedan fuera."
+    },
+    {
+      "id": 2,
+      "title": "Potencia media del periodo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
+          "legendFormat": "Media",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Energía del periodo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
+          "legendFormat": "Energía",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none"
+      },
+      "description": "Procesador y DRAM medidos por Intel RAPL. Otros componentes y las pérdidas de la fuente quedan fuera."
+    },
+    {
+      "id": 4,
+      "title": "Coste del periodo",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
+          "legendFormat": "Coste",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Potencia media en 5 minutos",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m]))",
+          "legendFormat": "Procesador",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m]))",
+          "legendFormat": "DRAM",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Energía por día · UTC",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": -1,
+            "fillOpacity": 65,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) >= (0.95 * 86400 / 15)",
+          "legendFormat": "Procesador",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) >= (0.95 * 86400 / 15)",
+          "legendFormat": "DRAM",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        }
+      ],
+      "description": "Cada barra termina a las 00:00 UTC y representa las 24 horas anteriores.",
+      "interval": "1d",
+      "timeFrom": "7d"
+    },
+    {
+      "id": 7,
+      "title": "Proyección anual · CPU + DRAM",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))",
+          "legendFormat": "€/año",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "graphMode": "none"
+      },
+      "description": "Potencia media de las últimas 168 h al final del periodo × 8.760 h/año × tarifa / 1.000. Requiere una semana de histórico y al menos el 95 % de las muestras."
+    }
+  ]
+}
