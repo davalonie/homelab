@@ -218,6 +218,49 @@
       }
     },
     {
+      "id": 13,
+      "title": "Potencia reciente · CPU y DRAM",
+      "description": "Potencia conjunta del procesador y la DRAM entre lecturas de Intel RAPL (normalmente cada 15 s). Cuando un punto agrupa varias lecturas, muestra el mayor valor observado en ese intervalo. Los picos más breves pueden quedar atenuados entre dos lecturas.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 8
+      },
+      "interval": "15s",
+      "maxDataPoints": 1440,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time((sum(irate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])) + sum(irate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])))[$__interval:15s])",
+          "legendFormat": "CPU + DRAM",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "max"
+          ]
+        }
+      }
+    },
+    {
       "id": 5,
       "title": "Potencia media en 5 minutos",
       "type": "timeseries",
@@ -227,7 +270,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 13,
         "w": 9,
         "h": 8
       },
@@ -264,7 +307,7 @@
       },
       "gridPos": {
         "x": 9,
-        "y": 5,
+        "y": 13,
         "w": 9,
         "h": 8
       },
@@ -315,7 +358,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 5,
+        "y": 13,
         "w": 6,
         "h": 8
       },
@@ -354,7 +397,7 @@
       "transparent": true,
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 21,
         "w": 24,
         "h": 2
       },
@@ -373,7 +416,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 23,
         "w": 6,
         "h": 5
       },
@@ -424,7 +467,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 15,
+        "y": 23,
         "w": 6,
         "h": 5
       },
@@ -475,7 +518,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 15,
+        "y": 23,
         "w": 6,
         "h": 5
       },
@@ -527,7 +570,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 15,
+        "y": 23,
         "w": 6,
         "h": 5
       },

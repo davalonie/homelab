@@ -232,7 +232,7 @@ udevadm settle
 curl -fsS http://127.0.0.1:9100/metrics | grep -E '^node_rapl_(package|dram)_joules_total'
 ```
 
-El panel utiliza los nombres de métricas predeterminados del colector `rapl` de Node Exporter. En el M920q deben aparecer las dos series anteriores. La tasa de cambio de julios por segundo durante cinco minutos da la potencia media en vatios. Se muestran el paquete del procesador y la DRAM por separado. Medir en el enchufe incluiría también almacenamiento, ventiladores y pérdidas de la fuente. [Node Exporter](https://github.com/prometheus/node_exporter) · [Contadores de energía de Linux](https://docs.kernel.org/power/powercap/powercap.html)
+El panel utiliza los nombres de métricas predeterminados del colector `rapl` de Node Exporter. En el M920q deben aparecer las dos series anteriores. La gráfica **Potencia reciente · CPU y DRAM** muestra la potencia conjunta entre dos lecturas consecutivas (normalmente 15 s). Al ampliar el rango de tiempo, cada punto conserva el máximo observado en su intervalo. La gráfica de cinco minutos muestra la potencia media del procesador y de la DRAM por separado. Medir en el enchufe incluiría también almacenamiento, ventiladores y pérdidas de la fuente. [Node Exporter](https://github.com/prometheus/node_exporter) · [Contadores de energía de Linux](https://docs.kernel.org/power/powercap/powercap.html)
 
 ## Arranque y comprobación
 
