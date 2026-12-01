@@ -274,7 +274,7 @@
         },
         {
           "refId": "C",
-          "expr": "max by (name) (pve_memory_usage_bytes{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3)",
+          "expr": "max by (name) ((\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3)",
           "legendFormat": "Memoria",
           "instant": true,
           "range": false,
@@ -290,7 +290,7 @@
         }
       ],
       "options": {},
-      "description": "Instantánea de la API. Para la RAM disponible dentro de la VM, abre Debian y Docker.",
+      "description": "RAM usada de la VM docker según Debian (total menos disponible). Proxmox informa de la RAM usada del resto de invitados y de la asignación de cada invitado.",
       "transformations": [
         {
           "id": "joinByField",
@@ -374,12 +374,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "pve_memory_usage_bytes{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3",
+          "expr": "(\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true
         }
-      ]
+      ],
+      "description": "Para la VM docker se usa la memoria total menos la disponible en Debian. La caché recuperable contribuye a la memoria disponible. Para los demás invitados se muestra la medición de Proxmox."
     },
     {
       "id": 8,
