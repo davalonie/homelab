@@ -22,8 +22,8 @@
 		reverse_proxy {$AUTHENTIK_UPSTREAM}
 	}
 
-	@armonia host {$MUSIC_HOST}
-	handle @armonia {
+	@requiem host {$MUSIC_HOST}
+	handle @requiem {
 		reverse_proxy {$MUSIC_UPSTREAM}
 	}
 
