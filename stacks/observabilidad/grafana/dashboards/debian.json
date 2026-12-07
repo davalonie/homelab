@@ -172,14 +172,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(node_network_receive_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|wl.*\"}[$__rate_interval])",
+          "expr": "rate(node_network_receive_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|nic[0-9]+|wl.*\"}[$__rate_interval])",
           "legendFormat": "Entrada · {{device}}",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(node_network_transmit_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|wl.*\"}[$__rate_interval])",
+          "expr": "rate(node_network_transmit_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|nic[0-9]+|wl.*\"}[$__rate_interval])",
           "legendFormat": "Salida · {{device}}",
           "instant": false,
           "range": true
