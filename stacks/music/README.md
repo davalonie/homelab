@@ -1,68 +1,96 @@
 # Stack de música
 
-Armonía sirve la web y la API. Navidrome gestiona las bibliotecas, Aurral las recomendaciones y Koito el historial de cada usuario. Compose publica únicamente Armonía en el puerto local 18400. El acceso del móvil se hace mediante el origen HTTPS privado de la instalación.
+Requiem sirve la web y la API, Navidrome guarda las bibliotecas y Aurral prepara las recomendaciones. Compose solo publica Requiem, en `MUSIC_BIND:MUSIC_PORT`. El móvil entra por el origen HTTPS privado de la instalación.
 
-## Preparar música
+Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La única diferencia es que la imagen de Requiem va fijada también por digest. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v0.9.1/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v0.9.1/docs/authentik.md).
 
-En la VM Debian necesitas Docker Engine, Compose v2 y Python 3.12 con `httpx` y `cryptography` (por ejemplo en un entorno virtual). La imagen publicada de Armonía 0.8.0 es para Linux amd64. El usuario de aprovisionamiento necesita acceso al motor Docker local y a las redes de los contenedores desde la VM. Ejecuta estos pasos desde `stacks/music/`.
+## Instalar
 
-1. Crea el entorno privado con `install -m 600 .env.example .env` en una instalación nueva. Ajusta `MUSIC_UID` y `MUSIC_GID` a los de la cuenta sin privilegios que ejecutará los scripts. Usa `MUSIC_RUNTIME_DIR=./runtime` o una ruta absoluta dedicada fuera del repositorio, en un disco montado y escribible por esa cuenta. Las variables exportadas en la sesión prevalecen sobre el archivo.
-2. Define `MUSIC_PUBLIC_ORIGIN`, `MUSIC_BIND` y `MUSIC_PORT` según el [procedimiento de DNS privado y Caddy](../../docs/tailscale.md). Prepara el acceso al backend desde la red del proxy.
-3. Ejecuta `python scripts/prepare.py`. Los datos quedan en el runtime. Los secretos y el catálogo siguen en `secrets/` y `config/` del proyecto. La preparación conserva los archivos existentes. Custodia una copia separada de `secrets/backup.key`.
-4. Elige los overlays antes de arrancar. El base sirve para producción. Para el cliente móvil puedes añadir `compose.phone.local.yaml`. Si habilitas la pasarela de metadatos, prepara primero la clave de Last.fm y añade `compose.metadata.yaml`. Mantén la selección en `COMPOSE_FILE` del `.env` local (en Linux se separan los nombres con `:`).
+En la VM Debian necesitas Docker Engine y Compose v2. La imagen es para Linux amd64. Ejecuta los pasos desde `stacks/music/`.
 
-```sh
-docker compose config --quiet
-docker compose pull
-docker compose up -d --wait
-python scripts/bootstrap.py --project music-homelab --users user-a user-b
-```
+1. Crea el entorno privado con `install -m 600 .env.example .env`.
+   - Pon en `MUSIC_RUNTIME_DIR` una ruta absoluta en el disco de datos, fuera del repositorio. Ahí van la música, las bases de datos, las claves y la caché. Tiene que estar entera en un mismo sistema de archivos.
+   - Ajusta `MUSIC_UID` y `MUSIC_GID` a la cuenta sin privilegios propietaria de los datos.
+2. Define `MUSIC_PUBLIC_ORIGIN`, `MUSIC_BIND` y `MUSIC_PORT` según el [procedimiento de DNS privado y Caddy](../../docs/tailscale.md).
+3. Elige los overlays en `COMPOSE_FILE`:
+   - `compose.metadata.yaml` para [Last.fm](#lastfm).
+   - `compose.authentik.yaml` para [Authentik](#authentik).
+4. Arranca:
 
-Sustituye los nombres de ejemplo durante el aprovisionamiento. Cada posición corresponde a una instancia de Koito con SQLite, red y credenciales propias. Los identificadores internos `alice`, `bob` y `carol` conservan los montajes y las integraciones existentes. Puedes empezar con una cuenta y repetir el comando con otra al final. Para la tercera, define `COMPOSE_PROFILES=third-user`, ejecuta `docker compose up -d --wait` y añade su nombre al final de la lista. El script conserva las contraseñas en `secrets/bootstrap-users.json` y rechaza cambiar el orden de cuentas ya asignadas. Armonía vincula Aurral al iniciar sesión.
+   ```sh
+   docker compose config --quiet
+   docker compose pull
+   docker compose up -d --wait
+   ```
 
-## Inicio de sesión con Authentik
+   En el primer arranque, el servicio `init` crea las carpetas y las claves técnicas dentro del runtime. No reemplaza nada que ya exista.
+5. Abre el origen HTTPS y crea enseguida la **cuenta de administrador**. Mientras no exista, cualquiera que llegue al servidor puede crearla. Las demás cuentas se crean desde **Más → Ajustes y cuenta → Cuentas**. Cada cuenta tiene su biblioteca privada y su cuenta de Aurral.
 
-Para añadir OIDC a la web y a Android, aprovisiona las cuentas musicales y habilita el overlay opcional. El Compose base sigue utilizando el acceso individual de Navidrome. [Configurar Authentik y vincular cuentas existentes](docs/AUTHENTIK.md)
-
-## Imagen y desarrollo
-
-Compose usa por defecto la misma referencia por versión y digest de `versions.lock`. Deja `MUSIC_IMAGE` vacío para seguir esa selección. En un despliegue anterior revisa el `.env` local y retira la referencia a la imagen compilada de 0.7.0 cuando estés listo para actualizar. [Paquete de Armonía en GHCR](https://github.com/davalonie/armonia/pkgs/container/armonia)
-
-Para desarrollo, clona Armonía y selecciona la revisión de `armonia.source` de `versions.lock`. El overlay usa `../../../armonia/middleware` como contexto y crea la imagen local `armonia:dev`. Puedes ajustar `ARMONIA_BUILD_CONTEXT`, `ARMONIA_COMMIT` y `MUSIC_APP_NAME`. Desde una instalación de desarrollo con sus propios datos:
-
-```sh
-docker compose -f compose.yaml -f compose.dev.yaml up -d --build
-```
+`config/sources.json` es opcional: es el catálogo de fuentes externas, y tienes un ejemplo en `config/sources.example.json`.
 
 ## Last.fm
 
-Crea una cuenta de Last.fm, inicia sesión, registra tu aplicación y copia el campo **API key**. La integración consulta los metadatos con esa clave. El **shared secret** se utiliza para llamadas firmadas y puedes dejarlo en Last.fm. [Registro de aplicaciones](https://www.last.fm/api/account/create) · [Consulta de artistas similares](https://www.last.fm/api/show/artist.getSimilar)
+Crea una cuenta de Last.fm, inicia sesión, registra tu aplicación y copia el campo **API key**. El **shared secret** no hace falta. [Registro de aplicaciones](https://www.last.fm/api/account/create)
 
-Guarda la API key en `secrets/lastfm-api.key`. Puedes introducirla sin eco ni argumentos de terminal con el comando siguiente, después de ejecutar `prepare.py`. Si vas a reutilizar la clave de una instalación anterior, copia directamente el archivo privado con permisos 600 en ese mismo destino. El overlay de metadatos lo monta en Aurral.
-
-```sh
-python -c 'from getpass import getpass; from pathlib import Path; p=Path("secrets/lastfm-api.key"); p.chmod(0o600); p.write_text(getpass("API key de Last.fm: ").strip()+"\n")'
-```
-
-## Audio y metadatos de prueba
-
-Desde `stacks/music/` genera los datos antes de utilizar el overlay del laboratorio.
+Guarda la clave en `secrets/lastfm-api.key`, con permisos 600 y como propietario `MUSIC_UID`. Puedes escribirla sin que se vea en pantalla ni quede en el historial:
 
 ```sh
-python3 tests/fixtures/prepare_audio.py
-docker compose -f compose.yaml -f compose.lab.yaml config --quiet
-docker compose -f compose.yaml -f compose.metadata-test.yaml config --quiet
+install -d -m 700 secrets
+python3 -c 'from getpass import getpass; from pathlib import Path; p=Path("secrets/lastfm-api.key"); p.write_text(getpass("API key de Last.fm: ").strip()+"\n"); p.chmod(0o600)'
 ```
 
-Las rutas siguientes usan el runtime predeterminado. El generador escribe `runtime/fixtures/one.wav`, `two.wav` y `sources.json`. Los archivos WAV son senoidales de 220 y 330 Hz. Cada uno tiene 34 segundos de PCM mono a 16 kHz y 16 bits. El catálogo contiene cuatro entradas que apuntan a esos dos archivos. Puedes volver a generarlos desde cualquier directorio invocando el script por su ruta.
+## Authentik
 
-| Overlay | Script y datos que utiliza |
-| --- | --- |
-| `compose.lab.yaml` | Monta `tests/fixtures/range_server.py` como programa de `fixtures`, y `runtime/fixtures/` en `/fixtures` para servir los WAV. Armonía lee el catálogo montado en `/app/fixtures/sources.json`. |
-| `compose.metadata-test.yaml` | Monta `tests/fixtures/metadata.mjs` en Aurral y lo carga con Node para simular los metadatos externos. |
+Rellena `MUSIC_OIDC_ISSUER`, `MUSIC_OIDC_CLIENT_ID` y, si quieres limitarlo a un grupo, `MUSIC_OIDC_GROUP`. Guarda el secreto del cliente en `secrets/oidc-client-secret`, con permisos 600 y como propietario `MUSIC_UID`.
 
-Los montajes son de solo lectura. Git conserva los tres scripts en `tests/fixtures/` y excluye el directorio `runtime/`.
+En la red `library`, Requiem usa la IP fija `MUSIC_PROXY_IP`. El resto de contenedores toman sus IP de `MUSIC_LIBRARY_IP_RANGE`, que debe quedar dentro de `MUSIC_LIBRARY_SUBNET` y no incluir esa IP fija.
 
-## Operación
+Una identidad de Authentik solo entra si está enlazada a una cuenta. Crea primero la cuenta desde el panel y enlázala una vez:
 
-Las [instrucciones de copias y restauración](docs/MANTENIMIENTO.md), las [pruebas manuales](docs/PRUEBAS_MANUALES.md) y las [comprobaciones de integración](tests/integration/README.md) describen los procedimientos desde este directorio. Consulta también las [recomendaciones por usuario](docs/RECOMENDACIONES_PRIVADAS.md) y la [configuración de seguridad](docs/SEGURIDAD.md).
+```sh
+docker compose exec music python -m tools.bind_oidc --subject UUID_DE_AUTHENTIK --user-id ID_DE_NAVIDROME --username usuario
+```
+
+- El UUID está en la ficha del usuario en Authentik.
+- El ID de Navidrome aparece como `userId` en `/api/me` cuando esa persona entra con su contraseña.
+- El comando pide la contraseña de esa cuenta.
+
+[Configuración completa de Authentik](https://github.com/davalonie/requiem/blob/v0.9.1/docs/authentik.md)
+
+## Actualizar
+
+Para una versión nueva de Requiem, sustituye los `compose*.yaml` por los de su release y fija en `versions.lock` y en `compose.yaml` la versión, el digest de la imagen y el commit. En la VM:
+
+```sh
+git pull --ff-only
+docker compose pull
+docker compose up -d --wait
+```
+
+Antes de actualizar, copia la carpeta `music-app` del runtime: una versión anterior no vuelve a abrir una base de datos ya migrada.
+
+## Pasar de Armonía a Requiem
+
+La estructura de datos de Requiem 0.9 es nueva y no aprovecha la de Armonía, así que es una instalación desde cero.
+
+1. Detén el stack antiguo **antes** de actualizar el repositorio: `docker compose down`. El proyecto antiguo se llama `music-homelab` y el nuevo `requiem-stack`, así que con los archivos nuevos Compose ya no encontraría los contenedores antiguos.
+2. Ejecuta `git pull --ff-only`.
+3. En el `.env`:
+   - Pon un `MUSIC_RUNTIME_DIR` nuevo. El runtime antiguo se queda intacto como copia.
+   - Deja `MUSIC_IMAGE` vacío.
+   - Quita `MUSIC_DISCOVERY_QUARANTINE_FILE` y `COMPOSE_PROFILES`.
+   - En `COMPOSE_FILE`, quita `compose.phone.local.yaml`.
+   - Las demás variables siguen igual.
+4. Arranca con `docker compose up -d --wait` y sigue desde el paso 5 de [Instalar](#instalar).
+
+Cuando todo funcione, puedes borrar el runtime antiguo. También sobran los secretos que ya no se usan: Koito, `credential.key`, `integrations.json`, `bootstrap-users.json`, las claves de Aurral y del gateway, y `backup.key`.
+
+## Copias
+
+Por ahora no hay copias automáticas. Para hacer una a mano:
+
+1. Detén el stack con `docker compose stop`.
+2. Copia `MUSIC_RUNTIME_DIR` conservando los enlaces duros, con `cp -a` o `rsync -aH`. Sin eso, cada canción guardada por varias personas se copiaría varias veces.
+3. Guarda también `.env` y `secrets/`.
+
+Vuelve a arrancar con `docker compose up -d --wait`.

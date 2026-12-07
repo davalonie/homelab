@@ -1,4 +1,7 @@
-name: music-homelab
+# compose.yaml de Requiem 0.9.1 (release v0.9.1). Solo cambia la imagen, fijada también por digest (versions.lock).
+# Requiem's full stack (#24): Requiem, Navidrome and Aurral with published, pinned images. Only Requiem's port is
+# published. Options: docs/installation.md. To build from a checkout add compose.dev.yaml.
+name: requiem-stack
 x-restricted: &restricted
   user: "${MUSIC_UID:-1000}:${MUSIC_GID:-1000}"
   read_only: true
@@ -12,58 +15,52 @@ x-restricted: &restricted
   logging:
     driver: json-file
     options: {max-size: 5m, max-file: "2"}
-x-koito: &koito
-  <<: *restricted
-  image: gabehf/koito:v0.3.2@sha256:3011de405ba2a5c56270928c2b0391add8aa3b3ed68363531b3c64b61f238857
-  healthcheck:
-    test: [CMD, /bin/bash, -c, 'exec 3<>/dev/tcp/127.0.0.1/4110 && printf "GET /apis/web/v1/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && read -t 5 -r line <&3 && [[ "$$line" == *" 200 "* ]]']
-    interval: 30s
-    timeout: 8s
-    retries: 5
-    start_period: 30s
-x-koito-env: &koito-env
-  KOITO_SQLITE_ENABLED: "true"
-  KOITO_LOGIN_GATE: "true"
-  KOITO_DISABLE_MUSICBRAINZ: "true"
-  KOITO_DISABLE_DEEZER: "true"
-  KOITO_DISABLE_COVER_ART_ARCHIVE: "true"
-  KOITO_ENABLE_LBZ_RELAY: "false"
-  KOITO_CONFIG_DIR: /etc/koito
-  KOITO_DEFAULT_PASSWORD_FILE: /run/secrets/koito_password
-  KOITO_LOG_LEVEL: warn
 services:
+  # First start (#19): folders with the configured owner and the technical keys in runtime/keys. It changes nothing
+  # that already exists, so it runs on every `up` and ends at once.
+  init:
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:0.9.1@sha256:a09d84cd63900f06cec0577d1b6fdc8b796655e35a38c43115278d5eedec8b3a}
+    user: "0:0"
+    entrypoint: [python, -m, homelab.setup, /srv]
+    environment:
+      MUSIC_UID: ${MUSIC_UID:-1000}
+      MUSIC_GID: ${MUSIC_GID:-1000}
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - ${MUSIC_RUNTIME_DIR:-./runtime}:/srv
+      - ${MUSIC_DIR:-${MUSIC_RUNTIME_DIR:-./runtime}/music}:/srv/music
   music:
     <<: *restricted
-    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/armonia:0.8.0@sha256:9ba3ad1a5044af4c9f5b1c35e4d115a4c448b83c48a60fb470c7830c303ba5bf}
-    ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-18400}:8000"]
-    networks: [entry, library, recommendations, history_alice, history_bob, history_carol]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:0.9.1@sha256:a09d84cd63900f06cec0577d1b6fdc8b796655e35a38c43115278d5eedec8b3a}
+    ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-8000}:8000"]
+    networks: [entry, library, recommendations]
     environment:
       NAVIDROME_URL: http://navidrome:4533
       MUSIC_DIR: /music
-      ARMONIA_DATA_DIR: /app/data
+      REQUIEM_DATA_DIR: /app/data
       MUSIC_CACHE_DIR: /app/cache
       MUSIC_CACHE_MAX_BYTES: "268435456"
       MUSIC_CACHE_TTL_SECONDS: "86400"
       MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:-}
       MUSIC_COOKIE_SECURE: ${MUSIC_COOKIE_SECURE:-true}
-      MUSIC_SECRET_KEY_FILE: /run/secrets/credential_key
+      MUSIC_KEYS_DIR: /keys
+      MUSIC_AURRAL_URL: http://aurral:3001
       MUSIC_AURRAL_LOGIN_ORIGIN: http://aurral:3001
-      MUSIC_INTEGRATIONS_FILE: /run/secrets/integrations.json
       MUSIC_SOURCES_FILE: /app/config/sources.json
       MUSIC_YOUTUBE_CAPABILITIES: ${MUSIC_YOUTUBE_CAPABILITIES:-}
-      MUSIC_DELETE_USERS: ""
     volumes:
       - ${MUSIC_RUNTIME_DIR:-./runtime}/music-app:/app/data
       - ${MUSIC_RUNTIME_DIR:-./runtime}/cache:/app/cache
-      - ${MUSIC_RUNTIME_DIR:-./runtime}/music:/music
+      - ${MUSIC_DIR:-${MUSIC_RUNTIME_DIR:-./runtime}/music}:/music
+      - ${MUSIC_RUNTIME_DIR:-./runtime}/keys:/keys:ro
       - ./config:/app/config:ro
-    secrets:
-      - credential_key
-      - source: integrations
-        target: integrations.json
-      - koito_alice_token
-      - koito_bob_token
-      - koito_carol_token
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
       interval: 20s
@@ -71,6 +68,8 @@ services:
       retries: 5
   navidrome:
     <<: *restricted
+    depends_on:
+      init: {condition: service_completed_successfully}
     image: deluan/navidrome:0.64.2@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52
     networks: [library]
     environment:
@@ -85,52 +84,38 @@ services:
       ND_SCANSCHEDULE: "@every 1h"
     volumes:
       - ${MUSIC_RUNTIME_DIR:-./runtime}/navidrome:/data
-      - ${MUSIC_RUNTIME_DIR:-./runtime}/music:/music:ro
+      - ${MUSIC_DIR:-${MUSIC_RUNTIME_DIR:-./runtime}/music}:/music:ro
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:4533/ping]
       interval: 30s
       timeout: 5s
       retries: 5
-  koito-alice:
-    <<: *koito
-    networks: [history_alice]
-    environment:
-      <<: *koito-env
-      KOITO_DEFAULT_USERNAME: alice
-      KOITO_ALLOWED_HOSTS: localhost,koito-alice
-    volumes: ["${MUSIC_RUNTIME_DIR:-./runtime}/koito-alice:/etc/koito"]
-    secrets:
-      - source: koito_alice_password
-        target: koito_password
-  koito-bob:
-    <<: *koito
-    networks: [history_bob]
-    environment:
-      <<: *koito-env
-      KOITO_DEFAULT_USERNAME: bob
-      KOITO_ALLOWED_HOSTS: localhost,koito-bob
-    volumes: ["${MUSIC_RUNTIME_DIR:-./runtime}/koito-bob:/etc/koito"]
-    secrets:
-      - source: koito_bob_password
-        target: koito_password
-  koito-carol:
-    <<: *koito
-    profiles: [third-user]
-    networks: [history_carol]
-    environment:
-      <<: *koito-env
-      KOITO_DEFAULT_USERNAME: carol
-      KOITO_ALLOWED_HOSTS: localhost,koito-carol
-    volumes: ["${MUSIC_RUNTIME_DIR:-./runtime}/koito-carol:/etc/koito"]
-    secrets:
-      - source: koito_carol_password
-        target: koito_password
   aurral:
     <<: *restricted
     image: ghcr.io/lklynet/aurral:2.13.0@sha256:75dd06805e3daefd49eb4f91d19f4110f0ef6eb1d2b13e48ae36120d113b48f0
     mem_limit: 1200m
     networks: [recommendations]
-    entrypoint: [/bin/sh, /opt/homelab/aurral-start.sh]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    # Aurral 2.13.0 has no *_FILE variables: its two keys are read from runtime/keys here, never echoed. With
+    # compose.metadata.yaml its outgoing HTTPS goes through Requiem's fixed-domain gateway.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        umask 077
+        AUTH_PASSWORD=$$(cat /keys/aurral-admin.password)
+        AURRAL_API_KEY=$$(cat /keys/aurral.key)
+        export AUTH_PASSWORD AURRAL_API_KEY
+        if [ "$${MUSIC_METADATA_PROXY_ENABLED:-false}" = true ]; then
+          LASTFM_API_KEY=$$(cat /run/secrets/lastfm_api_key)
+          if [ -z "$$LASTFM_API_KEY" ]; then echo 'Metadata is on but the Last.fm API key file is empty.' >&2; exit 1; fi
+          HTTPS_PROXY="http://aurral:$$(cat /keys/metadata-proxy.key)@music:8002"
+          HTTP_PROXY="$$HTTPS_PROXY"
+          export HTTPS_PROXY HTTP_PROXY LASTFM_API_KEY
+        fi
+        exec node --max-semi-space-size=4 backend/server.ts
     environment:
       AURRAL_DATA_DIR: /config
       AUTH_USER: homelab-admin
@@ -139,8 +124,7 @@ services:
       XDG_CACHE_HOME: /tmp/cache
     volumes:
       - ${MUSIC_RUNTIME_DIR:-./runtime}/aurral:/config
-      - ./scripts/aurral-start.sh:/opt/homelab/aurral-start.sh:ro
-    secrets: [aurral_admin_password, aurral_api_key]
+      - ${MUSIC_RUNTIME_DIR:-./runtime}/keys:/keys:ro
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -153,17 +137,3 @@ networks:
   entry: {}
   library: {internal: true}
   recommendations: {internal: true}
-  history_alice: {internal: true}
-  history_bob: {internal: true}
-  history_carol: {internal: true}
-secrets:
-  credential_key: {file: ./secrets/credential.key}
-  integrations: {file: ./secrets/integrations.json, name: music_integrations}
-  koito_alice_password: {file: ./secrets/koito-alice.password}
-  koito_bob_password: {file: ./secrets/koito-bob.password}
-  koito_carol_password: {file: ./secrets/koito-carol.password}
-  koito_alice_token: {file: ./secrets/koito-alice.token}
-  koito_bob_token: {file: ./secrets/koito-bob.token}
-  koito_carol_token: {file: ./secrets/koito-carol.token}
-  aurral_admin_password: {file: ./secrets/aurral-admin.password}
-  aurral_api_key: {file: ./secrets/aurral.key}

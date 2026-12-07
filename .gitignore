@@ -31,7 +31,6 @@ private/
 *.private.yml
 *.private.yaml
 *.local.yaml
-!stacks/music/compose.phone.local.yaml
 *.local.yml
 compose.override.y*ml
 stacks/music/config/*

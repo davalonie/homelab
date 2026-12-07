@@ -8,7 +8,7 @@ El LXC de Tailscale tiene `eth0` en `vmbr0`, una IP privada estática y acceso a
 | --- | --- |
 | Resolver un nombre | Cliente con DNS de Tailscale → subnet router → Pi-hole. El comodín DNS de la zona privada devuelve la IP de Caddy. |
 | Abrir una aplicación | Cliente → Tailscale → subnet router → Caddy por HTTPS → backend por su IP privada en `vmbr0`. Para las aplicaciones de la VM, el último destino está en Debian. Para Grafana y Uptime Kuma, el destino configurado en la plantilla es el LXC de observabilidad. |
-| Iniciar sesión con OIDC | Si la aplicación lo tiene configurado, el navegador llega a Authentik a través de Caddy y vuelve al callback de la aplicación. El login de los dos usuarios de Armonía queda pendiente de verificación. |
+| Iniciar sesión con OIDC | Si la aplicación lo tiene configurado, el navegador llega a Authentik a través de Caddy y vuelve al callback de la aplicación. El login de los dos usuarios de Requiem queda pendiente de verificación. |
 | Descargar paquetes e imágenes | El LXC sale directamente por la puerta de enlace Proxmox, que aplica NAT en la interfaz Wi-Fi. [Red del nodo](proxmox.md) |
 
 En la instalación se activaron MagicDNS y **Override DNS servers**, con Pi-hole como único servidor DNS global y aceptación de DNS en los clientes configurados. Una caída de Pi-hole puede afectar también a sus consultas públicas. El comodín se configuró en `misc.dnsmasq_lines` mediante una regla `address=/<DOMINIO_PRIVADO>/<IP_CADDY>`. Un nombre nuevo de esa zona ya resuelve a Caddy. Para que llegue al backend se configura su ruta en el proxy.
@@ -23,7 +23,7 @@ En el `.env` de cada stack, cambia la variable de escucha de `127.0.0.1` a la IP
 
 | Servicio | Variable de escucha | Puerto por defecto | Configuración de la aplicación |
 | --- | --- | --- | --- |
-| Armonía | `MUSIC_BIND` | 18400 | Ajusta `MUSIC_PUBLIC_ORIGIN` al origen HTTPS y `MUSIC_PORT` al puerto publicado. |
+| Requiem | `MUSIC_BIND` | 18400 | Ajusta `MUSIC_PUBLIC_ORIGIN` al origen HTTPS y `MUSIC_PORT` al puerto publicado. |
 | Jellyfin y Seerr | `MEDIA_BIND` | 8096 y 5055 | Añade la IP del LXC de Caddy a los proxies conocidos de Jellyfin. |
 | Vaultwarden | `VAULTWARDEN_BIND` | 8222 | Pon el origen HTTPS de la bóveda en `VAULTWARDEN_URL`. |
 | Immich | `IMMICH_BIND` | 2283 | Sirve la fototeca en la raíz de su propio subdominio. |
