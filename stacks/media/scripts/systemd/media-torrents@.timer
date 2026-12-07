@@ -1,0 +1,9 @@
+[Unit]
+Description=Revisar cada seis horas los torrents de Media sin título en la biblioteca
+
+[Timer]
+OnCalendar=*-*-* 00/6:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -49,6 +49,22 @@ Comprueba cada tres horas. Para que se ejecute tras reiniciar la VM aunque no ab
 
 Selecciona `COMPOSE_FILE=compose.yaml` en el `.env`. Crea `secrets/` con `install -d -m 700 secrets`, copia el perfil con `install -m 600 /ruta/al/perfil.conf secrets/wg0.conf` y arranca con `docker compose up -d --wait`. Puedes usar otra ruta mediante `MEDIA_WG_FILE`. Usa un túnel completo con `AllowedIPs = 0.0.0.0/0` y un `Endpoint` con IP y puerto. Omite el paso `python3 scripts/vpnbook.py` en esta modalidad. Si habías habilitado el temporizador, desactívalo con `systemctl --user disable --now "$timer"`. [Proveedor WireGuard personalizado en Gluetun](https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/custom.md)
 
+## Compartir y retirar torrents
+
+qBittorrent comparte sin límite global y, si un torrent tiene límite propio, lo detiene al alcanzarlo sin borrarlo. Cada indexador de Prowlarr fija su criterio en **Torrent Settings**, y Prowlarr lo transmite a Radarr y Sonarr. En los públicos, `Seed Ratio` y `Seed Time` a `0` detienen el torrent al completarse. Radarr o Sonarr lo importan y después lo retiran con **Remove Completed**. En los privados, deja ambos campos vacíos para que sigan compartiendo.
+
+Al importar con enlaces duros, compartir no ocupa espacio adicional. Si borras un título de la biblioteca, el torrent conserva la última copia. `scripts/limpiar_torrents.py` retira de qBittorrent, con sus archivos, los torrents de las categorías `movies` y `tv` cuyos archivos ya no tienen otro enlace. Antes espera 96 horas desde que se completan y, en trackers privados, 96 horas compartiendo. También conserva los que Radarr o Sonarr tienen en cola. Necesita la clave de API de qBittorrent (**Opciones → WebUI**) y acceso a Docker. Sin `--aplicar` sólo muestra lo que haría.
+
+```bash
+python3 scripts/limpiar_torrents.py
+install -m 644 scripts/systemd/media-torrents@.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+timer=$(systemd-escape --path --template=media-torrents@.timer "$PWD")
+systemctl --user enable --now "$timer"
+```
+
+Revisa cada seis horas. Como con VPNBook, `loginctl enable-linger "$USER"` lo mantiene activo tras reiniciar la VM.
+
 ## Intel Quick Sync en Jellyfin
 
 En la VM Debian, comprueba que `ls -l /dev/dri/by-path/` vincula la GPU Intel con `renderD128`. Ejecuta `stat -c 'JELLYFIN_RENDER_GID=%g' /dev/dri/renderD128` y copia la línea que imprime en el `.env` de este stack. Añade `:compose.intel.yaml` al final del valor actual de `COMPOSE_FILE`. Con VPNBook queda `compose.yaml:compose.vpnbook.yaml:compose.intel.yaml` y con WireGuard queda `compose.yaml:compose.intel.yaml`.

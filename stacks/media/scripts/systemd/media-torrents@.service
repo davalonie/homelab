@@ -1,0 +1,7 @@
+[Unit]
+Description=Retirar los torrents de Media que ya no están en la biblioteca en %f
+
+[Service]
+Type=oneshot
+WorkingDirectory=%f
+ExecStart=/usr/bin/python3 scripts/limpiar_torrents.py --aplicar
