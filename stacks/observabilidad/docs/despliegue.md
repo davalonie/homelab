@@ -14,7 +14,7 @@ En el equipo de revisión, desde la raíz de un clon que contenga la revisión a
   git archive "${REVISION:?Define el commit revisado}" stacks/observabilidad |
     tar -xf - -C "$destino"
   cd "$destino/stacks/observabilidad"
-  sha256sum grafana/dashboards/*.json opcionales/*.json > SHA256SUMS
+  sha256sum grafana/dashboards/*.json opcionales/*.json colectores/*.py colectores/homelab-* > SHA256SUMS
   printf 'Entrega para transferir por el canal privado de administración: %s\n' "$PWD"
 )
 ```
@@ -35,7 +35,7 @@ curl -fsSG http://127.0.0.1:9090/api/v1/query \
   --data-urlencode 'query=count by(job) (up == 1)'
 ```
 
-Detente si algún paso falla. Espera dos destinos node, uno pve y uno cadvisor. En Grafana comprueba permisos, UID existentes, ausencia de conflictos con las vistas nuevas, ruta de la fuente y el enlace a Kuma. Conserva una exportación privada de cambios manuales si los hubiera. El aprovisionamiento puede sobrescribir ediciones realizadas en la interfaz.
+Detente si algún paso falla. Espera dos destinos node, uno pve y uno cadvisor, además de kuma cuando esté activo. Los tres lectores comparten los destinos node. En Grafana comprueba permisos, UID existentes, ausencia de conflictos con las vistas nuevas, ruta de la fuente y el enlace a Kuma. Conserva una exportación privada de cambios manuales si los hubiera. El aprovisionamiento puede sobrescribir ediciones realizadas en la interfaz.
 
 ## 1. Dashboards principales
 
@@ -69,10 +69,10 @@ El cambio de ficheros en un clon activo deja diferencias de Git intencionadas. R
 ## 2. Integraciones opcionales, una por vez
 
 1. **LXC de observabilidad**. Integra Kuma con el trabajo de abajo. Compara al menos tres intervalos, revisa mantenimiento y caducidad de certificados. No deduzcas disponibilidad de Internet de un enlace físico.
-2. **LXC de RustDesk**. Configura únicamente la fuente agregada de RD Panel y su acceso desde Prometheus. Verifica los nueve indicadores mediante [la guía de integraciones](integraciones.md) antes de incorporar `rustdesk.json`.
-3. **VM Debian y LXC con Docker**. Añade el proyecto real y más familias solo si son necesarias. Haz una prueba en un motor antes de pasar al siguiente. Los LXC de identidad, observabilidad, RustDesk y SQL tienen motores independientes. En un LXC sin acceso apropiado a cgroups, conserva las métricas de PVE. No habilites privilegios adicionales de forma automática.
+2. **Proxmox y LXC de RustDesk**. La instalación revisada usa el [lector local](../colectores/README.md#rd-panel-mediante-el-agente-de-proxmox) desde Proxmox y mantiene cerrado el acceso remoto a las métricas. Contrasta los nueve indicadores y la frescura antes de instalar el JSON generado. No actives el trabajo directo a la vez.
+3. **VM Debian y LXC con Docker**. La VM ya usa el lector para el [catálogo de Compose](../colectores/README.md). Valida cada LXC por separado. Sin E/S inequívoca conserva la vista del invitado en PVE. Si faltan etiquetas Compose, no atribuyas métricas a una réplica hasta disponer de una correspondencia fiable.
 4. **LXC de SQL Server**. Pilota un procedimiento firmado y un exportador en loopback. Valida permisos y presión sobre el motor con la [guía de SQL](integraciones.md). Después añade el trabajo y `sql.json`. En las otras bases empieza por los healthchecks existentes.
-5. **Proxmox**. Evalúa SMART y el directorio textfile del agente. Consulta los [colectores Docker y NVMe](../colectores/README.md). No cambies la regla RAPL si siguen llegando los dos contadores.
+5. **Proxmox**. SMART del NVMe ya está activo mediante [textfile](../colectores/README.md). Contrasta los campos con el disco antes de actualizar la vista. Mantén las reglas y los contadores RAPL.
 6. **LXC de Caddy, Authentik, Tailscale y Pi-hole, y aplicaciones de la VM**. Valida los endpoints localmente según [la tabla de integraciones](integraciones.md). Define uno o dos síntomas por servicio y comprueba el coste antes de añadir más series.
 7. **Registros y alertas**. Ejecuta el piloto en una máquina de pruebas con presupuesto propio. El LXC de monitorización tiene margen limitado. No habilites notificaciones hasta probar la ruta de entrega y el control de acceso.
 
@@ -84,7 +84,14 @@ Para cada vista opcional repite la copia de la fase 1 antes del cambio. Una vez 
   test -d "${respaldo:?}/dashboards"
   case "${vista:?}" in rustdesk|sql|motores|nvme|servicios) ;; *) exit 2 ;; esac
   temporal=$(mktemp grafana/dashboards/.nuevo.XXXXXXXX)
-  install -m 644 "${ENTREGA:?}/opcionales/$vista.json" "$temporal"
+  trap 'rm -f -- "$temporal"' EXIT
+  if [[ $vista == rustdesk ]]; then
+    python3 -B "${ENTREGA:?}/colectores/vista_rdpanel.py" > "$temporal"
+    chmod 644 "$temporal"
+  else
+    install -m 644 "${ENTREGA:?}/opcionales/$vista.json" "$temporal"
+  fi
+  python3 -B -c 'import json,sys; assert json.load(open(sys.argv[1]))["uid"]=="homelab-"+sys.argv[2]' "$temporal" "$vista"
   mv -f "$temporal" "grafana/dashboards/$vista.json"
 )
 ```
@@ -145,7 +152,9 @@ Para revertir incluye `kuma` y `resumen` en la lista de la fase 3. Restaura el C
 
 ### Docker y grupo de Compose
 
-Hoy el selector Grupo usa el prefijo del nombre antes del primer guion. El nombre interno de variable es `proyecto`. No constituye una identificación inequívoca de Compose. Es posible que dos proyectos compartan prefijo. Los nombres sin guion requieren adaptar el filtro. La plantilla existente descarta las etiquetas de contenedor y solo ingiere dos familias.
+La vista Motores Docker usa el catálogo de proyecto y réplica sin modificar cAdvisor. Mantén esta vía para la instalación actual. Las siguientes pruebas con cAdvisor son una alternativa para otro entorno.
+
+En la vista Debian el selector Grupo usa el prefijo del nombre antes del primer guion. El nombre interno de variable es `proyecto`. No constituye una identificación inequívoca de Compose. Es posible que dos proyectos compartan prefijo. Los nombres sin guion requieren adaptar el filtro. La plantilla existente descarta las etiquetas de contenedor y solo ingiere dos familias.
 
 En la **VM Debian**, conserva `--store_container_labels=false`. Prueba [la lista de etiquetas permitidas de cAdvisor](https://github.com/google/cadvisor/blob/master/docs/runtime_options.md) con `--whitelisted_container_labels=com.docker.compose.project`. Antes de modificar el trabajo en Prometheus comprueba que únicamente se expone el proyecto y que el valor coincide con Docker. Revisa la diferencia de series porque cambiar las etiquetas crea nuevas series.
 

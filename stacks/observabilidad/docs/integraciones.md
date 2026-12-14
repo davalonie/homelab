@@ -50,7 +50,11 @@ done
 
 ## B · RustDesk y RD Panel
 
-[RD Panel 0.30.0](https://github.com/bropines/rdpanel/blob/v0.30.0/docs/monitoring.md) ofrece Prometheus en el mismo listener del panel. Se comprobaron en loopback las nueve familias agregadas de [rdpanel.yaml](../propuestas/rdpanel.yaml). Queda pendiente su recogida por Prometheus. No hace falta un exportador ni abrir la API de administración.
+[RD Panel 0.30.0](https://github.com/bropines/rdpanel/blob/v0.30.0/docs/monitoring.md) ofrece Prometheus en el mismo listener del panel. Se comprobaron en loopback las nueve familias agregadas de [rdpanel.yaml](../propuestas/rdpanel.yaml). Prometheus ya las recoge a través del [lector local de Proxmox](../colectores/README.md#rd-panel-mediante-el-agente-de-proxmox) y Node Exporter. La vista usa el JSON generado y controla la antigüedad de cada lectura.
+
+### Alternativa de acceso directo para otras instalaciones
+
+No aplicar a la instalación actual. Esta alternativa exige acceso directo al puerto del panel y usa el JSON estático. No combinar las dos rutas.
 
 En el host Docker de RD Panel, desde `stacks/rustdesk/rdpanel`, añade este fichero privado y revisa cómo se resuelve junto al Compose base. En el `.env` privado define `MONITOR_CIDR` con **una sola IP de origen** de Prometheus y máscara de host. Ten en cuenta la traducción de direcciones. Mantén bloqueado `/metrics` en el proxy externo y desactiva el desglose por equipo también en los ajustes del panel.
 
@@ -254,7 +258,7 @@ En una fase autorizada, monta el fichero de reglas en Prometheus en lectura y a�
 
 | Opción | Coste inicial y criterio para seguir |
 | --- | --- |
-| Métricas nativas B | Sin proceso adicional de exportación. Empieza por 60 s y ≤100 series nuevas por origen. RD Panel propone 9 familias cada 30 s. Cada 100 series a 60 s generan 144 000 muestras/día, además de las series de scrape. Mide el coste de producir y filtrar antes de añadir histogramas. |
+| Métricas nativas B | Sin proceso adicional de exportación. Empieza por 60 s y ≤100 series nuevas por origen. La alternativa directa de RD Panel propone 9 familias cada 30 s. La instalación actual consulta cada minuto y el agente conserva muestras cada 15 s. Cada 100 series a 60 s generan 144 000 muestras/día, además de las series de scrape. Mide el coste de producir y filtrar antes de añadir histogramas. |
 | Exportadores SQL, PostgreSQL, MongoDB, Redis/Valkey | Presupuesto provisional por proceso de 64–128 MiB y 0,1 vCPU media, con scrape cada 60–120 s. Mide también la carga inducida en la base. SQL Exporter usó unos 39,5 MiB de RSS local durante una conexión rechazada. Ese caso devolvió HTTP 500 sin indicadores SQL. No mide una instancia en uso. |
 | Lectores API y copias | Para lectores de aplicaciones, reserva inicial de 32–64 MiB por proceso y hasta 5 s de ejecución cada minuto. El adaptador de copias termina tras cada informe. Ajusta frecuencia y límites tras medir. |
 | Alloy y Loki | En dos pruebas sintéticas locales, la RSS instantánea osciló entre 217,7 y 222,3 MiB en Alloy y entre 126,6 y 128,8 MiB en Loki. No se midió carga sostenida. Presupuesta por separado al menos 1 GiB de RAM y hasta 1 vCPU para el piloto. A 2 eventos/s y 200 B por evento, 72 h suponen unos 99 MiB brutos por emisor, antes de compresión, índice, WAL y compactación. Reserva un disco independiente y mide un ciclo completo. |

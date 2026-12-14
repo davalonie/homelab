@@ -16,7 +16,7 @@ Las tres vistas comparten muestras y rango con sus originales. En la copia tempo
 
 ## Galería por resolución
 
-Hay **diez vistas desplegadas**. Las ocho plantillas base conservan sus UID. El Resumen desplegado incorpora la fila de Kuma con el mismo UID que el original. Disponibilidad y Archivo energético son las dos vistas adicionales. En la tabla, **A** identifica una vista activa, **B** una fuente nativa por habilitar, **C** un exportador adicional y **D** un lector o procesamiento local. Las capturas de las vistas pendientes muestran el diseño de laboratorio. La versión base del Resumen sigue siendo útil para instalar el stack sin Kuma.
+Hay **trece vistas desplegadas**. Las ocho plantillas base conservan sus UID. El Resumen desplegado incorpora la fila de Kuma con el mismo UID que el original. Se añadieron Disponibilidad, Archivo energético, Motores Docker de la VM, Salud NVMe y RD Panel mediante el lector local. Las dos variantes de RustDesk comparten UID y solo se usa una a la vez. En la tabla, **A** identifica una vista activa, **B** una fuente nativa por habilitar, **C** un exportador adicional y **D** un lector o procesamiento local. Las capturas de las vistas pendientes muestran el diseño de laboratorio. La versión base del Resumen sigue siendo útil para instalar el stack sin Kuma.
 
 | Dashboard | Clase | 1366 × 768 | 1920 × 1080 | 2560 × 1440 | 390 × 844 |
 | --- | --- | --- | --- | --- | --- |
@@ -26,15 +26,15 @@ Hay **diez vistas desplegadas**. Las ocho plantillas base conservan sus UID. El 
 | [03 · Invitado](../grafana/dashboards/invitado.json) | A | [1366](capturas/invitado-1366.png) | [1920](capturas/invitado-1920.png) | [2560](capturas/invitado-2560.png) | [390](capturas/invitado-390.png) |
 | [04 · Debian y Docker](../grafana/dashboards/debian.json) | A | [1366](capturas/debian-1366.png) | [1920](capturas/debian-1920.png) | [2560](capturas/debian-2560.png) | [390](capturas/debian-390.png) |
 | [04b · Contenedor](../grafana/dashboards/contenedor.json) | A | [1366](capturas/contenedor-1366.png) | [1920](capturas/contenedor-1920.png) | [2560](capturas/contenedor-2560.png) | [390](capturas/contenedor-390.png) |
-| [04 · Motores Docker](../opcionales/motores.json) | D | [1366](capturas/motores-1366.png) | [1920](capturas/motores-1920.png) | [2560](capturas/motores-2560.png) | [390](capturas/motores-390.png) |
+| [04 · Motores Docker](../opcionales/motores.json) | A | [1366](capturas/motores-1366.png) | [1920](capturas/motores-1920.png) | [2560](capturas/motores-2560.png) | [390](capturas/motores-390.png) |
 | [05 · Energía y temperatura](../grafana/dashboards/energia.json) | A | [1366](capturas/energia-1366.png) | [1920](capturas/energia-1920.png) | [2560](capturas/energia-2560.png) | [390](capturas/energia-390.png) |
 | [05b · Archivo energético](../historico/vista.py) | A | [1366](capturas/historico-1366.png) | [1920](capturas/historico-1920.png) | [2560](capturas/historico-2560.png) | [390](capturas/historico-390.png) |
 | [06 · Red](../grafana/dashboards/red.json) | A | [1366](capturas/red-1366.png) | [1920](capturas/red-1920.png) | [2560](capturas/red-2560.png) | [390](capturas/red-390.png) |
 | [07 · Almacenamiento](../grafana/dashboards/discos.json) | A | [1366](capturas/discos-1366.png) | [1920](capturas/discos-1920.png) | [2560](capturas/discos-2560.png) | [390](capturas/discos-390.png) |
-| [07 · Salud NVMe](../opcionales/nvme.json) | D | [1366](capturas/nvme-1366.png) | [1920](capturas/nvme-1920.png) | [2560](capturas/nvme-2560.png) | [390](capturas/nvme-390.png) |
+| [07 · Salud NVMe](../opcionales/nvme.json) | A | [1366](capturas/nvme-1366.png) | [1920](capturas/nvme-1920.png) | [2560](capturas/nvme-2560.png) | [390](capturas/nvme-390.png) |
 | [08 · SQL Server](../opcionales/sql.json) | C | [1366](capturas/sql-1366.png) | [1920](capturas/sql-1920.png) | [2560](capturas/sql-2560.png) | [390](capturas/sql-390.png) |
-| [09 · RustDesk y RD Panel](../opcionales/rustdesk.json) | B | [1366](capturas/rustdesk-1366.png) | [1920](capturas/rustdesk-1920.png) | [2560](capturas/rustdesk-2560.png) | [390](capturas/rustdesk-390.png) |
-| [09 · RD Panel mediante lector local](../colectores/vista_rdpanel.py) | D | [1366](capturas/rdpanel-local-1366.png) | [1920](capturas/rdpanel-local-1920.png) | [2560](capturas/rdpanel-local-2560.png) | [390](capturas/rdpanel-local-390.png) |
+| [09 · RustDesk por acceso directo, alternativa](../opcionales/rustdesk.json) | B | [1366](capturas/rustdesk-1366.png) | [1920](capturas/rustdesk-1920.png) | [2560](capturas/rustdesk-2560.png) | [390](capturas/rustdesk-390.png) |
+| [09 · RD Panel mediante lector local](../colectores/vista_rdpanel.py) | A | [1366](capturas/rdpanel-local-1366.png) | [1920](capturas/rdpanel-local-1920.png) | [2560](capturas/rdpanel-local-2560.png) | [390](capturas/rdpanel-local-390.png) |
 | [10 · Disponibilidad](../opcionales/kuma.json) | A | [1366](capturas/kuma-1366.png) | [1920](capturas/kuma-1920.png) | [2560](capturas/kuma-2560.png) | [390](capturas/kuma-390.png) |
 | [11 · Aplicaciones y datos](../opcionales/servicios.json) | D | [1366](capturas/servicios-1366.png) | [1920](capturas/servicios-1920.png) | [2560](capturas/servicios-2560.png) | [390](capturas/servicios-390.png) |
 

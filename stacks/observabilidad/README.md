@@ -19,7 +19,7 @@ Empieza en **01 · Homelab**. Comprueba primero la recogida de métricas y el es
 | [Despliegue y recuperación](docs/despliegue.md) | Procedimiento para actualizar dashboards y revertir sin tocar históricos. |
 | [Integraciones](docs/integraciones.md) | SQL Server, RD Panel, aplicaciones, registros y copias. |
 
-El [archivo energético](docs/archivo.md) conserva cierres UTC independientes de la TSDB. La [activación de Kuma](docs/despliegue.md#kuma) incorpora disponibilidad al resumen en una entrega separada. Los [colectores opcionales](colectores/README.md) cubren inventario de motores y NVMe. Consulta el [estado verificado](docs/entrega.md) antes de actualizar la instalación.
+El [archivo energético](docs/archivo.md) conserva cierres UTC independientes de la TSDB. La [activación de Kuma](docs/despliegue.md#kuma) incorpora disponibilidad al resumen en una entrega separada. Los [lectores locales](colectores/README.md) de RD Panel, Docker en Debian y SMART del NVMe ya alimentan sus vistas. En instalaciones nuevas son opcionales. Se habilitan por separado. Consulta el [estado verificado](docs/entrega.md) antes de actualizar la instalación.
 
 En una instalación base el proveedor lee ocho vistas de `grafana/dashboards/`. Usa las tres fuentes de métricas ya existentes, Node Exporter, PVE Exporter y cAdvisor. Las siete vistas de `opcionales/` y las configuraciones de `propuestas/` se activan por separado. La instalación revisada incluye la integración de Kuma y el informe diario. El perfil PVE, los dos Node Exporter y cAdvisor son necesarios para cubrir todas las vistas principales. Sin ellos se verá información parcial.
 

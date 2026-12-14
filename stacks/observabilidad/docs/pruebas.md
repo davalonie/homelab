@@ -5,16 +5,17 @@
 | Comprobación | Resultado |
 | --- | --- |
 | Referencia y estructura | 30 ID originales conservados, incluidas las 14 expresiones de energía. Se verifican UID, variables anteriores, fuente, enlaces internos, separación de opcionales y solapamientos en 24 columnas. [Matriz completa](matriz.md). |
-| Prometheus de producción | Nueve JSON con consultas, incluidos Disponibilidad y el Resumen ampliado. Se evaluaron 205 destinos de panel y 443 peticiones distintas sin errores. Se repitieron 93 consultas de Kuma correctamente tras recibir dos muestras. Las predicciones 13 y 14 de Almacenamiento quedaron vacías porque no se cumplían las condiciones para extrapolar. |
+| Prometheus antes de los tres lectores | Nueve JSON con consultas, incluidos Disponibilidad y el Resumen ampliado. Se evaluaron 205 destinos de panel y 443 peticiones distintas sin errores. Se repitieron 93 consultas de Kuma correctamente tras recibir dos muestras. Las predicciones 13 y 14 de Almacenamiento quedaron vacías porque no se cumplían las condiciones para extrapolar. |
 | Laboratorio | Grafana 13.3.2 y Prometheus 3.16.0. El lote de las 15 plantillas JSON de Git evaluó 303 destinos y 577 peticiones distintas sin errores. Se comprobó aparte el Resumen generado. La muestra normal contiene ocho días de RAPL, por lo que a 14 días faltan los totales protegidos por cobertura. |
 | Energía | [348 pares en 13 escenarios](energia.md), 301 resultados idénticos y 47 ausencias coincidentes. Quince comprobaciones adicionales de cobertura, límites y temperaturas. Se aceptó el 95 % exacto y se rechazó una muestra menos. |
 | Archivo energético | [Restauración aislada](archivo.md) de los contadores privados y comparación del cierre diario con PromQL. El ensayo sintético de 1 830 fechas comprueba exportación, restauración y regeneración sin detalle. El escenario visual independiente usa 1 827 fechas, con huecos y tarifa desconocida. Se abrieron las filas plegadas del archivo. |
 | Temperaturas y RAM | La consulta real conservó el pico de 85 °C de CPU global y núcleo 3 en ventanas de 6 h, 7 d y 30 d. El último rango solo tenía datos parciales. Se repitió el caso con [serie sintética y pasos fijos](energia.md). Playwright mostró 44,4 MiB de 512,0 MiB. Se comprobó la comparativa global con doce invitados simulados. |
 | Aprovisionamiento | La prueba local compara la fuente, UID, títulos, ID de panel y marca de aprovisionamiento por API. Las ocho plantillas base y las siete adicionales se verifican separadamente de los JSON generados. El Archivo energético desplegado es una vista privada sin consultas PromQL. |
-| Playwright | [Galería por resolución](galeria.md) con capturas sintéticas a 1366, 1920, 2560 y 390 px de ancho. Segunda revisión de las diez vistas activas a 1366 × 768 en el laboratorio privado con un corte real anonimizado de 20 minutos, visualizando los últimos 15. Primer panel entre 1,10 y 1,73 s en ese equipo. Las comparativas largas sin datos se comprobaron por separado. Sin recortes de títulos ni errores de consulta. No se publican las imágenes de ese ensayo. |
+| Playwright | [Galería por resolución](galeria.md) con capturas sintéticas a 1366, 1920, 2560 y 390 px de ancho. Segunda revisión de las diez vistas iniciales a 1366 × 768 en el laboratorio privado con un corte real anonimizado de 20 minutos, visualizando los últimos 15. Primer panel entre 1,10 y 1,73 s en ese equipo. Las comparativas largas sin datos se comprobaron por separado. Sin recortes de títulos ni errores de consulta. No se publican las imágenes de ese ensayo. |
 | Navegación | Clic en dos nombres de Proxmox, uno LXC y otro VM, y en una barra Docker. Se comprobaron UID, rango, servidor y contenedor, grupo, selección múltiple, tarifa, margen, URL de Hoy y apertura de Explorar. Los enlaces entre Resumen y Disponibilidad conservaron el intervalo. Una franja de estado abrió el servicio seleccionado. |
 | Kuma | Se comprobó el filtro con dos destinos para el mismo identificador. Se evaluaron dos cronologías de 18 sondas y 361 puntos por sonda, sin duplicados. Las pruebas diferencian cuatro estados de Kuma, error de recogida y ausencia de muestra. La disponibilidad en Grafana comienza con la integración. |
-| Fuentes opcionales | [Docker y NVMe](../colectores/README.md) con casos simulados de salud, límites, reinicio y recreación. [SQL Server](integraciones.md) con 14 métricas sintéticas. [Entradas de aplicaciones](aplicaciones.md) probadas con motores locales de PostgreSQL, MongoDB, Redis, Valkey, Caddy y Navidrome. Los permisos y la carga real de estas fuentes quedan por comprobar. |
+| Lectores activos | [RD Panel, Docker en Debian y SMART](../colectores/README.md). Los trece UID, etiquetas de navegación y definiciones de Grafana coinciden con los ficheros desplegados. Los cinco destinos permanecieron sanos, ambos agentes sin errores textfile y los tres lectores con éxito. |
+| Fuentes opcionales | [SQL Server](integraciones.md) con 14 métricas sintéticas. [Entradas de aplicaciones](aplicaciones.md) probadas con motores locales de PostgreSQL, MongoDB, Redis, Valkey, Caddy y Navidrome. Los permisos y la carga real de estas fuentes quedan por comprobar. |
 | Alertas y registros | Ocho reglas y 32 evaluaciones de promtool. El [piloto de Loki y Alloy](integraciones.md) verificó el enlace a Explore, el filtro y la retención de 72 h con compactación acelerada. Se eliminó físicamente el bloque de 96 h y se conservó el de 1 h. No se enviaron notificaciones. |
 
 El lote real reutiliza expresiones idénticas. Cada consulta GET distinta tiene un límite de 5 s y se deja una pausa de 90 ms. Se evaluaron 15 min, 1 h, 6 h, 24 h, 7 y 14 días. Para 6 h se usó `query_range` en series con paso de cinco minutos y siete puntos diarios más el extremo inicial en el gráfico diario. Para el resto se comprobó el punto final interpolando el rango y los pasos. La prueba del pico térmico usa otras ventanas y pasos. Todas las incidencias se simularon fuera del homelab.
@@ -118,6 +119,35 @@ python3 -B tests/consultas.py --stdin < "${LOTE_PRIVADO:?Ruta del lote en el LXC
 La consulta directa de solo lectura al motor Debian confirmó 22 contenedores de seis proyectos, 20 activos y dos finalizados en ese momento. Los 22 tenían una correspondencia única de proyecto, servicio y réplica. El lector produjo 285 series previstas en memoria, incluidas las de estado de la recogida. Se observó E/S para 20 contenedores y tráfico atribuible en 19. Se evitaron doble conteo y publicación del catálogo. La comprobación de SMART devolvió los siete campos previstos, además de los dos indicadores de recogida que añade el lector. Los otros cuatro motores están en LXC independientes. No se ha habilitado acceso remoto a sus sockets.
 
 En la variante de RD Panel para textfile, la consulta local devolvió nueve valores agregados sin etiquetas en menos de un segundo. Se probaron tres condiciones en Prometheus aislado, lectura válida, fallo y antigüedad de 151 s. Consulta las [capturas, límites y procedimiento de la variante local](../colectores/README.md#rd-panel-mediante-el-agente-de-proxmox). No se cambia el cortafuegos de la interfaz administrativa.
+
+### Comprobación tras el alta
+
+- Se ejecutaron 45 consultas de las tres vistas en Prometheus real. Respondieron las 13 de RustDesk, las 11 de SMART y 19 de las 21 de Docker para la réplica elegida. Faltaban exclusivamente las dos cuotas que el motor no tenía configuradas en esa réplica. Se comprobaron además estado, sonda y disponibilidad de estadísticas para todas las réplicas.
+- Se revisaron las tres vistas a cuatro resoluciones con datos sintéticos. Se repitió la revisión de Docker tras separar «Sin actividad» de «Sin sonda». El ensayo privado a 1366 × 768 se hizo en el laboratorio con series reales anonimizadas desde el alta, en ventanas de 15 minutos. Incluyó las dos variantes de cuotas y una réplica finalizada. El primer panel apareció entre 1,68 y 2,10 s. Las curvas solo cubren el tiempo de recogida. No se hallaron recortes ni errores de consulta. Persistió el 404 de traducción ya descrito.
+- El laboratorio reprodujo las trece vistas con los generadores del Resumen, archivo y RD Panel. Se compararon el orden, los ID, los títulos y las expresiones de panel frente a la API de Grafana. Las 45 consultas de los lectores devolvieron datos en el escenario normal. Se comprobaron 90 casos en los límites de caducidad de 150, 180 y 2100 s. El reloj de la expresión se adelantó sin sacar las muestras de la ventana de consulta.
+
+### Aceptación de cada lector
+
+En el **equipo de pruebas**, desde el stack y con Playwright y Chromium configurados como se indica arriba, ejecuta el escenario sintético normal. Se genera la variante de RustDesk para Node Exporter. La prueba de navegador recorre tres combinaciones de motor, proyecto y servicio y comprueba la consulta de estado que sale de Grafana y los valores que aparecen en la interfaz.
+
+```bash
+KUMA=1 HISTORICO=1 RDPANEL=1 LECTORES=1 tests/laboratorio.sh bash -ec '
+  python3 -B tests/provisioning.py
+  for vista in rustdesk motores nvme; do python3 -B tests/pilotos.py "$vista"; done
+  python3 -B tests/rdpanel.py
+  node tests/pilotos.cjs
+'
+```
+
+Para comprobar una fuente ya instalada, espera dos lecturas del agente y dos rondas del lector antes de interpretar las tasas. En el **LXC de observabilidad** con el clon revisado, desde el stack, elige solo la vista en alta. El siguiente ejemplo usa `rustdesk`. Para los otros pilotos usa `motores` o `nvme`.
+
+```bash
+set -o pipefail
+vista=rustdesk
+python3 -B tests/pilotos.py "$vista" --exportar | python3 -B tests/pilotos.py "$vista" --stdin
+```
+
+El segundo proceso evalúa exclusivamente el lote de confianza recibido por la entrada estándar contra Prometheus en loopback. Fija un instante común, valida antigüedad, lectura de textfile, etiquetas y valores finitos. Rechaza series duplicadas en los indicadores individuales. Contrasta los recuentos de Docker y comprueba el detalle de una réplica activa. Solo admite ausencias justificadas por las series de límites, red o disco. El alta inicial exige un catálogo completo y sondeos correctos. Un fallo obliga a comprobar la fuente antes de publicar la vista. Estos controles puntuales complementan el contraste directo con cada servicio y la inspección visual.
 
 ## Pendiente en producción
 
