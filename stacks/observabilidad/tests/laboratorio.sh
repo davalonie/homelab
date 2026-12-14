@@ -19,6 +19,7 @@ trap limpiar EXIT
 mkdir "$tmp"/{tsdb,dash}
 cp grafana/dashboards/*.json "$tmp/dash/"
 if [[ ${OPCIONALES:-0} == 1 ]]; then cp opcionales/*.json "$tmp/dash/"; fi
+if [[ ${LECTORES:-0} == 1 ]]; then cp opcionales/{motores,nvme}.json "$tmp/dash/"; fi
 if [[ ${KUMA:-0} == 1 ]]; then python3 -B propuestas/activar_kuma.py --salida "$tmp/dash"; fi
 if [[ ${HISTORICO:-0} == 1 ]]; then python3 -B tests/vista.py > "$tmp/dash/historico.json"; fi
 if [[ ${RDPANEL:-0} == 1 ]]; then python3 -B colectores/vista_rdpanel.py > "$tmp/dash/rustdesk.json"; fi

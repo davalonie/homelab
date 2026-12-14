@@ -1,6 +1,7 @@
 """Contrasta lo que Grafana realmente ha aprovisionado en el laboratorio."""
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -13,12 +14,35 @@ def get(path):
         return json.load(r)
 
 
+def estructura(dashboard):
+    return [(p['id'],p['title'],[t.get('expr') for t in p.get('targets',[])])
+            for p in dashboard['panels']]
+
+
 base = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(base))
 esperados = {}
 for carpeta in ['grafana/dashboards']+(['opcionales'] if os.getenv('OPCIONALES')=='1' else []):
     for ruta in (base/carpeta).glob('*.json'):
         d = json.loads(ruta.read_text())
         esperados[d['uid']] = d
+if os.getenv('LECTORES') == '1':
+    for nombre in ('motores','nvme'):
+        d = json.loads((base/'opcionales'/(nombre+'.json')).read_text())
+        esperados[d['uid']] = d
+if os.getenv('RDPANEL') == '1':
+    from colectores.vista_rdpanel import build
+    panel = build()
+    esperados[panel['uid']] = panel
+if os.getenv('KUMA') == '1':
+    from propuestas.activar_kuma import compilar
+    kuma = json.loads((base/'opcionales/kuma.json').read_text())
+    esperados[kuma['uid']] = kuma
+    esperados['homelab-resumen'] = compilar(esperados['homelab-resumen'], kuma)
+if os.getenv('HISTORICO') == '1':
+    from vista import check
+    archivo = check()
+    esperados[archivo['uid']] = archivo
 cargados = {r['uid'] for r in get('search?type=dash-db')}
 if os.getenv('ANTES')=='1':
     cargados -= {'antes-energia','antes-hosts','antes-debian'}
@@ -29,5 +53,5 @@ for uid, d in esperados.items():
     real = get('dashboards/uid/'+uid)
     assert real['meta']['provisioned']
     assert d['title']==real['dashboard']['title']
-    assert {p['id'] for p in d['panels']}=={p['id'] for p in real['dashboard']['panels']}
+    assert estructura(d) == estructura(real['dashboard']), uid
 print(len(esperados),'dashboards provisionados con sus paneles y fuente Prometheus')

@@ -429,7 +429,7 @@
     {
       "id": 8,
       "title": "Salud",
-      "description": "Healthcheck del contenedor. Sin sonda incluye los procesos inactivos.",
+      "description": "Sonda de salud de la réplica. Sin actividad indica que la réplica no está en ejecución. Sin sonda indica un proceso activo sin comprobación configurada.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -438,7 +438,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_docker_health{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "expr": "(((homelab_docker_state{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} != 1) * 0 + 4) or on(motor,proyecto,servicio) (homelab_docker_health{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} + 0)) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
           "legendFormat": "Salud",
           "instant": true,
           "range": false
@@ -474,8 +474,13 @@
                 },
                 "3": {
                   "text": "Sin sonda",
-                  "color": "gray",
+                  "color": "yellow",
                   "index": 3
+                },
+                "4": {
+                  "text": "Sin actividad",
+                  "color": "gray",
+                  "index": 4
                 }
               }
             },
@@ -1100,7 +1105,7 @@
     {
       "id": 16,
       "title": "Salud por réplica",
-      "description": "Historial de las sondas del proyecto. Los huecos indican falta de datos.",
+      "description": "Estado de las sondas del proyecto. Sin actividad agrupa las réplicas fuera de ejecución. Sin sonda solo se aplica a procesos activos. Los huecos indican falta de datos.",
       "type": "state-timeline",
       "datasource": {
         "type": "prometheus",
@@ -1109,7 +1114,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_docker_health{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "expr": "(((homelab_docker_state{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\"} != 1) * 0 + 4) or on(motor,proyecto,servicio) (homelab_docker_health{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\"} + 0)) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
           "legendFormat": "{{servicio}}",
           "instant": false,
           "range": true
@@ -1143,8 +1148,13 @@
                 },
                 "3": {
                   "text": "Sin sonda",
-                  "color": "gray",
+                  "color": "yellow",
                   "index": 3
+                },
+                "4": {
+                  "text": "Sin actividad",
+                  "color": "gray",
+                  "index": 4
                 }
               }
             }
@@ -1356,7 +1366,7 @@
     {
       "id": 20,
       "title": "Lectura de uso",
-      "description": "Lectura de estadísticas de la réplica en ejecución. Algunas familias pueden faltar.",
+      "description": "La lectura de uso solo procede para réplicas en ejecución. Una lectura correcta puede omitir recursos sin datos atribuibles.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1365,7 +1375,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "expr": "(((homelab_docker_state{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} != 1) * 0 + 2) or on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} + 0)) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
           "legendFormat": "Lectura de uso",
           "instant": true,
           "range": false
@@ -1393,6 +1403,11 @@
                   "text": "Correcta",
                   "color": "green",
                   "index": 1
+                },
+                "2": {
+                  "text": "No procede",
+                  "color": "gray",
+                  "index": 2
                 }
               }
             },
