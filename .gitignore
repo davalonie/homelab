@@ -54,3 +54,6 @@ stacks/music/config/*
 *.dump
 *.sql.gz
 *.tar.zst
+
+# Vista privada materializada con cierres energéticos
+/stacks/observabilidad/grafana/dashboards/historico.json

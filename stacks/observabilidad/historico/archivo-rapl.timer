@@ -1,0 +1,10 @@
+[Unit]
+Description=Cerrar energía diaria y recuperar cierres atrasados
+
+[Timer]
+OnCalendar=*-*-* 00:10:00 UTC
+Persistent=true
+Unit=archivo-rapl.service
+
+[Install]
+WantedBy=timers.target

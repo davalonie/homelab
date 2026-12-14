@@ -1,0 +1,29 @@
+[Unit]
+Description=Cierre de energía RAPL y generación de la vista histórica de Grafana
+After=docker.service
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=archivo-rapl
+Group=archivo-rapl
+StateDirectory=rapl
+StateDirectoryMode=0700
+UMask=0077
+ExecStartPre=-+/usr/bin/python3 -IB /opt/rapl/capacidad.py --salida /run/rapl-capacidad.json
+ExecStart=/usr/bin/python3 -EsB /opt/rapl/archivo.py --db /var/lib/rapl/diario.sqlite --cerrar
+ExecStart=/usr/bin/python3 -IB /opt/rapl/vista.py --db /var/lib/rapl/diario.sqlite --salida /var/lib/rapl/historico.json --capacidad /run/rapl-capacidad.json
+ExecStartPost=+/usr/bin/python3 -IB /opt/rapl/publicar.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+TimeoutStartSec=10min
+Restart=on-failure
+RestartSec=5min
+MemoryMax=128M
+Nice=10

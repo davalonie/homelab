@@ -255,18 +255,15 @@ until wget -T 2 -qO /dev/null http://127.0.0.1:9090/-/ready 2>/dev/null; do
   test "$attempts" -lt 300
   sleep 0.1
 done
-while IFS= read -r body; do
-  wget -T 30 -qO- --post-data="$body" http://127.0.0.1:9090/api/v1/query
+while read -r endpoint body; do
+  wget -T 30 -qO- --post-data="$body" "http://127.0.0.1:9090/api/v1/$endpoint"
   echo
 done
 """
 
 
 def run_lab(cases, temp):
-    compose = (STACK / "compose.yaml").read_text().splitlines()
-    image, = [line.split()[1] for line in compose if line.strip().startswith("image: prom/prometheus:")]
-    config, data = temp / "rapl.yml", temp / "rapl.om"
-    config.write_text("storage:\n  tsdb:\n    retention:\n      time: 365d\n")
+    data = temp / "rapl.om"
     requests = []
     with data.open("w") as stream:
         start = 1704067200  # 2024-01-01 UTC
@@ -275,10 +272,26 @@ def run_lab(cases, temp):
             for end, _, old, new, _ in case.queries:
                 for expr in (old, new):
                     if expr is not None:
-                        requests.append(urlencode({"time": start + end, "query": expr}))
+                        requests.append({"time": start + end, "query": expr})
             # Separación mayor que la semana consultada más la ventana de anclaje.
             start += case.seconds + 8 * DAY
         print("# EOF", file=stream)
+    for vector in evaluate(data, requests):
+        if len(vector) > 1:
+            raise AssertionError(f"Se esperaba una única serie o ausencia, llegó {vector}")
+        yield float(vector[0]["value"][1]) if vector else None
+
+
+def evaluate(data, requests):
+    """Ejecuta un lote de consultas exactas y de rango en la misma TSDB desechable."""
+    compose = (STACK / "compose.yaml").read_text().splitlines()
+    image, = [line.split()[1] for line in compose if line.strip().startswith("image: prom/prometheus:")]
+    config = data.parent / "rapl.yml"
+    config.write_text("storage:\n  tsdb:\n    retention:\n      time: 365d\n")
+    batch = []
+    for params in requests:
+        endpoint = "query_range" if "start" in params else "query"
+        batch.append(f"{endpoint} {urlencode(params)}")
     config.chmod(0o644)
     data.chmod(0o644)
     cmd = [
@@ -288,19 +301,17 @@ def run_lab(cases, temp):
         "--entrypoint", "/bin/sh", image, "-ec", LAB,
     ]
     result = subprocess.run(
-        cmd, input="\n".join(requests) + "\n", text=True, stdout=subprocess.PIPE, check=True
+        cmd, input="\n".join(batch) + "\n", text=True, stdout=subprocess.PIPE, check=True
     )
     lines = result.stdout.splitlines()
     if len(lines) != len(requests):
         raise AssertionError(f"Se esperaban {len(requests)} respuestas y llegaron {len(lines)}")
-    for line in lines:
+    for line, params in zip(lines, requests):
         answer = json.loads(line)
-        if answer.get("warnings") or answer["data"]["resultType"] != "vector":
+        kind = "matrix" if "start" in params else "vector"
+        if answer.get("warnings") or answer["data"]["resultType"] != kind:
             raise AssertionError(answer)
-        vector = answer["data"]["result"]
-        if len(vector) > 1:
-            raise AssertionError(f"Se esperaba una única serie o ausencia, llegó {vector}")
-        yield float(vector[0]["value"][1]) if vector else None
+        yield answer["data"]["result"]
 
 
 def main():

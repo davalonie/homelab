@@ -23,7 +23,7 @@ def restore(src, save=None):
         labels = '{job="node",host="proxmox",path="/sys/class/powercap/intel-rapl:0'+(':2' if key=='dram' else '')+'"}'
         for stamp, value in data[key]:
             lines.append((stamp, f'{family}{labels} {float(value)!r} {stamp:.3f}\n'))
-        queries.append(urlencode(dict(time=data['end'],query=family+'[101d]')))
+        queries.append('query '+urlencode(dict(time=data['end'],query=family+'[101d]')))
     image, = [l.split()[1] for l in (STACK/'compose.yaml').read_text().splitlines()
               if l.strip().startswith('image: prom/prometheus:')]
     with tempfile.TemporaryDirectory() as tmp:
