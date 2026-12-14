@@ -1,0 +1,48 @@
+// Solo para eventos normalizados por el emisor. Sustituir los alias en privado.
+loki.source.file "eventos" {
+	targets = [{
+		__path__   = "/var/log/observabilidad/eventos.log",
+		host       = "nodo",
+		tipo       = "vm",
+		invitado   = "servicios",
+		contenedor = "proxy",
+		aplicacion = "caddy",
+	}]
+	forward_to = [loki.process.eventos.receiver]
+}
+
+loki.process "eventos" {
+	stage.match {
+		selector = `{filename=~".+"} !~ "^(info|warn|error) (http_2xx|http_4xx|http_5xx|tiempo_agotado)$"`
+		action   = "drop"
+	}
+
+	stage.regex {
+		expression = "^(?P<nivel>info|warn|error) (?P<evento>http_2xx|http_4xx|http_5xx|tiempo_agotado)$"
+	}
+
+	stage.labels {
+		values = {nivel = ""}
+	}
+
+	stage.label_drop {
+		values = ["filename"]
+	}
+
+	stage.output {
+		source = "evento"
+	}
+
+	stage.limit {
+		rate  = 2
+		burst = 10
+		drop  = true
+	}
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://127.0.0.1:3100/loki/api/v1/push"
+	}
+}

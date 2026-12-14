@@ -1,9 +1,10 @@
 {
   "uid": "homelab-debian",
-  "title": "Homelab · Debian y Docker",
+  "title": "04 · Debian y Docker",
+  "description": "La VM y los contenedores representan dos perspectivas del mismo consumo.",
   "schemaVersion": 39,
   "timezone": "browser",
-  "refresh": "30s",
+  "refresh": "1m",
   "time": {
     "from": "now-6h",
     "to": "now"
@@ -11,37 +12,1107 @@
   "tags": [
     "homelab"
   ],
-  "links": [
+  "panels": [
     {
-      "type": "dashboards",
-      "tags": [
-        "homelab"
+      "id": 10,
+      "title": "CPU en uso",
+      "description": "Tiempo fuera de idle, promediado entre CPU lógicas.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\",host=\"debian\",mode=\"idle\"}[$__rate_interval])))",
+          "legendFormat": "CPU en uso",
+          "instant": true,
+          "range": false
+        }
       ],
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": true
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              },
+              {
+                "value": 80,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "orange"
+              },
+              {
+                "value": 95,
+                "color": "red"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
     },
     {
-      "type": "link",
-      "title": "Disponibilidad · Kuma",
-      "url": "/disponibilidad",
-      "icon": "external link",
-      "targetBlank": true
+      "id": 11,
+      "title": "RAM en uso",
+      "description": "Total menos disponible, en proporción a la RAM del sistema.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"} / (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} > 0))",
+          "legendFormat": "RAM en uso",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              },
+              {
+                "value": 80,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "orange"
+              },
+              {
+                "value": 95,
+                "color": "red"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 12,
+      "title": "Docker · visibles",
+      "description": "Contenedores del grupo con memoria visible.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"} / 1024^3))",
+          "legendFormat": "Docker · visibles",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 13,
+      "title": "Tiempo encendido",
+      "description": "Tiempo desde el arranque del sistema.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time() - node_boot_time_seconds{job=\"node\",host=\"debian\"}) / 3600",
+          "legendFormat": "Tiempo encendido",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: h",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 30,
+      "title": "Consumo del grupo",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 5,
+      "title": "Top 5 · CPU",
+      "description": "Una vCPU equivale a un núcleo ocupado. Se calcula rate antes de sumar.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(5, sum by (instance,name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"}[$__rate_interval])))",
+          "legendFormat": "{{name}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: vCPU",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 2,
+          "min": 0,
+          "links": [
+            {
+              "title": "Analizar contenedor",
+              "url": "/d/homelab-contenedor/vista?from=${__from}&to=${__to}&var-servidor=${__field.labels.instance}&var-contenedor=${__field.labels.name}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "sizing": "auto"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 7,
+      "title": "Top 5 · RAM",
+      "description": "Memoria de trabajo según cAdvisor. No es el límite del contenedor.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(5, sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"} / 1024^3))",
+          "legendFormat": "{{name}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: GiB",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 2,
+          "min": 0,
+          "links": [
+            {
+              "title": "Analizar contenedor",
+              "url": "/d/homelab-contenedor/vista?from=${__from}&to=${__to}&var-servidor=${__field.labels.instance}&var-contenedor=${__field.labels.name}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "sizing": "auto"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 31,
+      "title": "Histórico de la selección",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 6,
+      "title": "CPU por contenedor",
+      "description": "Una vCPU equivale a un núcleo ocupado. Se calcula rate antes de sumar.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance,name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\",name=~\"${contenedor:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{name}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: vCPU",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "links": [
+            {
+              "title": "Analizar contenedor",
+              "url": "/d/homelab-contenedor/vista?from=${__from}&to=${__to}&var-servidor=${__field.labels.instance}&var-contenedor=${__field.labels.name}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 8,
+      "title": "RAM por contenedor",
+      "description": "Memoria de trabajo según cAdvisor. No es el límite del contenedor.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\",name=~\"${contenedor:regex}\"} / 1024^3)",
+          "legendFormat": "{{name}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: GiB",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "links": [
+            {
+              "title": "Analizar contenedor",
+              "url": "/d/homelab-contenedor/vista?from=${__from}&to=${__to}&var-servidor=${__field.labels.instance}&var-contenedor=${__field.labels.name}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 32,
+      "title": "Recursos de Debian",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 1,
+      "title": "CPU en uso",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\",host=\"debian\",mode=\"idle\"}[$__rate_interval])))",
+          "legendFormat": "CPU",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "description": "Media de las vCPU de Debian fuera de idle.",
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600
+    },
+    {
+      "id": 2,
+      "title": "Memoria del sistema",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: GiB",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}) / 1024^3",
+          "legendFormat": "En uso",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"} / 1024^3",
+          "legendFormat": "Disponible",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "node_memory_Cached_bytes{job=\"node\",host=\"debian\"} / 1024^3",
+          "legendFormat": "Caché de páginas",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "description": "Memoria usada, disponible y caché. La caché puede ser recuperable.",
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600
+    },
+    {
+      "id": 3,
+      "title": "Tráfico de las interfaces",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(node_network_receive_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|nic[0-9]+|wl.*\"}[$__rate_interval])",
+          "legendFormat": "Entrada · {{device}}",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(node_network_transmit_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|nic[0-9]+|wl.*\"}[$__rate_interval])",
+          "legendFormat": "Salida · {{device}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "description": "Recepción y transmisión por interfaz de acceso. Se excluyen puentes, veth y túneles.",
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600
+    },
+    {
+      "id": 4,
+      "title": "Espacio disponible por montaje",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: GiB",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_filesystem_avail_bytes{job=\"node\",host=\"debian\",mountpoint=~\"${montaje:regex}\",fstype!~\"tmpfs|devtmpfs|overlay|squashfs|nsfs|ramfs\"} / 1024^3",
+          "legendFormat": "{{mountpoint}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "description": "Selecciona el montaje de los datos. findmnt -T RUTA_DE_DATOS indica cuál es.",
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600
+    },
+    {
+      "id": 14,
+      "title": "Intercambio",
+      "description": "Swap reservada y en uso según el kernel.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_memory_SwapTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_SwapFree_bytes{job=\"node\",host=\"debian\"}",
+          "legendFormat": "Usada",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "node_memory_SwapTotal_bytes{job=\"node\",host=\"debian\"}",
+          "legendFormat": "Total",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Usada"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 9,
+      "title": "Recogida de métricas",
+      "description": "Resultado de cada scrape. Los huecos no equivalen a éxito.",
+      "type": "state-timeline",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"node\",host=\"debian\"}",
+          "legendFormat": "Node Exporter",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "up{job=\"cadvisor\"}",
+          "legendFormat": "cAdvisor",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Caído",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Activo",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 70,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "rowHeight": 0.8,
+        "alignValue": "center",
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      }
     }
   ],
   "templating": {
     "list": [
       {
-        "name": "contenedor",
-        "label": "Contenedor",
+        "name": "servidor",
+        "label": "Servidor",
         "type": "query",
+        "query": "label_values(up{job=\"cadvisor\"}, instance)",
         "datasource": {
           "type": "prometheus",
           "uid": "homelab-prometheus"
         },
-        "query": "label_values(container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\"}, name)",
-        "refresh": 1,
         "sort": 1,
+        "regex": "",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "current": {},
+        "options": [],
+        "description": "Origen de cAdvisor. Las métricas del sistema en Debian se refieren a la VM."
+      },
+      {
+        "name": "proyecto",
+        "label": "Grupo",
+        "type": "query",
+        "query": "label_values(container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\"}, name)",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "homelab-prometheus"
+        },
+        "sort": 1,
+        "regex": "/^([^-]+)-/",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "options": [],
+        "description": "Prefijo de nombre antes del primer guion. No sustituye a la etiqueta oficial de Compose."
+      },
+      {
+        "name": "contenedor",
+        "label": "Contenedor",
+        "type": "query",
+        "query": "label_values(container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"}, name)",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "homelab-prometheus"
+        },
+        "sort": 1,
+        "regex": "",
+        "refresh": 1,
         "multi": true,
         "includeAll": true,
         "allValue": ".*",
@@ -73,312 +1144,41 @@
       }
     ]
   },
-  "panels": [
+  "links": [
     {
-      "id": 1,
-      "title": "CPU en uso",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\",host=\"debian\",mode=\"idle\"}[$__rate_interval])))",
-          "legendFormat": "CPU",
-          "instant": false,
-          "range": true
-        }
-      ]
+      "type": "link",
+      "title": "Resumen",
+      "url": "/d/homelab-resumen/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
     },
     {
-      "id": 2,
-      "title": "Memoria del sistema",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: GiB"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}) / 1024^3",
-          "legendFormat": "En uso",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"} / 1024^3",
-          "legendFormat": "Disponible",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "C",
-          "expr": "node_memory_Cached_bytes{job=\"node\",host=\"debian\"} / 1024^3",
-          "legendFormat": "Caché de páginas",
-          "instant": false,
-          "range": true
-        }
+      "type": "dashboards",
+      "title": "Explorar",
+      "tags": [
+        "homelab"
       ],
-      "description": "Linux estima la memoria disponible para más aplicaciones. La caché recuperable ya contribuye a esa estimación. Las curvas se leen por separado."
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true
     },
     {
-      "id": 3,
-      "title": "Tráfico de las interfaces",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 7,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(node_network_receive_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|nic[0-9]+|wl.*\"}[$__rate_interval])",
-          "legendFormat": "Entrada · {{device}}",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "rate(node_network_transmit_bytes_total{job=\"node\",host=\"debian\",device=~\"en.*|eth[0-9]+|nic[0-9]+|wl.*\"}[$__rate_interval])",
-          "legendFormat": "Salida · {{device}}",
-          "instant": false,
-          "range": true
-        }
-      ]
+      "type": "link",
+      "title": "Discos",
+      "url": "/d/homelab-discos/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
     },
     {
-      "id": 4,
-      "title": "Espacio disponible por montaje",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: GiB"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "node_filesystem_avail_bytes{job=\"node\",host=\"debian\",mountpoint=~\"${montaje:regex}\",fstype!~\"tmpfs|devtmpfs|overlay|squashfs|nsfs|ramfs\"} / 1024^3",
-          "legendFormat": "{{mountpoint}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "description": "Selecciona el montaje de los datos. findmnt -T RUTA_DE_DATOS indica cuál es."
-    },
-    {
-      "id": 5,
-      "title": "Top 5 por CPU ahora",
-      "type": "bargauge",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: vCPU"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name!=\"\"}[$__rate_interval])))",
-          "legendFormat": "{{name}}",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {},
-      "description": "1 vCPU equivale a un núcleo ocupado."
-    },
-    {
-      "id": 6,
-      "title": "CPU por contenedor",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: vCPU"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",name!=\"\",name=~\"${contenedor:regex}\"}[$__rate_interval]))",
-          "legendFormat": "{{name}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "description": "1 vCPU equivale a un núcleo ocupado."
-    },
-    {
-      "id": 7,
-      "title": "Top 5 por RAM ahora",
-      "type": "bargauge",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 14,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: GiB"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(5, sum by (name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\"}) / 1024^3)",
-          "legendFormat": "{{name}}",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {},
-      "description": "Working set de cAdvisor. Descuenta la caché de archivos inactiva y puede incluir caché activa."
-    },
-    {
-      "id": 8,
-      "title": "RAM por contenedor",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 21,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: GiB"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",name=~\"${contenedor:regex}\"}) / 1024^3",
-          "legendFormat": "{{name}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "description": "Working set de cAdvisor. Descuenta la caché de archivos inactiva y puede incluir caché activa."
-    },
-    {
-      "id": 9,
-      "title": "Recogida de métricas",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 29,
-        "w": 12,
-        "h": 6
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "up{job=\"node\",host=\"debian\"}",
-          "legendFormat": "Node Exporter",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "up{job=\"cadvisor\"}",
-          "legendFormat": "cAdvisor",
-          "instant": false,
-          "range": true
-        }
-      ]
+      "type": "link",
+      "title": "Disponibilidad · Kuma",
+      "url": "/disponibilidad",
+      "icon": "external link",
+      "targetBlank": true
     }
   ]
 }

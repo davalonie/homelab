@@ -1,0 +1,33 @@
+rule_files: [alertas.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="cadvisor"}'
+        values: '0x6 1x10'
+      - series: 'node_hwmon_temp_celsius{job="node",host="proxmox",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '55 94 99 100 100 70'
+      - series: 'node_hwmon_temp_crit_celsius{job="node",host="proxmox",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '100x5'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: RecogidaInterrumpida
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: RecogidaInterrumpida
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: cadvisor}
+            exp_annotations:
+              summary: "Falla la recogida de cadvisor desde hace cinco minutos"
+      - eval_time: 8m
+        alertname: RecogidaInterrumpida
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: TemperaturaCritica
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: TemperaturaCritica
+        exp_alerts:
+          - exp_labels: {nivel: critico, job: node, host: proxmox, chip: platform_coretemp_0, sensor: temp1}
+            exp_annotations:
+              summary: "El sensor compuesto o el paquete alcanza el umbral crítico del kernel"

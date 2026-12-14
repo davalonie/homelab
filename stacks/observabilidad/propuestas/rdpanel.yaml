@@ -1,0 +1,14 @@
+# Solo para probar, incorporar el elemento de scrape_configs al Prometheus existente.
+scrape_configs:
+  - job_name: rustdesk-panel
+    scrape_interval: 30s
+    scrape_timeout: 5s
+    static_configs:
+      - targets: ["rdpanel.example.invalid:21114"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'rdpanel_(hbbs_(up|poll_errors_total)|hbbr_(usage_up|usage_errors_total|relay_(sessions|active_bytes|bandwidth_bits_per_second))|presence_(known_devices|online_devices))'
+        action: keep
+      # Las nueve familias verificadas carecen de etiquetas de aplicación.
+      - action: labelkeep
+        regex: '__name__|job|instance'

@@ -22,7 +22,13 @@ Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar l
 | [RustDesk](stacks/rustdesk/README.md) | Servidor de ID y relay, con una variante de [RD Panel](stacks/rustdesk/rdpanel/README.md). |
 | [SQL Server](stacks/sqlserver/README.md) | Entorno de desarrollo con volumen persistente. |
 | [Overleaf CE+](stacks/overleaf/README.md) | Edición colaborativa de documentos LaTeX. |
-| [Observabilidad](stacks/observabilidad/README.md) | Uptime Kuma, Prometheus y Grafana. |
+| [Observabilidad](stacks/observabilidad/README.md) | Centro de control con Grafana, Prometheus, Uptime Kuma y energía Intel RAPL. |
+
+## Centro de control
+
+Los [ocho dashboards principales](stacks/observabilidad/docs/galeria.md) conectan el resumen con el nodo físico, los invitados, los contenedores, la red, el almacenamiento y la energía. La galería usa datos sintéticos. Las vistas de SQL Server, RustDesk, disponibilidad y copias requieren integraciones opcionales y se mantienen fuera del provisioning.
+
+[Entrega](stacks/observabilidad/docs/entrega.md) · [Auditoría](stacks/observabilidad/docs/auditoria.md) · [Conservación de paneles](stacks/observabilidad/docs/matriz.md) · [Pruebas](stacks/observabilidad/docs/pruebas.md) · [Despliegue por fases y reversión](stacks/observabilidad/docs/despliegue.md)
 
 ## Empezar
 

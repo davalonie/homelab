@@ -1,0 +1,24 @@
+# Solo como trabajo adicional en la red privada de Compose.
+# Sustituir en privado los identificadores de ejemplo y los alias, uno por sonda.
+scrape_configs:
+  - job_name: kuma
+    scrape_interval: 60s
+    scrape_timeout: 8s
+    basic_auth:
+      username: ""
+      password_file: /run/secrets/kuma_metrics
+    static_configs:
+      - targets: ["uptime-kuma:3001"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'monitor_(status|response_time|cert_days_remaining|cert_is_valid)'
+        action: keep
+      - target_label: servicio
+        replacement: "pendiente"
+      - {source_labels: [monitor_id], regex: '1', target_label: servicio, replacement: 'Jellyfin'}
+      - {source_labels: [monitor_id], regex: '2', target_label: servicio, replacement: 'Immich'}
+      - {source_labels: [monitor_id], regex: '3', target_label: servicio, replacement: 'SQL Server'}
+      - {source_labels: [monitor_id], regex: '4', target_label: servicio, replacement: 'RD Panel'}
+      - {source_labels: [servicio], regex: 'pendiente', action: drop}
+      - action: labelkeep
+        regex: '__name__|job|instance|servicio|monitor_id'

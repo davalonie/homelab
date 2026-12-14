@@ -2,7 +2,28 @@
 
 Uptime Kuma comprueba la disponibilidad de los servicios. Prometheus recoge métricas y Grafana las presenta en paneles. Puedes añadir cAdvisor para contenedores y PVE Exporter para Proxmox. Para una instalación nueva empieza por [preparar los servicios](#preparar-los-servicios).
 
-## Actualizar un despliegue existente
+## Centro de control
+
+Empieza en **01 · Homelab**. Comprueba primero la recogida de métricas y el estado de los invitados. Abre Kuma para contrastar la experiencia de los clientes. Pulsa un nombre de Proxmox o una barra de Docker para investigar el recurso sin perder el intervalo. El botón **Explorar** descubre las vistas por etiqueta.
+
+[![Resumen de Grafana con datos sintéticos](docs/capturas/resumen-1366.png)](docs/galeria.md)
+
+| Guía | Contenido |
+| --- | --- |
+| [Entrega](docs/entrega.md) | Progreso, alcance y lista de archivos. |
+| [Auditoría](docs/auditoria.md) | Inventario público agregado, versiones, límites y presupuesto. |
+| [Galería](docs/galeria.md) | Doce vistas, comparación visual, dependencias y comprobaciones. |
+| [Matriz de conservación](docs/matriz.md) | Referencia Git, paneles, variables, PromQL original y familias actuales. |
+| [Energía](docs/energia.md) | Medición, estimación, cobertura, umbrales y regresión numérica. |
+| [Pruebas](docs/pruebas.md) | Resultados, laboratorio reproducible y revisión de privacidad. |
+| [Despliegue y recuperación](docs/despliegue.md) | Procedimiento para actualizar dashboards y revertir sin tocar históricos. |
+| [Integraciones](docs/integraciones.md) | SQL Server, RD Panel, aplicaciones, registros y copias. |
+
+El proveedor lee ocho vistas de `grafana/dashboards/`. Usa las tres fuentes de métricas ya existentes, Node Exporter, PVE Exporter y cAdvisor. Las cuatro vistas de `opcionales/` y las configuraciones de `propuestas/` permanecen fuera del despliegue. El perfil PVE, los dos Node Exporter y cAdvisor son necesarios para cubrir todas las vistas principales. Sin ellos se verá información parcial.
+
+**Si ya tienes el stack operativo y solo vas a actualizar los dashboards**, sigue [la guía de despliegue](docs/despliegue.md). Los comandos siguientes corresponden al alta de componentes de infraestructura. Un pull en el clon montado puede actualizar Grafana de inmediato.
+
+## Añadir exportadores a un despliegue existente
 
 ### VM Debian con Docker
 
@@ -79,8 +100,8 @@ Espera al menos un minuto para la primera consulta a Proxmox. Deben aparecer dos
 
 ### Dashboards y enlace a Kuma
 
-- **Energía** muestra la potencia reciente entre dos lecturas del paquete de CPU y la DRAM, su media y los kWh del periodo, energía diaria y coste. Cambia **Tarifa (€/kWh)** usando un punto decimal. El valor inicial es 0.20. La proyección anual usa 8.760 horas y la potencia media de las últimas 168 horas al final del periodo. Prometheus comprueba que las series se remontan al principio de la semana. Los totales y el coste requieren al menos el 95 % de las muestras previstas con el intervalo de 15 segundos. La sección **Servidor estimado** aplica un **Margen del servidor (%)** editable (10 % inicial) a las lecturas de CPU y DRAM para aproximar discos, ventiladores, otros componentes y pérdidas de la fuente. Sus cuatro tarjetas muestran potencia media, energía del periodo, coste del periodo y proyección anual. Con margen 0 se obtienen las cifras de CPU y DRAM. Los huecos, reinicios y vueltas del contador pueden reducir la precisión.
-- **Proxmox y LXC** conserva el enlace del dashboard anterior. Incluye CPU y memoria del host, espacio de la raíz y de `local-lvm`, red y una tabla de invitados. Usa el selector para seguir la CPU y la RAM de un LXC o de la VM.
+- **Energía** muestra la potencia reciente entre dos lecturas del paquete de CPU y la DRAM, su media y los kWh del periodo, energía diaria y coste. Cambia **Tarifa (€/kWh)** usando un punto decimal. El valor inicial es 0.20. La proyección anual usa 8.760 horas y la potencia media de las últimas 168 horas al final del periodo. Prometheus comprueba que las series se remontan al principio de la semana. Los totales y el coste requieren al menos el 95 % de las muestras previstas con el intervalo de 15 segundos. La fila **Estimación** aplica un **Margen del servidor (%)** editable (10 % inicial) a las lecturas de CPU y DRAM para aproximar discos, ventiladores, otros componentes y pérdidas de la fuente. Sus cuatro tarjetas muestran potencia media, energía del periodo, coste del periodo y proyección anual. Con margen 0 se obtienen las cifras de CPU y DRAM. Los huecos, reinicios y vueltas del contador pueden reducir la precisión.
+- **Proxmox** conserva el enlace del dashboard anterior. Incluye CPU y memoria del host, espacio de la raíz y de `local-lvm`, red y una tabla de invitados. Usa el selector para seguir la CPU y la RAM de un LXC o de la VM.
 - **Debian y Docker** muestra la RAM **en uso** (`MemTotal − MemAvailable`), la **disponible** y la caché en curvas independientes. Los rankings muestran los cinco contenedores con mayor uso actual de CPU y memoria. El selector sirve para ver el histórico individual. `1 vCPU` equivale a un núcleo ocupado y la RAM de cAdvisor es el *working set*. Para seleccionar el sistema de archivos de los datos, consulta `findmnt -T /srv/homelab` en Debian.
 - **Disponibilidad · Kuma** abre los monitores existentes mediante Caddy. Si utilizas otro Caddyfile, puedes incorporar esta línea al principio de `handle @grafana`. El destino reutiliza la variable privada del proxy. [Plantilla Caddy](../../infra/caddy/Caddyfile)
 
@@ -163,7 +184,7 @@ udevadm settle
 curl -fsS http://127.0.0.1:9100/metrics | grep -E '^node_rapl_(package|dram)_joules_total'
 ```
 
-El panel utiliza los nombres de métricas predeterminados del colector `rapl` de Node Exporter. La disponibilidad de las series depende del hardware. La gráfica **Potencia reciente · CPU y DRAM** muestra la potencia conjunta entre dos lecturas consecutivas (normalmente 15 s). Al ampliar el rango de tiempo, cada punto conserva el máximo observado en su intervalo. La gráfica de cinco minutos muestra la potencia media del procesador y de la DRAM por separado. Medir en el enchufe incluiría también almacenamiento, ventiladores y pérdidas de la fuente. [Node Exporter](https://github.com/prometheus/node_exporter) · [Contadores de energía de Linux](https://docs.kernel.org/power/powercap/powercap.html)
+El panel utiliza los nombres de métricas predeterminados del colector `rapl` de Node Exporter. La disponibilidad de las series depende del hardware. La gráfica **Picos · CPU y DRAM** muestra la potencia conjunta entre dos lecturas consecutivas (normalmente 15 s). Al ampliar el rango de tiempo, cada punto conserva el máximo observado en su intervalo. La gráfica de cinco minutos muestra la potencia media del procesador y de la DRAM por separado. Medir en el enchufe incluiría también almacenamiento, ventiladores y pérdidas de la fuente. [Node Exporter](https://github.com/prometheus/node_exporter) · [Contadores de energía de Linux](https://docs.kernel.org/power/powercap/powercap.html)
 
 ## Arranque y comprobación
 

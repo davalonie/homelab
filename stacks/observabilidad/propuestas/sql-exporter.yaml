@@ -1,0 +1,39 @@
+# Plantilla sin credenciales. Configurar el DSN solo en la copia privada.
+global:
+  scrape_timeout: 5s
+  max_connections: 1
+  max_idle_connections: 1
+target:
+  data_source_name: 'sqlserver://sql.example.invalid:1433?database=monitor&encrypt=true&TrustServerCertificate=false'
+  collectors: [actividad]
+collectors:
+  - collector_name: actividad
+    queries:
+      - query_name: resumen
+        query: 'EXEC dbo.ResumenObservabilidad'
+    metrics:
+      - metric_name: homelab_mssql_user_sessions
+        type: gauge
+        help: Sesiones de usuario salvo la conexión de recogida.
+        values: [user_sessions]
+        query_ref: resumen
+      - metric_name: homelab_mssql_requests
+        type: gauge
+        help: Solicitudes de usuario en curso, incluidas las esperas.
+        values: [requests]
+        query_ref: resumen
+      - metric_name: homelab_mssql_blocked_requests
+        type: gauge
+        help: Solicitudes con sesión bloqueadora positiva.
+        values: [blocked_requests]
+        query_ref: resumen
+      - metric_name: homelab_mssql_long_requests
+        type: gauge
+        help: Solicitudes en curso desde hace al menos cinco segundos.
+        values: [long_requests]
+        query_ref: resumen
+      - metric_name: homelab_mssql_uptime_seconds
+        type: gauge
+        help: Segundos desde el arranque del motor.
+        values: [uptime_seconds]
+        query_ref: resumen

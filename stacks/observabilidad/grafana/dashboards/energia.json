@@ -1,9 +1,10 @@
 {
   "uid": "homelab-energia",
-  "title": "Homelab · Energía",
+  "title": "05 · Energía y temperatura",
+  "description": "RAPL mide el paquete y la DRAM. El margen aproxima la potencia del equipo. Las proyecciones usan siete días.",
   "schemaVersion": 39,
   "timezone": "utc",
-  "refresh": "30s",
+  "refresh": "1m",
   "time": {
     "from": "now-6h",
     "to": "now"
@@ -11,22 +12,1932 @@
   "tags": [
     "homelab"
   ],
-  "links": [
+  "panels": [
     {
-      "type": "dashboards",
-      "tags": [
-        "homelab"
-      ],
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": true
+      "id": 40,
+      "title": "RAPL · CPU y DRAM",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
     },
     {
-      "type": "link",
-      "title": "Disponibilidad · Kuma",
-      "url": "/disponibilidad",
-      "icon": "external link",
-      "targetBlank": true
+      "id": 1,
+      "title": "Potencia reciente",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 2,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(irate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])) + sum(irate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])))",
+          "legendFormat": "CPU + DRAM",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Media entre las dos últimas muestras, normalmente 15 s. Procesador y DRAM medidos por Intel RAPL. Otros componentes y las pérdidas de la fuente quedan fuera."
+    },
+    {
+      "id": 2,
+      "title": "Potencia media",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 2,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
+          "legendFormat": "Media",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Potencia media de CPU y DRAM con al menos el 95 % de muestras de cada contador."
+    },
+    {
+      "id": 3,
+      "title": "Energía",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 5,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
+          "legendFormat": "Energía",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Procesador y DRAM medidos por Intel RAPL. Otros componentes y las pérdidas de la fuente quedan fuera."
+    },
+    {
+      "id": 4,
+      "title": "Coste",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 5,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
+          "legendFormat": "Coste",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Energía del periodo multiplicada por la tarifa fija elegida. Cobertura mínima del 95 %."
+    },
+    {
+      "id": 12,
+      "title": "Estimación · + ${margen} %",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 8,
+      "title": "Potencia media",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 2,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Potencia media",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+    },
+    {
+      "id": 9,
+      "title": "Energía",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 5,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Energía del periodo",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+    },
+    {
+      "id": 10,
+      "title": "Coste",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 5,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Coste del periodo",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+    },
+    {
+      "id": 11,
+      "title": "Proyección anual",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))) * (1 + ${margen:raw} / 100)",
+          "legendFormat": "Coste anual proyectado",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Proyección de coste con el margen y la tarifa elegidos. Requiere siete días de histórico y al menos el 95 % de las muestras."
+    },
+    {
+      "id": 41,
+      "title": "Histórico de consumo",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 13,
+      "title": "Picos · CPU y DRAM",
+      "description": "Potencia conjunta del procesador y la DRAM entre lecturas de Intel RAPL (normalmente cada 15 s). Cuando un punto agrupa varias lecturas, muestra el mayor valor observado en ese intervalo. Los picos más breves pueden quedar atenuados entre dos lecturas.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "15s",
+      "maxDataPoints": 1440,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU + DRAM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time((sum(irate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])) + sum(irate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])))[$__interval:15s])",
+          "legendFormat": "CPU + DRAM",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Potencia media en 5 minutos",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Procesador"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DRAM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m]))",
+          "legendFormat": "Procesador",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m]))",
+          "legendFormat": "DRAM",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "description": "Potencia media por componente en ventanas móviles de cinco minutos."
+    },
+    {
+      "id": 6,
+      "title": "Día · UTC",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 65,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false,
+            "barAlignment": -1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Procesador"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DRAM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) >= (0.95 * 86400 / 15)",
+          "legendFormat": "Procesador",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) >= (0.95 * 86400 / 15)",
+          "legendFormat": "DRAM",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        }
+      ],
+      "description": "Cada barra termina a las 00:00 UTC y representa las 24 horas anteriores. Se dibujan los componentes disponibles. En intervalos absolutos Grafana ignora la ventana relativa de siete días.",
+      "interval": "1d",
+      "timeFrom": "7d",
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      }
+    },
+    {
+      "id": 14,
+      "title": "Cobertura RAPL",
+      "description": "Mínimo de las dos series, una por dominio. El cálculo del periodo requiere un 95 % a 15 segundos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) / ($__range_s / 15) and count(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) == 2",
+          "legendFormat": "Cobertura RAPL",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 19,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "id": 7,
+      "title": "Anual · RAPL",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyEUR",
+          "decimals": 2,
+          "noValue": "Datos insuficientes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))",
+          "legendFormat": "€/año",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "description": "Potencia media de las últimas 168 h al final del periodo × 8.760 h/año × tarifa / 1.000. Requiere una semana de histórico y al menos el 95 % de las muestras."
+    },
+    {
+      "id": 42,
+      "title": "Límites térmicos",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 20,
+      "title": "CPU · paquete",
+      "description": "Lectura de hwmon. El estado térmico compara esta medida con los límites del kernel.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "CPU · paquete",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "links": [
+            {
+              "title": "Ver temperaturas",
+              "url": "/d/homelab-energia/vista?from=${__from}&to=${__to}"
+            }
+          ],
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 21,
+      "title": "Estado térmico",
+      "description": "El kernel proporciona los umbrales máximo y crítico de este sensor. Sin ambos no se clasifica.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"} >= bool node_hwmon_temp_max_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}) + (node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"} >= bool node_hwmon_temp_crit_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"})",
+          "legendFormat": "Estado térmico",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Normal",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Alto",
+                  "color": "orange",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Crítico",
+                  "color": "red",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 27,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 22,
+      "title": "NVMe · compuesto",
+      "description": "Lectura de hwmon. El estado térmico compara esta medida con los límites del kernel.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "NVMe · compuesto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "links": [
+            {
+              "title": "Ver temperaturas",
+              "url": "/d/homelab-energia/vista?from=${__from}&to=${__to}"
+            }
+          ],
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 23,
+      "title": "Estado NVMe",
+      "description": "El kernel proporciona los umbrales máximo y crítico de este sensor. Sin ambos no se clasifica.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"} >= bool node_hwmon_temp_max_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}) + (node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"} >= bool node_hwmon_temp_crit_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"})",
+          "legendFormat": "Estado NVMe",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Normal",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Alto",
+                  "color": "orange",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Crítico",
+                  "color": "red",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 27,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 24,
+      "title": "Mínima · CPU",
+      "description": "Temperatura del paquete durante el intervalo seleccionado.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__range])",
+          "legendFormat": "Mínima · CPU",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 25,
+      "title": "Media · CPU",
+      "description": "Temperatura del paquete durante el intervalo seleccionado.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__range])",
+          "legendFormat": "Media · CPU",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 31,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 26,
+      "title": "Máxima · CPU",
+      "description": "Temperatura del paquete durante el intervalo seleccionado.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__range])",
+          "legendFormat": "Máxima · CPU",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 27,
+      "title": "Limitaciones térmicas",
+      "description": "Incremento estimado del contador del paquete. No se suman los hilos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(increase(node_cpu_package_throttles_total{job=\"node\",host=\"proxmox\"}[$__range]))",
+          "legendFormat": "Limitaciones térmicas",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 31,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 28,
+      "title": "Temperatura por sensor",
+      "description": "Sensor compuesto de NVMe y paquete del procesador.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "Paquete",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "NVMe",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paquete"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "NVMe"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 29,
+      "title": "Núcleos · temperatura",
+      "description": "Núcleos físicos identificados por el kernel.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp[2-9]|temp[0-9]{2,}\"} * on(instance,chip,sensor) group_left(label) node_hwmon_sensor_label{job=\"node\",host=\"proxmox\",label=~\"Core .+\"}",
+          "legendFormat": "{{label}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 30,
+      "title": "Frecuencia media",
+      "description": "Media de las frecuencias de escalado. El gobernador y la carga también afectan la frecuencia.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg(node_cpu_scaling_frequency_hertz{job=\"node\",host=\"proxmox\"})",
+          "legendFormat": "Frecuencia",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "hertz",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Frecuencia"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 31,
+      "title": "Carga y temperatura",
+      "description": "CPU en el eje izquierdo y temperatura del paquete a la derecha.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\",host=\"proxmox\",mode=\"idle\"}[$__rate_interval])))",
+          "legendFormat": "CPU",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "Paquete",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Paquete"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "celsius"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      }
     }
   ],
   "templating": {
@@ -57,560 +1968,41 @@
       }
     ]
   },
-  "panels": [
+  "links": [
     {
-      "id": 1,
-      "title": "Potencia reciente",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(sum(irate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])) + sum(irate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])))",
-          "legendFormat": "CPU + DRAM",
-          "instant": true,
-          "range": false
-        }
+      "type": "link",
+      "title": "Resumen",
+      "url": "/d/homelab-resumen/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "type": "dashboards",
+      "title": "Explorar",
+      "tags": [
+        "homelab"
       ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
-      },
-      "description": "Media entre las dos últimas muestras, normalmente 15 s. Procesador y DRAM medidos por Intel RAPL. Otros componentes y las pérdidas de la fuente quedan fuera."
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true
     },
     {
-      "id": 2,
-      "title": "Potencia media del periodo",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
-          "legendFormat": "Media",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
-      }
+      "type": "link",
+      "title": "Hoy · UTC",
+      "url": "/d/homelab-energia/vista?from=now/d&to=now&var-tarifa=${tarifa:percentencode}&var-margen=${margen:percentencode}",
+      "keepTime": false,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
     },
     {
-      "id": 3,
-      "title": "Energía del periodo",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: kWh"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
-          "legendFormat": "Energía",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
-      },
-      "description": "Procesador y DRAM medidos por Intel RAPL. Otros componentes y las pérdidas de la fuente quedan fuera."
-    },
-    {
-      "id": 4,
-      "title": "Coste del periodo",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyEUR",
-          "decimals": 4
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)",
-          "legendFormat": "Coste",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 13,
-      "title": "Potencia reciente · CPU y DRAM",
-      "description": "Potencia conjunta del procesador y la DRAM entre lecturas de Intel RAPL (normalmente cada 15 s). Cuando un punto agrupa varias lecturas, muestra el mayor valor observado en ese intervalo. Los picos más breves pueden quedar atenuados entre dos lecturas.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 24,
-        "h": 8
-      },
-      "interval": "15s",
-      "maxDataPoints": 1440,
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max_over_time((sum(irate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])) + sum(irate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m])))[$__interval:15s])",
-          "legendFormat": "CPU + DRAM",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "max"
-          ]
-        }
-      }
-    },
-    {
-      "id": 5,
-      "title": "Potencia media en 5 minutos",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 9,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m]))",
-          "legendFormat": "Procesador",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[5m]))",
-          "legendFormat": "DRAM",
-          "instant": false,
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "title": "Energía por día · UTC",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 9,
-        "y": 13,
-        "w": 9,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: kWh",
-          "custom": {
-            "drawStyle": "bars",
-            "barAlignment": -1,
-            "fillOpacity": 65,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) >= (0.95 * 86400 / 15)",
-          "legendFormat": "Procesador",
-          "instant": false,
-          "range": true,
-          "interval": "1d"
-        },
-        {
-          "refId": "B",
-          "expr": "sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1d])) >= (0.95 * 86400 / 15)",
-          "legendFormat": "DRAM",
-          "instant": false,
-          "range": true,
-          "interval": "1d"
-        }
-      ],
-      "description": "Cada barra termina a las 00:00 UTC y representa las 24 horas anteriores.",
-      "interval": "1d",
-      "timeFrom": "7d"
-    },
-    {
-      "id": 7,
-      "title": "Coste anual · CPU y DRAM",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 13,
-        "w": 6,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyEUR",
-          "decimals": 2,
-          "noValue": "Sin 7 días de datos"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))",
-          "legendFormat": "€/año",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
-      },
-      "description": "Potencia media de las últimas 168 h al final del periodo × 8.760 h/año × tarifa / 1.000. Requiere una semana de histórico y al menos el 95 % de las muestras."
-    },
-    {
-      "id": 12,
-      "type": "text",
-      "title": "",
-      "transparent": true,
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 24,
-        "h": 2
-      },
-      "options": {
-        "mode": "html",
-        "content": "<div style=\"font-size:16px;font-weight:600;line-height:20px;padding-top:8px\">Servidor estimado &nbsp; <span style=\"color:#73BF69\">Margen ${margen:percentencode} %</span></div>"
-      }
-    },
-    {
-      "id": 8,
-      "title": "Potencia media",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          },
-          "noValue": "Sin datos"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Potencia media",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center",
-        "text": {
-          "valueSize": 42
-        }
-      },
-      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
-    },
-    {
-      "id": 9,
-      "title": "Energía del periodo",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 23,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: kWh",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          },
-          "noValue": "Sin datos"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Energía del periodo",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center",
-        "text": {
-          "valueSize": 42
-        }
-      },
-      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
-    },
-    {
-      "id": 10,
-      "title": "Coste del periodo",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyEUR",
-          "decimals": 4,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          },
-          "noValue": "Sin datos"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "((sum(increase(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) + sum(increase(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range]))) / 3600000 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) >= (0.95 * $__range_s / 15)) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Coste del periodo",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center",
-        "text": {
-          "valueSize": 42
-        }
-      },
-      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
-    },
-    {
-      "id": 11,
-      "title": "Proyección anual",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 23,
-        "w": 6,
-        "h": 5
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyEUR",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          },
-          "noValue": "Pendiente"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Coste anual proyectado",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none",
-        "colorMode": "value",
-        "textMode": "value",
-        "justifyMode": "center",
-        "text": {
-          "valueSize": 42
-        }
-      },
-      "description": "Proyección de coste con el margen y la tarifa elegidos. Requiere siete días de histórico y al menos el 95 % de las muestras."
+      "type": "link",
+      "title": "Disponibilidad · Kuma",
+      "url": "/disponibilidad",
+      "icon": "external link",
+      "targetBlank": true
     }
   ]
 }

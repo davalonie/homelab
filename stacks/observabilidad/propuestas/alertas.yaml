@@ -1,0 +1,29 @@
+# No está referenciado en la configuración activa.
+groups:
+  - name: infraestructura
+    interval: 1m
+    rules:
+      - alert: RecogidaInterrumpida
+        expr: up{job=~"node|pve|cadvisor"} == 0
+        for: 5m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Falla la recogida de {{ $labels.job }} desde hace cinco minutos"
+      - alert: InventarioIncompleto
+        expr: absent(up{job="node",host="proxmox"}) or absent(up{job="node",host="debian"}) or absent(up{job="pve"}) or absent(up{job="cadvisor"})
+        for: 5m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Falta un origen de métricas esperado"
+      - alert: TemperaturaCritica
+        expr: node_hwmon_temp_celsius{job="node",host="proxmox",chip=~"platform_coretemp_.+|nvme_.+",sensor="temp1"} >= node_hwmon_temp_crit_celsius{job="node",host="proxmox"}
+        for: 1m
+        labels: {nivel: critico}
+        annotations:
+          summary: "El sensor compuesto o el paquete alcanza el umbral crítico del kernel"
+      - alert: RaizSinMargen
+        expr: node_filesystem_avail_bytes{job="node",mountpoint="/"} / (node_filesystem_size_bytes{job="node",mountpoint="/"} > 0) < 0.05
+        for: 15m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Queda menos del 5 % de la raíz en {{ $labels.host }}"

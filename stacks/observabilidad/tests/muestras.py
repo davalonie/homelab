@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Genera datos sintéticos OpenMetrics para un Prometheus de pruebas vacío.
+
+python3 tests/muestras.py --fin 1762603200 > datos.om
+promtool tsdb create-blocks-from openmetrics --max-block-duration=8d datos.om tsdb
+
+Elige el mismo instante final en Grafana. Nunca importar en la TSDB real.
+"""
+import argparse
+import math
+import sys
+import time
+from collections import defaultdict
+
+GIB = 1024**3
+HORA = 3600
+DIA = 24 * HORA
+
+
+def generar(fin, escenario):
+    acumulados = defaultdict(float)
+
+    def valor(nombre, etiquetas, dato):
+        sys.stdout.write(f"{nombre}{{{etiquetas}}} {dato:.6f} {t}\n")
+
+    def contador(nombre, etiquetas, tasa, intervalo=15):
+        clave = nombre, etiquetas
+        acumulados[clave] += tasa * intervalo
+        valor(nombre, etiquetas, acumulados[clave])
+
+    inicio = fin - (HORA if escenario == "corto" else 8 * DIA)
+    for t in range(inicio, fin + 1, 15):
+        edad = fin - t
+        s = t - inicio
+        carga = escenario == "carga" and edad <= 15 * 60
+        caida = escenario == "caida" and edad <= 15 * 60
+        hueco = escenario == "hueco" and 10 * 60 < edad <= 30 * 60
+
+        # Una tarea periódica de fondo y otra ráfaga corta cada media hora.
+        ciclo = (1 + math.sin(s / 1120)) / 2
+        pulso = max(0, math.cos(s / 303)) ** 16
+        actividad = 0.975 if carga else 0.08 + 0.12 * ciclo + 0.31 * pulso + 0.025 * math.sin(s / 39)
+        if hueco:
+            continue
+
+        nodo = 'job="node",host="proxmox",instance="pve.example.org:9100"'
+        rapl = nodo + ',path="/sys/class/powercap/intel-rapl:0'
+        potencia = 5 + actividad * 32 + (24 if s % 3600 == 1500 else 0)
+        contador("node_rapl_package_joules_total", rapl + '"', potencia)
+        if escenario != "sin-dram":
+            contador("node_rapl_dram_joules_total", rapl + ':2"', 1.5 + 2 * actividad)
+
+        if edad % 60 == 0:
+            pve = 'job="pve",instance="pve.example.org"'
+            valor("up", pve, 1)
+            valor("scrape_duration_seconds", pve, 0.18 + 0.12 * ciclo)
+            valor("scrape_samples_post_metric_relabeling", pve, 175)
+            almacen = pve + ',id="storage/nodo/local-lvm"'
+            valor("pve_disk_size_bytes", almacen, 380 * GIB)
+            valor("pve_disk_usage_bytes", almacen, (374 if carga else 178 + s / DIA) * GIB)
+            for i, (nombre, cpu, ram) in enumerate((
+                ("docker", 8, 16), ("proxy", 2, 1), ("identidad", 3, 3),
+                ("metricas", 2, 2), ("dns", 1, 1), ("sql", 4, 4)
+            )):
+                tipo = "lxc" if i else "qemu"
+                guest = pve + f',id="{tipo}/{900 + i}"'
+                valor("pve_guest_info", guest + f',type="{tipo}",name="{nombre}",template="0"', 1)
+                # Parada de DNS durante seis minutos hace unas tres horas.
+                parado = i == 4 and (3 * HORA <= edad < 3 * HORA + 360 or caida)
+                uptime = 3 * HORA - edad if i == 4 and edad < 3 * HORA else s + 3 * DIA
+                valor("pve_up", guest, int(not parado))
+                valor("pve_uptime_seconds", guest, 0 if parado else uptime)
+                valor("pve_cpu_usage_limit", guest, cpu)
+                valor("pve_memory_size_bytes", guest, ram * GIB)
+                valor("pve_disk_size_bytes", guest, (160 if not i else 24) * GIB)
+                if parado:
+                    continue
+                escala = 1 / (i + 1)
+                valor("pve_cpu_usage_ratio", guest, actividad * escala + .015 * (1 + math.sin(s / 110 + i)))
+                valor("pve_memory_usage_bytes", guest, (.4 + .05 * i + .03 * math.sin(s / 940 + i)) * ram * GIB)
+                valor("pve_disk_usage_bytes", guest, (5 + i + s / (8 * DIA)) * GIB if i else 0)
+                for nombre, tasa in (("network_receive", 9e6), ("network_transmit", 4e6),
+                                     ("disk_read", 6e6), ("disk_written", 2e6)):
+                    contador(f"pve_{nombre}_bytes_total", guest, tasa * actividad * escala, 60)
+
+        if edad > 8 * HORA:
+            for host, instance, total, fraccion in (
+                ("proxmox","pve",90,.48), ("debian","vm",150,.26)
+            ):
+                fs = (f'job="node",host="{host}",instance="{instance}.example.org:9100",'
+                      'mountpoint="/",device="/dev/root",fstype="ext4"')
+                valor("node_filesystem_avail_bytes", fs, (fraccion + (edad-8*HORA)/(80*DIA))*total*GIB)
+            continue
+
+        if edad % 60 == 0:
+            for i, servicio in enumerate(("pve", "immich", "media")):
+                copia = nodo + f',servicio="{servicio}"'
+                intento = t - (s + i * 3600) % DIA
+                fallo = i == 2 and caida
+                for nombre, dato in {
+                    "report_timestamp_seconds": t - s % 3600,
+                    "schedule_enabled": int(not fallo),
+                    "verified_success": int(not fallo),
+                    "attempt_timestamp_seconds": intento,
+                    "success_timestamp_seconds": intento - DIA * int(fallo),
+                    "restore_test_timestamp_seconds": intento - DIA * (i+1),
+                    "retention_seconds": DIA * (i+1)*7,
+                    "size_bytes": (i+1) * 2.4 * GIB, "duration_seconds": 200*(i+1)
+                }.items():
+                    valor("homelab_backup_"+nombre, copia, dato)
+            panel = 'job="rustdesk-panel",instance="panel.example.org:21114"'
+            sesiones = 0 if caida else int(3 * ciclo + pulso)
+            valor("up", panel, 1)
+            valor("rdpanel_hbbs_up", panel, int(not caida))
+            valor("rdpanel_hbbr_usage_up", panel, int(not caida))
+            valor("rdpanel_presence_known_devices", panel, 14)
+            valor("rdpanel_presence_online_devices", panel, 0 if caida else 4 + int(ciclo * 5))
+            valor("rdpanel_hbbr_relay_sessions", panel, sesiones)
+            valor("rdpanel_hbbr_relay_active_bytes", panel, sesiones * (1 + s % 1500) * 78000)
+            valor("rdpanel_hbbr_relay_bandwidth_bits_per_second", panel, sesiones * actividad * 4e6)
+            valor("rdpanel_hbbs_poll_errors_total", panel, int(caida))
+            valor("rdpanel_hbbr_usage_errors_total", panel, int(caida))
+
+            kuma = 'job="kuma",instance="kuma.example.org:3001"'
+            valor("up", kuma, 1)
+            for i, servicio in enumerate(("Jellyfin", "Immich", "SQL Server", "RD Panel"), 1):
+                monitor = kuma + f',monitor_id="{i}",servicio="{servicio}"'
+                fallo = (i == 2 and 135 * 60 < edad <= 145 * 60) or (i == 4 and caida)
+                valor("monitor_status", monitor, int(not fallo))
+                if not fallo:
+                    valor("monitor_response_time", monitor, 6 * i + 12 * ciclo + 50 * pulso)
+
+            sql = 'job="mssql",instance="sql.example.org:9399"'
+            valor("up", sql, 1)
+            valor("homelab_mssql_user_sessions", sql, 5 + int(ciclo * 10))
+            valor("homelab_mssql_requests", sql, 2 + int(actividad * 11))
+            valor("homelab_mssql_blocked_requests", sql, int(carga))
+            valor("homelab_mssql_long_requests", sql, int(pulso > .75 or carga))
+            valor("homelab_mssql_uptime_seconds", sql, 21 * DIA - edad)
+
+        for host, dispositivo, interfaz, ram in (("proxmox", "nvme0n1", "nic0", 32),
+                                               ("debian", "sda", "ens18", 16)):
+            fisico = host == "proxmox"
+            base = nodo if fisico else 'job="node",host="debian",instance="vm.example.org:9100"'
+            valor("up", base, 1)
+            valor("scrape_duration_seconds", base, 0.012 + 0.011 * ciclo)
+            valor("scrape_samples_post_metric_relabeling", base, 820 if fisico else 645)
+            valor("node_boot_time_seconds", base, fin - (24 if fisico else 19) * DIA)
+            for i in range(4):
+                cpu = base + f',cpu="{i}"'
+                contador("node_cpu_seconds_total", cpu + ',mode="idle"', 1 - actividad + .015 * math.sin(i + s / 35))
+                if fisico:
+                    valor("node_cpu_scaling_frequency_hertz", cpu, 1e9 + 2.7e9 * actividad)
+            for ventana in (1, 5, 15):
+                valor(f"node_load{ventana}", base, 0.5 + 2 * ciclo + 5 * pulso / ventana)
+            disponible = .02 if carga else (0.32 if fisico else 0.48) + .035 * math.sin(s / 1500) - .04 * ciclo
+            for nombre, gib in (("MemTotal", ram), ("MemAvailable", disponible * ram),
+                                ("Cached", .18 * ram), ("SwapTotal", 4), ("SwapFree", 3.8)):
+                valor(f"node_memory_{nombre}_bytes", base, gib * GIB)
+
+            fs = base + ',mountpoint="/",device="/dev/root",fstype="ext4"'
+            total = 90 if fisico else 150
+            libre = 0.01 if carga else (0.48 if fisico else 0.26) - (8 * HORA - edad) / (20 * DIA)
+            for nombre, fraccion in (("size", 1), ("avail", libre), ("free", libre + .05)):
+                valor(f"node_filesystem_{nombre}_bytes", fs, fraccion * total * GIB)
+
+            disco = base + f',device="{dispositivo}"'
+            for verbo, bytes_verbo, ops, latencia in (("read", "read", 680, .0005),
+                                                     ("write", "written", 390, .0011)):
+                tasa = ops * actividad
+                contador(f"node_disk_{verbo}s_completed_total", disco, tasa)
+                contador(f"node_disk_{verbo}_time_seconds_total", disco, tasa * latencia * (1 + pulso))
+                contador(f"node_disk_{bytes_verbo}_bytes_total", disco, tasa * 16384)
+
+            red = base + f',device="{interfaz}"'
+            valor("node_network_up", red, 1)
+            valor("node_network_speed_bytes", red, 125e6)
+            for sentido, tasa in (("receive", 12e6), ("transmit", 4e6)):
+                contador(f"node_network_{sentido}_bytes_total", red, tasa * actividad * (1 if fisico else .8))
+                valor(f"node_network_{sentido}_errs_total", red, 0)
+                valor(f"node_network_{sentido}_drop_total", red, int(edad < HORA and sentido == "receive"))
+
+        valor("node_cpu_package_throttles_total", nodo + ',package="0"', int(carga))
+        for i, etiqueta in enumerate(["Package id 0", *(f"Core {n}" for n in range(6)), "Composite"]):
+            disco = etiqueta == "Composite"
+            chip = "nvme_nvme0" if disco else "platform_coretemp_0"
+            sensor = nodo + f',chip="{chip}",sensor="temp{1 if disco else i + 1}"'
+            valor("node_hwmon_sensor_label", sensor + f',label="{etiqueta}"', 1)
+            temp = 37 + 4 * ciclo if disco else 48 + 34 * actividad - i / 2 + math.sin(s / 67 + i)
+            valor("node_hwmon_temp_celsius", sensor, 100 if carga and not disco else temp)
+            valor("node_hwmon_temp_max_celsius", sensor, 81.85 if disco else 94)
+            valor("node_hwmon_temp_crit_celsius", sensor, 84.85 if disco else 100)
+
+        cadvisor = 'job="cadvisor",instance="vm.example.org:8085"'
+        fallo = caida or 95 * 60 < edad <= 102 * 60
+        valor("up", cadvisor, int(not fallo))
+        valor("scrape_duration_seconds", cadvisor, 10 if fallo else 0.025 + 0.015 * ciclo)
+        valor("scrape_samples_post_metric_relabeling", cadvisor, 0 if fallo else 12)
+        if fallo:
+            continue
+        for i, (nombre, vcpu, gib) in enumerate((
+            ("media-jellyfin-1", 1.8, 1.3), ("immich-server-1", 1.35, 1.8),
+            ("overleaf-redis-1", .18, .24), ("media-sonarr-1", .45, .57),
+            ("media-radarr-1", .31, .48), ("immich-postgres-1", .85, .95)
+        )):
+            recreado = i == 1 and edad < (600 if escenario == "reinicio" else 4 * HORA)
+            cont = cadvisor + f',name="{nombre}",id="/docker/demo-{i}-{int(recreado)}"'
+            contador("container_cpu_usage_seconds_total", cont + ',cpu="total"', vcpu * actividad * (1 + .21 * math.sin(s / 150 + i)))
+            valor("container_memory_working_set_bytes", cont, gib * (1 + .08 * math.sin(s / 810 + i) + .1 * ciclo) * GIB)
+    print("# EOF")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fin", type=int, default=int(time.time()) // 60 * 60,
+                        help="Última muestra, tiempo Unix en segundos")
+    parser.add_argument("--escenario", default="normal",
+                        choices=["normal", "carga", "caida", "hueco", "reinicio", "sin-dram", "corto"],
+                        help="carga o caída los últimos 15 min, hueco entre −30 y −10 min, "
+                             "recreación hace 10 min, DRAM ausente o solo 1 h de datos")
+    args = parser.parse_args()
+    generar(args.fin, args.escenario)
