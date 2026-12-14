@@ -82,7 +82,7 @@ configs:
       storage:
         tsdb:
           retention:
-            time: 15d
+            time: 90d
             size: 4GB
       scrape_configs:
         - job_name: node
