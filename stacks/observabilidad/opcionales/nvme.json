@@ -1,6 +1,6 @@
 {
   "uid": "homelab-nvme",
-  "title": "07 · Salud NVMe",
+  "title": "07b · Salud NVMe",
   "description": "Datos SMART del dispositivo. Capacidad de la unidad y desgaste estimado por el fabricante.",
   "schemaVersion": 39,
   "timezone": "browser",

@@ -1,6 +1,6 @@
 {
   "uid": "homelab-kuma",
-  "title": "10 · Disponibilidad",
+  "title": "09 · Disponibilidad",
   "description": "Solo se muestran las sondas publicadas por Kuma. Una pausa puede dejar la sonda sin datos. Revisa la recogida antes de diagnosticar una caída.",
   "schemaVersion": 39,
   "timezone": "browser",

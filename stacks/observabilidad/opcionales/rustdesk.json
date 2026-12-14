@@ -1,6 +1,6 @@
 {
   "uid": "homelab-rustdesk",
-  "title": "09 · RustDesk y RD Panel",
+  "title": "08 · RustDesk y RD Panel",
   "description": "Presencia agregada y relay. Requiere métricas del panel.",
   "schemaVersion": 39,
   "timezone": "browser",

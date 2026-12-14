@@ -25,10 +25,15 @@ def catalogo():
              'Se conserva el intervalo inicial de 6 h. El refresco de página pasa de 30 s a 1 min. La frecuencia de adquisición sigue intacta.',
              '']
     nuevos={}
+    numeros={}
     for carpeta in (CARPETA,'opcionales'):
         for ruta in sorted((BASE/carpeta).glob('*.json')):
             d=json.loads(ruta.read_text())
             assert d['uid']=='homelab-'+ruta.stem and d['uid'] not in nuevos
+            numero, separador, titulo = d['title'].partition(' · ')
+            assert separador and titulo and re.fullmatch(r'[0-9]{2}[a-z]?',numero), ruta
+            assert numero not in numeros, f'Número {numero} repetido en {numeros[numero]} y {ruta}'
+            numeros[numero]=ruta
             nuevos[d['uid']]=d
             assert d['schemaVersion']==39
             ids, ocupadas=set(),set()

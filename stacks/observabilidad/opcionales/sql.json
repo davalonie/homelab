@@ -1,6 +1,6 @@
 {
   "uid": "homelab-sql",
-  "title": "08 · SQL Server",
+  "title": "10 · SQL Server",
   "description": "Actividad global y E/S de la base elegida en SQL Exporter. Requiere dos procedimientos de agregación.",
   "schemaVersion": 39,
   "timezone": "browser",

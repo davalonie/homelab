@@ -1,6 +1,6 @@
 {
   "uid": "homelab-contenedor",
-  "title": "04b · Contenedor",
+  "title": "04c · Contenedor",
   "description": "Detalle del contenedor sin exponer ID o imagen.",
   "schemaVersion": 39,
   "timezone": "browser",

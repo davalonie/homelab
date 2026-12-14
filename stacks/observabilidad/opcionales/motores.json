@@ -1,6 +1,6 @@
 {
   "uid": "homelab-motores",
-  "title": "04 · Motores Docker",
+  "title": "04b · Docker Compose",
   "description": "Inventario completo, salud y uso por réplica de Compose.",
   "schemaVersion": 39,
   "timezone": "browser",

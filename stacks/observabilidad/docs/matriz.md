@@ -225,7 +225,7 @@ up{job="pve"}
 
 Las plantillas siguientes usan Prometheus. La vista adicional [Archivo energético](archivo.md) se materializa desde SQLite y no tiene consultas dinámicas. El [Resumen con Kuma](../propuestas/activar_kuma.py) conserva los ID de la plantilla y suma diez paneles con consultas reutilizadas de Disponibilidad. Cada enlace abre la especificación, incluidos filtros, unidades, variables, textos y rutas. Las familias se extraen de los selectores de cada JSON.
 
-### [04b · Contenedor](../grafana/dashboards/contenedor.json)
+### [04c · Contenedor](../grafana/dashboards/contenedor.json)
 
 8 consultas · servidor, contenedor.
 
@@ -279,25 +279,25 @@ Las plantillas siguientes usan Prometheus. La vista adicional [Archivo energéti
 
 `homelab_backup_duration_seconds`, `homelab_backup_report_timestamp_seconds`, `homelab_backup_restore_test_timestamp_seconds`, `homelab_backup_retention_seconds`, `homelab_backup_schedule_enabled`, `homelab_backup_size_bytes`, `homelab_backup_success_timestamp_seconds`, `homelab_backup_verified_success`.
 
-### [10 · Disponibilidad](../opcionales/kuma.json)
+### [09 · Disponibilidad](../opcionales/kuma.json)
 
 16 consultas · servicio.
 
 `monitor_cert_days_remaining`, `monitor_cert_is_valid`, `monitor_response_time`, `monitor_status`, `up`.
 
-### [04 · Motores Docker](../opcionales/motores.json)
+### [04b · Docker Compose](../opcionales/motores.json)
 
 21 consultas · motor, proyecto, servicio.
 
 `homelab_docker_cpu_limit_cores`, `homelab_docker_cpu_seconds_total`, `homelab_docker_exited`, `homelab_docker_health`, `homelab_docker_memory_bytes`, `homelab_docker_memory_limit_bytes`, `homelab_docker_read_bytes_total`, `homelab_docker_receive_bytes_total`, `homelab_docker_recreations_total`, `homelab_docker_restarts_total`, `homelab_docker_running`, `homelab_docker_state`, `homelab_docker_stats_success`, `homelab_docker_success`, `homelab_docker_timestamp_seconds`, `homelab_docker_transmit_bytes_total`, `homelab_docker_unchecked`, `homelab_docker_unhealthy`, `homelab_docker_unmapped`, `homelab_docker_written_bytes_total`.
 
-### [07 · Salud NVMe](../opcionales/nvme.json)
+### [07b · Salud NVMe](../opcionales/nvme.json)
 
 11 consultas · disco.
 
 `homelab_nvme_available_spare_percent`, `homelab_nvme_capacity_bytes`, `homelab_nvme_critical_warning`, `homelab_nvme_healthy`, `homelab_nvme_media_errors_total`, `homelab_nvme_percentage_used`, `homelab_nvme_success`, `homelab_nvme_temperature_celsius`, `homelab_nvme_timestamp_seconds`.
 
-### [09 · RustDesk y RD Panel](../opcionales/rustdesk.json)
+### [08 · RustDesk y RD Panel](../opcionales/rustdesk.json)
 
 12 consultas · solo tiempo.
 
@@ -309,7 +309,7 @@ Las plantillas siguientes usan Prometheus. La vista adicional [Archivo energéti
 
 `homelab_app_clients`, `homelab_app_dns_blocked`, `homelab_app_dns_queries`, `homelab_app_download_bytes_per_second`, `homelab_app_http_4xx_total`, `homelab_app_http_5xx_total`, `homelab_app_inbound_bytes_total`, `homelab_app_jobs_active`, `homelab_app_jobs_failed`, `homelab_app_jobs_waiting`, `homelab_app_library_album`, `homelab_app_login_events`, `homelab_app_login_failed_events`, `homelab_app_outbound_bytes_total`, `homelab_app_pending_requests`, `homelab_app_playing_sessions`, `homelab_app_queue_items`, `homelab_app_queued_tasks`, `homelab_app_read_success`, `homelab_app_read_timestamp_seconds`, `homelab_app_sessions`, `homelab_app_transcoding_sessions`, `homelab_app_upload_bytes_per_second`, `homelab_app_used_memory_bytes`, `up`.
 
-### [08 · SQL Server](../opcionales/sql.json)
+### [10 · SQL Server](../opcionales/sql.json)
 
 25 consultas · solo tiempo.
 

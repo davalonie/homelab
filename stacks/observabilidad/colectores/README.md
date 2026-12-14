@@ -4,8 +4,8 @@
 
 | Vista | Finalidad y selección | Capturas del laboratorio |
 | --- | --- | --- |
-| [04 · Motores Docker](../opcionales/motores.json) | Seleccionar motor, proyecto Compose real y alias de réplica. El inventario superior incluye todo el motor. La sección de proyecto compara las sondas de todas sus réplicas catalogadas. | [1366](../docs/capturas/motores-1366.png) · [1920](../docs/capturas/motores-1920.png) · [2560](../docs/capturas/motores-2560.png) · [390](../docs/capturas/motores-390.png) |
-| [07 · Salud NVMe](../opcionales/nvme.json) | Seleccionar disco. Estado SMART, errores de datos, desgaste estimado, reserva, temperatura compuesta y capacidad. | [1366](../docs/capturas/nvme-1366.png) · [1920](../docs/capturas/nvme-1920.png) · [2560](../docs/capturas/nvme-2560.png) · [390](../docs/capturas/nvme-390.png) |
+| [04b · Docker Compose](../opcionales/motores.json) | Seleccionar motor, proyecto Compose real y alias de réplica. El inventario superior incluye todo el motor. La sección de proyecto compara las sondas de todas sus réplicas catalogadas. | [1366](../docs/capturas/motores-1366.png) · [1920](../docs/capturas/motores-1920.png) · [2560](../docs/capturas/motores-2560.png) · [390](../docs/capturas/motores-390.png) |
+| [07b · Salud NVMe](../opcionales/nvme.json) | Seleccionar disco. Estado SMART, errores de datos, desgaste estimado, reserva, temperatura compuesta y capacidad. | [1366](../docs/capturas/nvme-1366.png) · [1920](../docs/capturas/nvme-1920.png) · [2560](../docs/capturas/nvme-2560.png) · [390](../docs/capturas/nvme-390.png) |
 
 ## Qué se mide
 
@@ -108,7 +108,7 @@ En el [laboratorio](../docs/pruebas.md), Grafana 13.3.2 y Prometheus 3.16.0 carg
 
 ## RD Panel mediante el agente de Proxmox
 
-Alternativa para una instalación donde el cortafuegos limita el acceso a la interfaz de administración. La [variante local](vista_rdpanel.py) del dashboard 09 conserva el UID y sus diez paneles y añade el resultado del lector. No combines esta ruta con el scraping directo del mismo servicio. Consulta las [capturas en portátil](../docs/capturas/rdpanel-local-1366.png), [escritorio](../docs/capturas/rdpanel-local-1920.png), [pantalla grande](../docs/capturas/rdpanel-local-2560.png) y [móvil](../docs/capturas/rdpanel-local-390.png), todas sintéticas.
+Alternativa para una instalación donde el cortafuegos limita el acceso a la interfaz de administración. La [variante local](vista_rdpanel.py) del dashboard 08 conserva el UID y sus diez paneles y añade el resultado del lector. No combines esta ruta con el scraping directo del mismo servicio. Consulta las [capturas en portátil](../docs/capturas/rdpanel-local-1366.png), [escritorio](../docs/capturas/rdpanel-local-1920.png), [pantalla grande](../docs/capturas/rdpanel-local-2560.png) y [móvil](../docs/capturas/rdpanel-local-390.png), todas sintéticas.
 
 El [lector](rdpanel.py) usa una orden fija con `pct exec` como administrador del host. En el LXC se identifica el único servicio Compose llamado `panel`, se consulta la interfaz de métricas en loopback del contenedor y se filtran las muestras sin etiquetas. Solo salen hacia Node Exporter nueve valores numéricos de la lista permitida y dos indicadores de recogida. Se rechazan duplicados, valores no finitos y estados imposibles. No se monta el socket de Docker ni se abre la interfaz a otra red. Se requiere confiar en el hipervisor y en el LXC. El proceso de lectura necesita privilegios de administración y no se deben aceptar órdenes ni identificadores arbitrarios de usuarios.
 

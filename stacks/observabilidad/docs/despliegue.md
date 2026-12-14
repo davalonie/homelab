@@ -152,7 +152,7 @@ Para revertir incluye `kuma` y `resumen` en la lista de la fase 3. Restaura el C
 
 ### Docker y grupo de Compose
 
-La vista Motores Docker usa el catálogo de proyecto y réplica sin modificar cAdvisor. Mantén esta vía para la instalación actual. Las siguientes pruebas con cAdvisor son una alternativa para otro entorno.
+La vista Docker Compose usa el catálogo de proyecto y réplica sin modificar cAdvisor. Mantén esta vía para la instalación actual. Las siguientes pruebas con cAdvisor son una alternativa para otro entorno.
 
 En la vista Debian el selector Grupo usa el prefijo del nombre antes del primer guion. El nombre interno de variable es `proyecto`. No constituye una identificación inequívoca de Compose. Es posible que dos proyectos compartan prefijo. Los nombres sin guion requieren adaptar el filtro. La plantilla existente descarta las etiquetas de contenedor y solo ingiere dos familias.
 
