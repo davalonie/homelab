@@ -26,6 +26,8 @@ Los ocho dashboards principales siguen en los UID iniciales. Se instalaron los s
 
 ## Próximas fases
 
+El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Se mantienen los trece dashboards de producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
+
 1. [Docker en los LXC](../colectores/README.md) requiere transporte privado, presupuesto y autorización por motor. Las pruebas de lectura detectaron un motor sin etiquetas Compose y ausencia de E/S atribuible en todos los LXC. Mantener el histórico de Debian y evitar puertos nuevos sin autorización.
 2. [SQL Server y bases de datos](integraciones.md) requieren permisos específicos, comprobación de carga y validación del motor real. La sintaxis y los resultados de laboratorio no garantizan los permisos de producción.
 3. [Aplicaciones e identidad](aplicaciones.md) se incorporan servicio a servicio. Después se evalúa el piloto de registros y la deduplicación de avisos.

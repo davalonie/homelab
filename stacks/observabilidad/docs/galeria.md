@@ -16,6 +16,8 @@ Las tres vistas comparten muestras y rango con sus originales. En la copia tempo
 
 ## Galería por resolución
 
+La [arquitectura acordada](arquitectura.md) indica cómo se repartirán las vistas futuras. Los títulos de las plantillas pendientes corresponden al laboratorio.
+
 Hay **trece vistas desplegadas**. Las ocho plantillas base conservan sus UID. El Resumen desplegado incorpora la fila de Kuma con el mismo UID que el original. Se añadieron Disponibilidad, Archivo energético, Docker Compose de la VM, Salud NVMe y RD Panel mediante el lector local. Las dos variantes de RustDesk comparten UID y solo se usa una a la vez. En la tabla, **A** identifica una vista activa, **B** una fuente nativa por habilitar, **C** un exportador adicional y **D** un lector o procesamiento local. Las capturas de las vistas pendientes muestran el diseño de laboratorio. La versión base del Resumen sigue siendo útil para instalar el stack sin Kuma.
 
 | Dashboard | Clase | 1366 × 768 | 1920 × 1080 | 2560 × 1440 | 390 × 844 |

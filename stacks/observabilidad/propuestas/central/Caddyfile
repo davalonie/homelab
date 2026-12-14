@@ -1,0 +1,46 @@
+{
+	admin off
+	auto_https off
+}
+
+https://receptor.example.org:8443 {
+	bind 127.0.0.1
+	tls /tls/servidor.crt /tls/servidor.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /tls/ca.crt
+		}
+	}
+	request_body {
+		max_size 4KB
+	}
+	@proxy {
+		method POST
+		path /eventos
+		header Content-Type text/plain
+		expression `{tls_client_fingerprint} == "{$HUELLA_PROXY}"`
+	}
+	@motor {
+		method POST
+		path /eventos
+		header Content-Type text/plain
+		expression `{tls_client_fingerprint} == "{$HUELLA_MOTOR}"`
+	}
+	handle @proxy {
+		rewrite * /loki/api/v1/raw?
+		reverse_proxy 127.0.0.1:3511 {
+			header_up -*
+			header_up Content-Type text/plain
+		}
+	}
+	handle @motor {
+		rewrite * /loki/api/v1/raw?
+		reverse_proxy 127.0.0.1:3512 {
+			header_up -*
+			header_up Content-Type text/plain
+		}
+	}
+	handle {
+		respond 403
+	}
+}

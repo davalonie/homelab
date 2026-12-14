@@ -203,6 +203,8 @@ Antes de habilitar [el dashboard opcional](../opcionales/copias.json) comprueba 
 
 ## D · Piloto de Loki y Alloy
 
+La [evaluación de un Alloy central](centralizacion.md) amplía este primer ensayo con dos orígenes, certificados de cliente, pruebas de ráfagas y límites de memoria. Las instrucciones siguientes corresponden al ensayo inicial local.
+
 Primero usa eventos normalizados. Un emisor local solo debe emitir dos palabras por línea, por ejemplo `error http_5xx`, sin texto libre, IP, URL, cabeceras, parámetros ni identificadores. No se incluyen adaptadores para registros crudos. [Alloy](../propuestas/eventos.alloy) lee **un fichero concreto**, descarta formatos desconocidos y transmite únicamente el código del evento y etiquetas acotadas. Excluye `filename` y limita a dos líneas/s con ráfagas de diez. Este límite descarta eventos bajo carga. No sirve de libro de auditoría ni para calcular tasas exactas.
 
 [La configuración local de Loki](../propuestas/loki.yaml) enlaza HTTP y gRPC a loopback, emplea almacenamiento propio y [retención](https://grafana.com/docs/loki/latest/operations/storage/retention/) de 72 h con TSDB, índice diario y un compactor. La eliminación es asíncrona. No expongas el proceso directamente a la red. Para una implantación distribuida, usa una instancia separada con disco acotado y un proxy autenticado con TLS, rutas distintas de escritura para agentes y lectura para Grafana. El piloto no incluye ese proxy. No montes el socket de Docker ni el sistema de archivos raíz en Alloy.

@@ -1,0 +1,80 @@
+// Laboratorio en loopback. La pasarela elige el receptor según el certificado.
+loki.source.api "proxy" {
+	http {
+		listen_address = "127.0.0.1"
+		listen_port    = 3511
+	}
+
+	grpc {
+		listen_address = "127.0.0.1"
+		listen_port    = 3611
+	}
+	labels     = {host = "nodo", tipo = "lxc", invitado = "proxy", aplicacion = "caddy"}
+	forward_to = [loki.process.filtro.receiver]
+}
+
+loki.source.api "motor" {
+	http {
+		listen_address = "127.0.0.1"
+		listen_port    = 3512
+	}
+
+	grpc {
+		listen_address = "127.0.0.1"
+		listen_port    = 3612
+	}
+	labels     = {host = "nodo", tipo = "vm", invitado = "servicios", aplicacion = "docker"}
+	forward_to = [loki.process.filtro.receiver]
+}
+
+loki.process "filtro" {
+	stage.match {
+		selector = "{aplicacion=\"caddy\"} !~ \"^[0-9]{13} error (http_5xx|tiempo_agotado)$\""
+		action   = "drop"
+	}
+
+	stage.match {
+		selector = "{aplicacion=\"docker\"} !~ \"^[0-9]{13} (error oom|warn reinicio)$\""
+		action   = "drop"
+	}
+
+	stage.regex {
+		expression = "^(?P<instante>[0-9]{13}) (?P<nivel>error|warn) (?P<evento>[a-z0-9_]+)$"
+	}
+
+	stage.timestamp {
+		source            = "instante"
+		format            = "UnixMs"
+		action_on_failure = "skip"
+	}
+
+	stage.drop {
+		older_than = "10m"
+	}
+
+	stage.labels {
+		values = {nivel = ""}
+	}
+
+	stage.output {
+		source = "evento"
+	}
+
+	stage.label_keep {
+		values = ["host", "tipo", "invitado", "aplicacion", "nivel"]
+	}
+
+	stage.limit {
+		rate          = 2
+		burst         = 64
+		by_label_name = "aplicacion"
+		drop          = true
+	}
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://127.0.0.1:3100/loki/api/v1/push"
+	}
+}

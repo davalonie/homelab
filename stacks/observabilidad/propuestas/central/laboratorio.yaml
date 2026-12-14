@@ -1,0 +1,47 @@
+# Solo prueba local. Sin red exterior, puertos publicados, datos reales ni persistencia.
+x-aislado: &aislado
+  read_only: true
+  user: "${LAB_UID:?}:${LAB_GID:?}"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment:
+    GOMAXPROCS: "2"
+  tmpfs: ["/tmp:size=32m,mode=1777"]
+
+services:
+  loki:
+    <<: *aislado
+    image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+    network_mode: none
+    mem_limit: 512m
+    memswap_limit: 512m
+    tmpfs: ["/var/lib/loki-homelab:size=128m,mode=1777", "/tmp:size=16m,mode=1777"]
+    volumes:
+      - "${LOKI:?}:/bin/loki:ro"
+      - "../loki.yaml:/loki.yaml:ro"
+    command: ["/bin/loki", "-config.file=/loki.yaml", "-ingester.min-ready-duration=0s", "-validation.discover-service-name=aplicacion", "-validation.log-level-fields=nivel"]
+  alloy:
+    <<: *aislado
+    image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+    network_mode: service:loki
+    mem_limit: 384m
+    memswap_limit: 384m
+    volumes:
+      - "${ALLOY:?}:/bin/alloy:ro"
+      - "./central.alloy:/central.alloy:ro"
+    command: ["/bin/alloy", "run", "--disable-reporting", "--storage.path=/tmp/alloy", "--server.http.listen-addr=127.0.0.1:12345", "/central.alloy"]
+  entrada:
+    <<: *aislado
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    network_mode: service:loki
+    mem_limit: 96m
+    memswap_limit: 96m
+    environment:
+      HUELLA_MOTOR: "${HUELLA_MOTOR:?}"
+      HUELLA_PROXY: "${HUELLA_PROXY:?}"
+      GOMAXPROCS: "2"
+    tmpfs: ["/config:size=4m,mode=1777", "/data:size=4m,mode=1777", "/tmp:size=4m,mode=1777"]
+    volumes:
+      - "${LAB_CERTS:?}/servidor:/tls:ro"
+      - "./Caddyfile:/etc/caddy/Caddyfile:ro"
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
