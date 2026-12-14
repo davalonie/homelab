@@ -1,6 +1,6 @@
 # Despliegue gradual y reversión
 
-**Fase posterior con autorización.** Ningún comando de despliegue se ha ejecutado en producción. Para reproducir las comprobaciones sin tocar el servidor usa [el laboratorio](pruebas.md). Estas instrucciones suponen Bash y el despliegue de la guía principal. No es necesario reconstruir la TSDB, modificar la base de Grafana ni reiniciar servicios para reemplazar los JSON del directorio ya montado.
+**Guía para instalaciones y actualizaciones autorizadas.** Revisa el [estado por fase](entrega.md) y el [archivo de energía](archivo.md) antes de recrear servicios. Si ya hay fuentes opcionales, conserva la configuración privada y regenera el Resumen enriquecido. No sustituyas un Compose ampliado por el de referencia. Para reproducir las comprobaciones sin tocar el servidor usa [el laboratorio](pruebas.md). Estas instrucciones suponen Bash y el despliegue de la guía principal. No es necesario reconstruir la TSDB, modificar la base de Grafana ni reiniciar servicios para reemplazar los JSON del directorio ya montado.
 
 ## 0. Antes de tocar el LXC
 
@@ -72,17 +72,17 @@ El cambio de ficheros en un clon activo deja diferencias de Git intencionadas. R
 2. **LXC de RustDesk**. Configura únicamente la fuente agregada de RD Panel y su acceso desde Prometheus. Verifica los nueve indicadores mediante [la guía de integraciones](integraciones.md) antes de incorporar `rustdesk.json`.
 3. **VM Debian y LXC con Docker**. Añade el proyecto real y más familias solo si son necesarias. Haz una prueba en un motor antes de pasar al siguiente. Los LXC de identidad, observabilidad, RustDesk y SQL tienen motores independientes. En un LXC sin acceso apropiado a cgroups, conserva las métricas de PVE. No habilites privilegios adicionales de forma automática.
 4. **LXC de SQL Server**. Pilota un procedimiento firmado y un exportador en loopback. Valida permisos y presión sobre el motor con la [guía de SQL](integraciones.md). Después añade el trabajo y `sql.json`. En las otras bases empieza por los healthchecks existentes.
-5. **Proxmox y productores de copias**. Revisa por qué la tarea está deshabilitada sin activarla a ciegas. Evalúa SMART y el directorio textfile del agente. Exige una restauración de ensayo y datos del planificador antes de confiar en `copias.json`. No cambies la regla RAPL si siguen llegando los dos contadores.
+5. **Proxmox**. Evalúa SMART y el directorio textfile del agente. Consulta los [colectores Docker y NVMe](../colectores/README.md). No cambies la regla RAPL si siguen llegando los dos contadores.
 6. **LXC de Caddy, Authentik, Tailscale y Pi-hole, y aplicaciones de la VM**. Valida los endpoints localmente según [la tabla de integraciones](integraciones.md). Define uno o dos síntomas por servicio y comprueba el coste antes de añadir más series.
 7. **Registros y alertas**. Ejecuta el piloto en una máquina de pruebas con presupuesto propio. El LXC de monitorización tiene margen limitado. No habilites notificaciones hasta probar la ruta de entrega y el control de acceso.
 
-Para cada vista opcional repite la copia de la fase 1 antes del cambio. Una vez comprobado el origen, ejecuta en el **LXC de observabilidad** desde el stack, con `vista` igual a `kuma`, `rustdesk`, `sql` o `copias`. Repite la verificación de la galería después de cada cambio.
+Para cada vista opcional repite la copia de la fase 1 antes del cambio. Una vez comprobado el origen, ejecuta en el **LXC de observabilidad** desde el stack, con `vista` igual a `rustdesk`, `sql`, `motores`, `nvme` o `servicios`. Para Kuma usa el procedimiento específico de abajo. Repite la verificación de la galería después de cada cambio.
 
 ```bash
 (
   set -euo pipefail
   test -d "${respaldo:?}/dashboards"
-  case "${vista:?}" in kuma|rustdesk|sql|copias) ;; *) exit 2 ;; esac
+  case "${vista:?}" in rustdesk|sql|motores|nvme|servicios) ;; *) exit 2 ;; esac
   temporal=$(mktemp grafana/dashboards/.nuevo.XXXXXXXX)
   install -m 644 "${ENTREGA:?}/opcionales/$vista.json" "$temporal"
   mv -f "$temporal" "grafana/dashboards/$vista.json"
@@ -91,7 +91,7 @@ Para cada vista opcional repite la copia de la fase 1 antes del cambio. Una vez 
 
 ### Kuma
 
-El [endpoint oficial](https://github.com/louislam/uptime-kuma/wiki/Prometheus-Integration) requiere autenticación. **La primera clave API cambia el método de autenticación del endpoint de manera permanente** según el proyecto. Revisa primero clientes existentes y decide expresamente si realizar esa transición. La plantilla usa la clave de métricas como contraseña de Basic Auth y usuario vacío. Se comprobó el código de la versión instalada, sin crear ni probar claves.
+El [endpoint oficial](https://github.com/louislam/uptime-kuma/wiki/Prometheus-Integration) requiere autenticación. **La primera clave API cambia el método de autenticación del endpoint de manera permanente** según el proyecto. Revisa primero clientes existentes y decide expresamente si realizar esa transición. La plantilla usa la clave de métricas como contraseña de Basic Auth y usuario vacío. Si el secreto ya está instalado y validado, omite su creación. En una instalación nueva usa Ajustes → Claves API en Kuma, con una clave dedicada a Prometheus.
 
 En el **LXC de observabilidad** guarda la clave privada solo cuando se haya autorizado. Usa el directorio `secrets` protegido del stack. Introduce el valor sin eco.
 
@@ -108,16 +108,40 @@ En el **LXC de observabilidad** guarda la clave privada solo cuando se haya auto
 )
 ```
 
-En una copia privada de Compose añade `secrets: [kuma_metrics]` al servicio Prometheus y `kuma_metrics: {file: ./secrets/kuma_metrics}` al mapa raíz de secretos. Integra solo el elemento de `scrape_configs` de [kuma.yaml](../propuestas/kuma.yaml). Cambia el mapa de ID ficticios a alias técnicos únicos en privado. Descarta los que falten en el mapa y las etiquetas de URL, nombre original, host, puerto y etiquetas de usuario antes de persistir. La serie de ID se usa solo para mantener unicidad. No compartas la configuración privada. Las dos familias de certificados requieren sondas TLS. Verifica que se actualicen antes de graficarlas.
+En el LXC prepara un archivo privado de alias con permisos 0600 fuera de Git. Ejemplo ficticio de formato JSON para dos sondas, `{"1":"Web","2":"DNS"}`. Cada identificador activo requiere un alias único, técnico y sin datos personales. Guarda su ruta absoluta en `ALIAS_KUMA`. La [preparación de la fuente](../propuestas/fuente_kuma.py) lee SQLite en modo de consulta y contrasta los destinos vigentes con las series nativas. Si cambian las sondas, revisa el mapa. El hash de URL, host y puerto permite descartar destinos antiguos con el mismo ID. El fichero de trabajo también es privado. Tras el filtrado solo quedan el alias, job, instancia interna y nombre de métrica. Nunca añadas el ejemplo estático además del trabajo generado.
 
-Aplica las [comprobaciones del trabajo](integraciones.md#secuencia-de-trabajo). Revisa el agregado siguiente en el **LXC de observabilidad**. Un alias con más de una serie exige corregir la correspondencia.
+En el **LXC de observabilidad** ejecuta desde el directorio activo, con la entrega revisada en `ENTREGA`. La primera orden solo valida. Se requieren los cuatro destinos iniciales disponibles, política de 90 días y 4 GiB, red privada de Compose, Python 3.11 y el esquema SQLite compatible. Si hay un Compose adicional o ya existe el trabajo, revisa los cambios por separado. Sincronizar la carpeta del proveedor desde Git podría sobrescribir personalizaciones.
 
 ```bash
-curl -fsSG http://127.0.0.1:9090/api/v1/query \
-  --data-urlencode 'query=count by(servicio) (monitor_status{job="kuma"})'
+cd /opt/homelab/stacks/observabilidad
+python3 -B "${ENTREGA:?}/propuestas/instalar_kuma.py" --alias "${ALIAS_KUMA:?}"
 ```
 
-Para revertir retira la vista y el trabajo de la copia de Compose, restaura la definición previa de secretos, reaplica solo Prometheus y revoca únicamente la clave dedicada si ya no hay consumidores. Esto no revierte la transición del método de autenticación de Kuma.
+Solo con autorización para una breve pausa, el instalador guarda el Compose en un directorio privado, incorpora ambos secretos de lectura y recrea únicamente Prometheus. Verifica el volumen, los cinco destinos, los alias y los estados. Si falla intenta revertir al Compose anterior sin tocar los datos.
+
+```bash
+python3 -B "$ENTREGA/propuestas/instalar_kuma.py" --alias "$ALIAS_KUMA" --aplicar
+python3 -B "$ENTREGA/propuestas/fuente_kuma.py" --alias "$ALIAS_KUMA" --verificar
+```
+
+Repite la comprobación tras dos intervalos de 60 s. Revisa disponibilidad, latencia y certificados frente a la aplicación. La proporción se refiere a muestras desde el comienzo de esta recogida. El historial de Kuma continúa en su base de datos. Una sonda en pausa puede dejar de publicar y resulta indistinguible de una ausencia desde Prometheus. La fuente caída, un estado de caída, un mantenimiento y la falta de datos tienen indicadores diferentes. La regla de disponibilidad se mantiene desactivada para evitar avisos duplicados.
+
+En el **LXC**, tras validar la fuente y guardar los JSON como en la fase 1, publica las dos vistas conjuntamente. Para futuras actualizaciones de Resumen repite siempre esta compilación desde la entrega base. Verifica el visor con un servicio individual y con todos, el enlace Sondas y la continuidad del rango.
+
+```bash
+(
+  set -euo pipefail
+  test -d "${respaldo:?}/dashboards"
+  python3 -B "${ENTREGA:?}/propuestas/activar_kuma.py" --salida "$respaldo/nuevos"
+  for nombre in kuma resumen; do
+    tmp=$(mktemp grafana/dashboards/.nuevo.XXXXXXXX)
+    install -m 644 "$respaldo/nuevos/$nombre.json" "$tmp"
+    mv -f "$tmp" "grafana/dashboards/$nombre.json"
+  done
+)
+```
+
+Para revertir incluye `kuma` y `resumen` en la lista de la fase 3. Restaura el Compose inmediatamente anterior que conserve 90 días y recrea únicamente Prometheus con `docker compose up -d --wait --no-deps --force-recreate --pull never prometheus`. Confirma la retención y los cuatro destinos. Conserva los secretos privados y el histórico. La primera clave cambió permanentemente la autenticación del endpoint.
 
 ### Docker y grupo de Compose
 
@@ -138,7 +162,7 @@ Para red, E/S y límites, inspecciona primero las familias de la versión local 
 
 ### Alertas propuestas
 
-[Cuatro alertas](../propuestas/alertas.yaml) cubren fallo y desaparición de orígenes, límite térmico crítico y raíz por debajo del 5 % libre. Están sin activar. Para el piloto en la **copia del Compose de observabilidad**, monta el fichero de solo lectura y referencia su ruta interna en `rule_files`. Ejecuta primero [las pruebas locales](pruebas.md). Verifica los grupos en `/api/v1/rules`, resuelve posibles duplicaciones con Kuma y define por separado una ruta de notificación. Para revertir retira la referencia y el montaje. No se presupone que exista Alertmanager.
+[Ocho alertas](../propuestas/alertas.yaml) cubren fallo y desaparición de orígenes, temperatura crítica o sostenida, raíz y pool, pérdida de RAPL y disponibilidad de Kuma. Están sin activar. Para el piloto en la **copia del Compose de observabilidad**, monta el fichero de solo lectura y referencia su ruta interna en `rule_files`. Ejecuta primero [las pruebas locales](pruebas.md). Verifica los grupos en `/api/v1/rules`, resuelve posibles duplicaciones con Kuma y define por separado una ruta de notificación. Para revertir retira la referencia y el montaje. No se presupone que exista Alertmanager.
 
 ## 3. Revertir los dashboards
 

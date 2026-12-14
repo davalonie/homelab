@@ -1,5 +1,7 @@
 # Auditoría y alcance de la entrega
 
+Esta referencia describe el estado previo a la ampliación. Consulta el [estado posterior](entrega.md) para conocer la retención activa y las fuentes incorporadas.
+
 Revisión de solo lectura del 14 de diciembre de 2026. La [matriz](matriz.md) recoge los tres originales, sus SHA-256, las variables, los enlaces y todas las expresiones. El árbol de Git estaba limpio en `11138916cc05837058124a93817ec21bd6bce5bc`. Los ficheros desplegados coincidían en consultas y parámetros. Solo diferían la denominación del equipo en Energía y una descripción de montaje en Debian. Se conserva el diagrama original.
 
 ## Inventario funcional

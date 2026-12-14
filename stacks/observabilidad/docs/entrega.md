@@ -1,130 +1,39 @@
-# Entrega de observabilidad
+# Estado de observabilidad · 14 de diciembre de 2026
 
-**Estado a 14 de diciembre de 2026** · Revisión local, sin despliegue. Los accesos al homelab fueron diagnósticos de lectura. Sin cambios en los servicios, secretos, persistencia, base de datos o firewall. Sin publicación ni push.
+## Disponible en Grafana
 
-- [x] Auditar Git, los paneles, las versiones, los invitados, los exportadores y las familias realmente presentes. [Auditoría y recursos](auditoria.md).
-- [x] Fijar una referencia recuperable y conservar los tres UID y los 30 ID de panel, incluida la cabecera de margen. [Matriz de equivalencias y catálogo](matriz.md).
-- [x] Preparar ocho vistas principales y cuatro opcionales. [Galería y comparación visual](galeria.md).
-- [x] Probar PromQL, provisioning, escenarios, enlaces, variables y cuatro tamaños de pantalla. [Informe y comandos](pruebas.md).
-- [x] Comparar las fórmulas energéticas con la referencia, incluidos picos y muestras ausentes. [Regresión](energia.md).
-- [x] Separar propuestas, revisar datos identificativos y ejecutar Gitleaks. [Aplicaciones, copias, SQL y registros](integraciones.md).
-- [ ] Autorizar y ejecutar posteriormente el [despliegue por fases](despliegue.md). Revisar primero la tarea de copia deshabilitada, la cobertura por servicio y la última restauración demostrable.
+Los ocho dashboards principales siguen en los UID iniciales. Se instalaron los siete JSON corregidos y la vista de Disponibilidad, con una fila adicional en Resumen. Red quedó intacta. El **Archivo energético** se genera de forma privada. Se cotejaron los diez UID y el contenido de cada vista con las especificaciones almacenadas por Grafana. No fue necesario reiniciar Grafana ni Uptime Kuma.
 
-El primer cambio propuesto en producción solo requiere los JSON. La disponibilidad funcional, la presencia en RD Panel, las consultas agregadas al motor SQL y la verificación de copias necesitan sus respectivas fuentes. La galería usa exclusivamente datos sintéticos. Los dashboards no almacenan datos de producción.
+| Área | Verificación | Alcance |
+| --- | --- | --- |
+| Energía | [Regresión](energia.md) de 14 expresiones en 13 escenarios. Coinciden los 301 pares numéricos y las 47 ausencias. [Archivo diario](archivo.md) contrastado con el corte preservado y el panel de energía. | Los días insuficientes quedan sin kWh. Sin tarifas documentadas no se atribuyen precios históricos. La tarifa y el margen del dashboard interactivo siguen funcionando como hipótesis editables. |
+| Temperatura | CPU global y núcleo 3 conservaron el máximo entre muestras al pasar de 6 h a 7 d y 30 d. | La ventana larga todavía es parcial. El ensayo sintético cubre un periodo completo. |
+| Invitados | Escalado IEC, memoria disponible de Debian y comparación global independiente. Ensayo de doce invitados y selección de un proxy de 44,4 MiB. | El ranking abarca todos los invitados con CPU disponible. Los huecos no se muestran como uso cero. |
+| Disponibilidad | La aplicación y Prometheus coincidieron por alias. Se descartó la URL obsoleta de un monitor sin perder el destino actual. Diez recogidas correctas seguidas al verificar la fuente. | Grafana comienza en la primera lectura. Las mediciones anteriores permanecen en Kuma. Una sonda en pausa puede dejar de aparecer. La franja gris indica falta de datos, no confirma una pausa. |
 
-## Archivos de esta revisión
+## Protección y recursos
 
-Rutas relativas a la raíz del repositorio. La lista incluye las capturas adicionales para reproducir la revisión visual.
+- Prometheus mantiene el volumen anterior y la primera muestra recuperable de ambos contadores. El objetivo es 90 días con límite de 4 GiB. La retención efectiva se reduce si crece el volumen por encima del presupuesto. Se verificó la restauración aislada de todas las muestras del corte privado. La copia de reversión del Compose anterior a Kuma ya incorpora los 90 días. Volver a una retención corta podría caducar datos.
+- La referencia de 32 MiB/día equivale a unos 2,81 GiB para 90 días de bloques. Con nueve días adicionales para compactación y 0,35 GiB para escritura se estiman 3,44 GiB. Hay que medir la tendencia durante una semana tras ampliar la recogida. No es una reserva garantizada.
+- Kuma conserva su política independiente de 180 días. Al activarla se midieron 65 series nuevas, incluidas las automáticas del trabajo, y 96 ms de duración media en las diez primeras rondas. A 60 s y 1–2 bytes por muestra, se estiman 8–17 MiB en 90 días, antes de índices. Reiniciar Prometheus cambió el contenido de su caché. Los valores puntuales de RAM antes y después no permiten atribuir el cambio a Kuma.
+- El archivo privado se cierra a las 00:10 UTC. Se ejecutó el cierre inicial y se verificó la programación. Comprueba el siguiente cierre automático con la [guía del archivo](archivo.md). La prueba de cinco años con tarifas y el informe ocuparon en conjunto menos de 1 MiB.
+- El sondeo de prueba de Docker arrojó 285 series previstas. Sumando las 11 del lector de RD Panel y las 9 de NVMe, se estiman hasta 302 MiB de muestras comprimidas a 15 segundos en 90 días con 2 bytes por muestra, más índices. Con Kuma y el margen anterior la previsión se aproxima a 3,8 GiB. La incorporación de los motores LXC requiere volver a medir y considerar intervalos mayores antes de ampliar el presupuesto.
+- [Presupuesto y pruebas de Loki, Alloy, bases y aplicaciones](integraciones.md). No se habilitaron notificaciones ni se cambiaron políticas de copia. El informe de Loki corresponde a un piloto aislado.
 
-### Modificados (5)
+## Próximas fases
 
-```text
-README.md
-stacks/observabilidad/README.md
-stacks/observabilidad/grafana/dashboards/debian.json
-stacks/observabilidad/grafana/dashboards/energia.json
-stacks/observabilidad/grafana/dashboards/hosts.json
-```
+1. [RD Panel, Docker y salud NVMe](../colectores/README.md) deben contrastarse origen por origen. No abrir el puerto administrativo del panel para recoger métricas. La variante local de RD Panel filtra únicamente nueve campos agregados.
+2. [SQL Server y bases de datos](integraciones.md) requieren permisos específicos, comprobación de carga y validación del motor real. La sintaxis y los resultados de laboratorio no garantizan los permisos de producción.
+3. [Aplicaciones e identidad](aplicaciones.md) se incorporan servicio a servicio. Después se evalúa el piloto de registros y la deduplicación de avisos.
+4. Se propone **01 · Homelab** como inicio en Preferencias de Grafana. Elegir primero si se aplicará al usuario o a la organización. La preferencia permanece intacta hasta una decisión expresa.
 
-### Nuevos (98)
+## Reproducción y cambios
 
-```text
-stacks/observabilidad/docs/auditoria.md
-stacks/observabilidad/docs/capturas/antes-debian-1366.png
-stacks/observabilidad/docs/capturas/antes-energia-1366.png
-stacks/observabilidad/docs/capturas/antes-hosts-1366.png
-stacks/observabilidad/docs/capturas/contenedor-1366.png
-stacks/observabilidad/docs/capturas/contenedor-1920.png
-stacks/observabilidad/docs/capturas/contenedor-2560.png
-stacks/observabilidad/docs/capturas/contenedor-390.png
-stacks/observabilidad/docs/capturas/copias-1366.png
-stacks/observabilidad/docs/capturas/copias-1920.png
-stacks/observabilidad/docs/capturas/copias-2560.png
-stacks/observabilidad/docs/capturas/copias-390.png
-stacks/observabilidad/docs/capturas/debian-1366.png
-stacks/observabilidad/docs/capturas/debian-1920.png
-stacks/observabilidad/docs/capturas/debian-2560.png
-stacks/observabilidad/docs/capturas/debian-390.png
-stacks/observabilidad/docs/capturas/discos-1366.png
-stacks/observabilidad/docs/capturas/discos-1920.png
-stacks/observabilidad/docs/capturas/discos-2560.png
-stacks/observabilidad/docs/capturas/discos-390.png
-stacks/observabilidad/docs/capturas/energia-1366.png
-stacks/observabilidad/docs/capturas/energia-1920.png
-stacks/observabilidad/docs/capturas/energia-2560.png
-stacks/observabilidad/docs/capturas/energia-390.png
-stacks/observabilidad/docs/capturas/energia-insuficiente.png
-stacks/observabilidad/docs/capturas/energia-sensores.png
-stacks/observabilidad/docs/capturas/hosts-1366.png
-stacks/observabilidad/docs/capturas/hosts-1920.png
-stacks/observabilidad/docs/capturas/hosts-2560.png
-stacks/observabilidad/docs/capturas/hosts-390.png
-stacks/observabilidad/docs/capturas/invitado-1366.png
-stacks/observabilidad/docs/capturas/invitado-1920.png
-stacks/observabilidad/docs/capturas/invitado-2560.png
-stacks/observabilidad/docs/capturas/invitado-390.png
-stacks/observabilidad/docs/capturas/kuma-1366.png
-stacks/observabilidad/docs/capturas/kuma-1920.png
-stacks/observabilidad/docs/capturas/kuma-2560.png
-stacks/observabilidad/docs/capturas/kuma-390.png
-stacks/observabilidad/docs/capturas/kuma-caida.png
-stacks/observabilidad/docs/capturas/red-1366.png
-stacks/observabilidad/docs/capturas/red-1920.png
-stacks/observabilidad/docs/capturas/red-2560.png
-stacks/observabilidad/docs/capturas/red-390.png
-stacks/observabilidad/docs/capturas/resumen-1366.png
-stacks/observabilidad/docs/capturas/resumen-1920.png
-stacks/observabilidad/docs/capturas/resumen-2560.png
-stacks/observabilidad/docs/capturas/resumen-390.png
-stacks/observabilidad/docs/capturas/resumen-caida.png
-stacks/observabilidad/docs/capturas/resumen-carga.png
-stacks/observabilidad/docs/capturas/resumen-claro.png
-stacks/observabilidad/docs/capturas/rustdesk-1366.png
-stacks/observabilidad/docs/capturas/rustdesk-1920.png
-stacks/observabilidad/docs/capturas/rustdesk-2560.png
-stacks/observabilidad/docs/capturas/rustdesk-390.png
-stacks/observabilidad/docs/capturas/sql-1366.png
-stacks/observabilidad/docs/capturas/sql-1920.png
-stacks/observabilidad/docs/capturas/sql-2560.png
-stacks/observabilidad/docs/capturas/sql-390.png
-stacks/observabilidad/docs/despliegue.md
-stacks/observabilidad/docs/energia.md
-stacks/observabilidad/docs/entrega.md
-stacks/observabilidad/docs/galeria.md
-stacks/observabilidad/docs/integraciones.md
-stacks/observabilidad/docs/matriz.md
-stacks/observabilidad/docs/pruebas.md
-stacks/observabilidad/grafana/dashboards/contenedor.json
-stacks/observabilidad/grafana/dashboards/discos.json
-stacks/observabilidad/grafana/dashboards/invitado.json
-stacks/observabilidad/grafana/dashboards/red.json
-stacks/observabilidad/grafana/dashboards/resumen.json
-stacks/observabilidad/opcionales/copias.json
-stacks/observabilidad/opcionales/kuma.json
-stacks/observabilidad/opcionales/rustdesk.json
-stacks/observabilidad/opcionales/sql.json
-stacks/observabilidad/propuestas/alertas.test.yaml
-stacks/observabilidad/propuestas/alertas.yaml
-stacks/observabilidad/propuestas/copias.py
-stacks/observabilidad/propuestas/eventos.alloy
-stacks/observabilidad/propuestas/kuma.yaml
-stacks/observabilidad/propuestas/loki.yaml
-stacks/observabilidad/propuestas/mssql.sql
-stacks/observabilidad/propuestas/mssql.yaml
-stacks/observabilidad/propuestas/probar_logs.py
-stacks/observabilidad/propuestas/rdpanel.yaml
-stacks/observabilidad/propuestas/sql-exporter.yaml
-stacks/observabilidad/propuestas/test_copias.py
-stacks/observabilidad/propuestas/test_mssql.py
-stacks/observabilidad/tests/config.sh
-stacks/observabilidad/tests/consultas.py
-stacks/observabilidad/tests/energia.py
-stacks/observabilidad/tests/escenarios.py
-stacks/observabilidad/tests/inventario.py
-stacks/observabilidad/tests/laboratorio.sh
-stacks/observabilidad/tests/muestras.py
-stacks/observabilidad/tests/navegacion.cjs
-stacks/observabilidad/tests/privacidad.sh
-stacks/observabilidad/tests/provisioning.py
-stacks/observabilidad/tests/visual.cjs
+- [Galería y comparación con las tres vistas originales](galeria.md) · [Matriz de conservación](matriz.md) · [Pruebas reproducibles](pruebas.md).
+- [Instalación, actualización y reversión](despliegue.md). El repositorio conserva las plantillas base y opcionales separadas. Genera el Resumen de Kuma para actualizar una instalación que ya tenga esa fuente. El JSON del archivo privado nunca forma parte de Git.
+- El manifiesto de cambios se obtiene desde la raíz con los comandos siguientes. La referencia de partida precede al rediseño inicial. El segundo comando limita la comparación a la ampliación de esta fase. La letra A señala archivos nuevos y la M archivos modificados.
+
+```bash
+git diff --name-status 11138916cc05837058124a93817ec21bd6bce5bc HEAD -- README.md .gitignore stacks/observabilidad
+git diff --name-status 55b7b3f HEAD -- README.md .gitignore stacks/observabilidad
 ```

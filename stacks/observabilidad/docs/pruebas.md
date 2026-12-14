@@ -5,42 +5,56 @@
 | Comprobación | Resultado |
 | --- | --- |
 | Referencia y estructura | 30 ID originales conservados, incluidas las 14 expresiones de energía. Se verifican UID, variables anteriores, fuente, enlaces internos, separación de opcionales y solapamientos en 24 columnas. [Matriz completa](matriz.md). |
-| Producción en lectura | 170 destinos PromQL de las ocho vistas principales, 359 peticiones distintas tras reutilizar expresiones idénticas. Sin errores ni valores no finitos. Máximo de 20 series en las consultas de panel. Dos predicciones vacías por aumento del espacio libre. Se contrastaron además los ocho invitados y los seis grupos por prefijo de nombre. |
-| Laboratorio | Misma imagen y versión para Grafana y Prometheus. 210 destinos en doce vistas y 414 peticiones distintas sin errores. A 14 días faltan los totales protegidos porque el escenario normal solo contiene ocho días de RAPL. |
-| Energía | [348 pares en 13 escenarios](energia.md), 301 resultados idénticos y 47 ausencias coincidentes. Quince verificaciones extra de cobertura, límites y temperaturas. |
-| Provisioning | Se cotejaron la fuente, los UID, los títulos, los ID de panel y el indicador de aprovisionamiento por API. Ocho vistas con la carpeta de producción y doce con las opcionales copiadas solo en el laboratorio. |
-| Playwright | 48 combinaciones de las doce vistas y cuatro tamaños, además de tres originales. Se cargaron y desplazaron las páginas. Revisión visual de capturas, controles, formularios, leyendas y muestras de secciones interiores. Sin recorte detectado en títulos de panel en la pasada final. [Galería](galeria.md). |
-| Navegación | Clic en dos nombres de Proxmox, uno LXC y otro VM, y en una barra Docker. Se comprobaron UID, rango, servidor y contenedor, grupo, selección múltiple, tarifa, margen, URL de Hoy y apertura de Explorar. No se abrió la ruta de Caddy real desde el laboratorio. |
-| Integraciones | Compose y configuración generada de Prometheus, sintaxis de tres trabajos, cuatro reglas de alerta y pruebas de umbrales y recuperación con promtool. Siete pruebas de adaptador de copias y SQL simulado. [Ensayos independientes de SQL Exporter, Alloy y Loki](integraciones.md). |
-| Privacidad | Gitleaks 8.30.1 sobre 24 commits locales y la copia del árbol publicable. Sin hallazgos. Revisión adicional de IPv4, correos, dominios, ejemplos, enlaces, diagrama y capturas. No cubre ramas remotas no descargadas, archivos ignorados ni los valores que alguien introduzca después. |
+| Prometheus de producción | Nueve JSON con consultas, incluidos Disponibilidad y el Resumen ampliado. Se evaluaron 205 destinos de panel y 443 peticiones distintas sin errores. Se repitieron 93 consultas de Kuma correctamente tras recibir dos muestras. Las predicciones 13 y 14 de Almacenamiento quedaron vacías porque no se cumplían las condiciones para extrapolar. |
+| Laboratorio | Grafana 13.3.2 y Prometheus 3.16.0. El lote de las 15 plantillas JSON de Git evaluó 303 destinos y 577 peticiones distintas sin errores. Se comprobó aparte el Resumen generado. La muestra normal contiene ocho días de RAPL, por lo que a 14 días faltan los totales protegidos por cobertura. |
+| Energía | [348 pares en 13 escenarios](energia.md), 301 resultados idénticos y 47 ausencias coincidentes. Quince comprobaciones adicionales de cobertura, límites y temperaturas. Se aceptó el 95 % exacto y se rechazó una muestra menos. |
+| Archivo energético | [Restauración aislada](archivo.md) de los contadores privados y comparación del cierre diario con PromQL. El ensayo sintético de 1 830 fechas comprueba exportación, restauración y regeneración sin detalle. El escenario visual independiente usa 1 827 fechas, con huecos y tarifa desconocida. Se abrieron las filas plegadas del archivo. |
+| Temperaturas y RAM | La consulta real conservó el pico de 85 °C de CPU global y núcleo 3 en ventanas de 6 h, 7 d y 30 d. El último rango solo tenía datos parciales. Se repitió el caso con [serie sintética y pasos fijos](energia.md). Playwright mostró 44,4 MiB de 512,0 MiB. Se comprobó la comparativa global con doce invitados simulados. |
+| Aprovisionamiento | La prueba local compara la fuente, UID, títulos, ID de panel y marca de aprovisionamiento por API. Las ocho plantillas base y las siete adicionales se verifican separadamente de los JSON generados. El Archivo energético desplegado es una vista privada sin consultas PromQL. |
+| Playwright | [Galería por resolución](galeria.md) con capturas sintéticas a 1366, 1920, 2560 y 390 px de ancho. Segunda revisión de las diez vistas activas a 1366 × 768 en el laboratorio privado con un corte real anonimizado de 20 minutos, visualizando los últimos 15. Primer panel entre 1,10 y 1,73 s en ese equipo. Las comparativas largas sin datos se comprobaron por separado. Sin recortes de títulos ni errores de consulta. No se publican las imágenes de ese ensayo. |
+| Navegación | Clic en dos nombres de Proxmox, uno LXC y otro VM, y en una barra Docker. Se comprobaron UID, rango, servidor y contenedor, grupo, selección múltiple, tarifa, margen, URL de Hoy y apertura de Explorar. Los enlaces entre Resumen y Disponibilidad conservaron el intervalo. Una franja de estado abrió el servicio seleccionado. |
+| Kuma | Se comprobó el filtro con dos destinos para el mismo identificador. Se evaluaron dos cronologías de 18 sondas y 361 puntos por sonda, sin duplicados. Las pruebas diferencian cuatro estados de Kuma, error de recogida y ausencia de muestra. La disponibilidad en Grafana comienza con la integración. |
+| Fuentes opcionales | [Docker y NVMe](../colectores/README.md) con casos simulados de salud, límites, reinicio y recreación. [SQL Server](integraciones.md) con 14 métricas sintéticas. [Entradas de aplicaciones](aplicaciones.md) probadas con motores locales de PostgreSQL, MongoDB, Redis, Valkey, Caddy y Navidrome. Los permisos y la carga real de estas fuentes quedan por comprobar. |
+| Alertas y registros | Ocho reglas y 32 evaluaciones de promtool. El [piloto de Loki y Alloy](integraciones.md) verificó el enlace a Explore, el filtro y la retención de 72 h con compactación acelerada. Se eliminó físicamente el bloque de 96 h y se conservó el de 1 h. No se enviaron notificaciones. |
 
-La prueba real empleó llamadas GET secuenciales, una pausa de 90 ms entre expresiones distintas y un límite de consulta de 5 s. Se evaluaron 15 min, 1 h, 6 h, 24 h, 7 y 14 días. Para 6 h se usó `query_range` en series con paso reducido a una muestra cada cinco minutos y siete puntos diarios más el extremo inicial en el gráfico diario. Para el resto se comprobó el punto final interpolando el rango y los pasos. Los resultados idénticos se reutilizaron en el lote. No se descargó el histórico completo. Las pruebas de navegador y los cálculos de referencia utilizaron datos sintéticos. Ninguna incidencia se indujo en producción.
+El lote real reutiliza expresiones idénticas. Cada consulta GET distinta tiene un límite de 5 s y se deja una pausa de 90 ms. Se evaluaron 15 min, 1 h, 6 h, 24 h, 7 y 14 días. Para 6 h se usó `query_range` en series con paso de cinco minutos y siete puntos diarios más el extremo inicial en el gráfico diario. Para el resto se comprobó el punto final interpolando el rango y los pasos. La prueba del pico térmico usa otras ventanas y pasos. Todas las incidencias se simularon fuera del homelab.
 
 ### Iteraciones y límites visuales
 
 1. La primera consulta al laboratorio detectó que el servidor leía una TSDB vacía. Se fijó la ruta de los bloques importados. Una primera simulación de reloj alteraba la API de rendimiento del navegador. Se sustituyó por una fecha fija sin modificar esa API.
 2. El selector de servidor escapaba los puntos como expresión regular. Se verificó el error HTTP 400 y se pasó a coincidencia literal en ese selector de valor único. La tabla enlaza por nombre y los rankings transmiten servidor y nombre.
 3. En móvil se acortaron encabezados y el título diario que competía con el rango de siete días. Los nombres de los rankings con enlace van sobre la barra. Se fijó el origen visual de las barras diarias a cero y se revisó el contraste del cian en claro. La tabla móvil requiere desplazamiento horizontal y una interrupción muy breve puede no admitir su texto completo en la franja. Usa el tooltip o amplía la ventana.
-4. La imagen oficial devuelve **HTTP 404** para `/public/plugins/prometheus/locales/es-ES/prometheus.json` también en los originales. Queda registrado junto con el mensaje de recurso de Chromium. El script tolera solo ese caso conocido. Las consultas y las visualizaciones funcionan. Grafana puede conservar textos internos en inglés. No se alteró la imagen. Se comprobó el [tema claro](capturas/resumen-claro.png) en Resumen, Energía y Debian, y el oscuro en todas las vistas. Móvil es una emulación de Chromium de 390 × 844, sin pruebas en otros motores ni teléfono físico.
+4. En la cronología de Kuma, una lectura en el extremo inicial puede quedar fuera de la consulta de rango. Se recupera también el catálogo observado en `@ start()` para conservar una franja gris por servicio cuando la recogida falla justo después. Si falta toda la selección se usa una sola franja gris. El panel de porcentajes y la tabla requieren desplazamiento con 18 sondas.
+5. La imagen oficial devuelve **HTTP 404** para `/public/plugins/prometheus/locales/es-ES/prometheus.json` también en los originales. Queda registrado junto con el mensaje de recurso de Chromium. El script tolera solo ese caso conocido. Las consultas y las visualizaciones funcionan. Grafana puede conservar textos internos en inglés. No se alteró la imagen. Se comprobó el [tema claro](capturas/resumen-claro.png) en Resumen, Energía y Debian, y el oscuro en todas las vistas. Móvil es una emulación de Chromium de 390 × 844, sin pruebas en otros motores ni teléfono físico.
 
-[Alta presión de recursos](capturas/resumen-carga.png) · [Fallo de cAdvisor](capturas/resumen-caida.png) · [Monitor de Kuma caído](capturas/kuma-caida.png) · [Rango con cobertura insuficiente](capturas/energia-insuficiente.png) · [Detalle térmico](capturas/energia-sensores.png)
+[Alta presión de recursos](capturas/resumen-carga.png) · [Fallo de cAdvisor](capturas/resumen-caida.png) · [Monitor de Kuma caído](capturas/kuma-caida.png) · [Error al leer Kuma](capturas/kuma-fuente.png) · [Rango con cobertura insuficiente](capturas/energia-insuficiente.png) · [Detalle térmico](capturas/energia-sensores.png)
 
-Las verificaciones de escenarios cubren funcionamiento normal, CPU y RAM altas, raíz y pool casi llenos, temperatura crítica, bloqueo SQL, caída de un invitado, monitor, relay y exportador, copia fallida, desaparición de muestras, ausencia de DRAM y arranque con poco histórico. La recreación de contenedor se simula cambiando la identidad de la serie y reiniciando el contador. Esto verifica el cálculo de tasas y la agrupación posterior. No proporciona un recuento real de reinicios. Los escenarios sintéticos no evalúan la carga de operación sostenida.
+Las verificaciones de escenarios cubren funcionamiento normal, CPU y RAM altas, raíz y pool casi llenos, temperatura crítica, bloqueo SQL, caída de un invitado, monitor, relay y exportador, desaparición de muestras, ausencia de DRAM y arranque con poco histórico. La recreación de contenedor se simula cambiando la identidad de la serie y reiniciando el contador. Esto verifica el cálculo de tasas y la agrupación posterior. No proporciona un recuento real de reinicios. Los escenarios sintéticos no evalúan la carga de operación sostenida.
 
 ## Repetir en local
 
-Desde `stacks/observabilidad` en un equipo de pruebas con Docker local, Compose, Bash, curl, OpenSSL, Git, Python 3.10+, Node.js 20+ y Gitleaks. Conserva acceso a la referencia de la matriz. Los scripts de Compose toman valores del ejemplo. El laboratorio no ejecuta el Compose del homelab. Usa una red nueva, contenedores temporales, almacenamiento desechable y puerto aleatorio de Grafana solo en loopback. La fuente y el proveedor se montan en lectura. No conectes el laboratorio a datos reales.
+Desde `stacks/observabilidad` en un equipo de pruebas con Docker local, Compose, Bash, curl, OpenSSL, Git, Python 3.11+ con SQLite, Node.js 20+ y Gitleaks. Conserva acceso a la referencia de la matriz. Los scripts de Compose toman valores del ejemplo. El laboratorio no ejecuta el Compose del homelab. Usa una red nueva, contenedores temporales, almacenamiento desechable y puerto aleatorio de Grafana solo en loopback. La fuente y el proveedor se montan en lectura. Usa muestras sintéticas al generar capturas para Git. Cualquier ensayo con series reales requiere autorización, una carpeta de salida separada y revisión privada. Los comandos siguientes usan solo datos de prueba.
+
+La [prueba de privacidad](../tests/privacidad.sh) aplica Gitleaks al historial disponible y al árbol publicable. Además revisa direcciones IPv4, correos y enlaces locales. Revisa manualmente dominios, etiquetas, imágenes, nombres y los archivos nuevos antes de compartir el repositorio. Las ramas remotas sin descargar y los archivos ignorados no forman parte del análisis.
 
 ```bash
+docker pull "$(awk '/image: prom\/prometheus:/ {print $2}' compose.yaml)"
 python3 -B tests/inventario.py
 tests/config.sh
+tests/kuma.sh
+python3 -B colectores/test_colectores.py -v
+python3 -B tests/paneles.py
+ARCHIVO_PROMQL=1 python3 -B tests/test_archivo.py -v
 python3 -B tests/energia.py
 tests/privacidad.sh
 tests/laboratorio.sh bash -ec 'python3 -B tests/provisioning.py; python3 -B tests/consultas.py'
+OPCIONALES=1 tests/laboratorio.sh bash -ec 'python3 -B tests/provisioning.py; python3 -B tests/consultas.py --opcionales'
 for escenario in normal carga caida hueco reinicio sin-dram corto; do
   ESCENARIO="$escenario" OPCIONALES=1 tests/laboratorio.sh python3 -B tests/escenarios.py || break
 done
 ```
+
+El [ensayo de aplicaciones](aplicaciones.md) instala la dependencia de análisis de métricas en un entorno temporal y ejecuta `tests/servicios.sh`. Para registros, sigue los [pasos de Loki y Alloy](integraciones.md) con los binarios verificados, incluida la prueba `tests/logs.sh --enlace` con Playwright. El ensayo de retención comprueba persistencia y eliminación física. Falta medir un ciclo de 72 h con la carga de destino.
 
 Para regenerar las capturas en una carpeta nueva y ejecutar las interacciones usa el bloque siguiente. Para revisar el laboratorio manualmente, ejecuta `OPCIONALES=1 tests/laboratorio.sh` y selecciona las seis horas anteriores al instante final de las muestras, 13 de diciembre de 2026 a las 18:00 UTC. El navegador automatizado fija ese instante. Pulsa Intro al terminar. El script elimina solo los contenedores y la red que ha creado y su carpeta temporal. Las imágenes descargadas pueden permanecer en la caché del equipo que repita la prueba.
 
@@ -62,17 +76,35 @@ Para regenerar las capturas en una carpeta nueva y ejecutar las interacciones us
     node tests/visual.cjs
     THEME=light OUT="$OUT/claro" W=1366 node tests/visual.cjs homelab-energia homelab-resumen homelab-debian
   '
+  KUMA=1 HISTORICO=1 ANTES=0 OUT="$OUT/ampliado" tests/laboratorio.sh bash -ec '
+    python3 -B tests/kuma_panel.py
+    mkdir -p "$OUT/interiores"
+    EXTRA="$OUT/interiores" node tests/visual.cjs homelab-kuma homelab-resumen homelab-historico
+    OUT="$OUT/estados" node tests/kuma.cjs
+  '
 )
 ```
+
+La segunda ejecución sustituye la plantilla de Resumen por una copia ampliada con las 18 sondas simuladas. El [ensayo de Kuma](../tests/kuma_panel.py) usa las consultas leídas de Grafana. El [ensayo de navegador](../tests/kuma.cjs) prueba enlaces, RAM, selección y estados. Para reproducir la captura de Resumen con el bloque de Kuma centrado, ajusta el desplazamiento hasta que se vea el encabezado de la fila. En Archivo energético abre una fila de año y comprueba una fecha con cobertura insuficiente. La captura automática inicial deja las filas plegadas.
 
 En la revisión original se usó Playwright 1.58.2 con Chrome for Testing 156.0.8078.4 disponible localmente mediante `CHROME`. Para comparar píxeles usa el mismo navegador y fuentes. La galería conserva las PNG sin datos de producción. Define `EXTRA` como directorio existente para guardar encuadres interiores, `W=390` para un solo ancho y `FROM=now-14d` para probar cobertura. `ESCENARIO=carga` y `ESCENARIO=caida` reproducen las otras capturas de diagnóstico.
 
 ## Consultas de lectura en una revisión posterior
 
-Desde el **equipo de administración**, con autorización para el entorno real, prepara el lote de vistas A. No ejecutes expresiones de una revisión que no hayas inspeccionado. En el **LXC de observabilidad** el modo `--stdin` usa solo el Prometheus de loopback y devuelve recuentos, sin etiquetas. No repitas el lote si la instancia está bajo presión.
+Desde el **equipo de administración**, con autorización para el entorno real, genera el lote de las nueve vistas activas con PromQL desde una copia aislada de las plantillas. No ejecutes expresiones de una revisión que no hayas inspeccionado. En el **LXC de observabilidad** el modo `--stdin` usa solo el Prometheus de loopback y devuelve recuentos, sin etiquetas. No repitas el lote si la instancia está bajo presión.
 
 ```bash
-python3 -B tests/consultas.py --exportar > "${LOTE_PRIVADO:?Ruta privada para el lote}"
+(
+  set -euo pipefail
+  umask 077
+  lote=$(mktemp -d)
+  trap 'rm -rf -- "$lote"' EXIT
+  mkdir -p "$lote/tests" "$lote/grafana/dashboards"
+  cp tests/consultas.py "$lote/tests/"
+  cp grafana/dashboards/{resumen,hosts,invitado,debian,contenedor,energia,red,discos}.json "$lote/grafana/dashboards/"
+  python3 -B propuestas/activar_kuma.py --salida "$lote/grafana/dashboards"
+  python3 -B "$lote/tests/consultas.py" --exportar > "${LOTE_PRIVADO:?Ruta privada para el lote}"
+)
 ```
 
 Una vez disponible el lote en una ruta privada del LXC y el script en el clon aprobado, ejecuta desde el stack del **LXC**.
@@ -81,9 +113,15 @@ Una vez disponible el lote en una ruta privada del LXC y el script en el clon ap
 python3 -B tests/consultas.py --stdin < "${LOTE_PRIVADO:?Ruta del lote en el LXC}"
 ```
 
+### Colectores y diferencias con el laboratorio
+
+La consulta directa de solo lectura al motor Debian confirmó 22 contenedores de seis proyectos, 20 activos y dos finalizados en ese momento. Los 22 tenían una correspondencia única de proyecto, servicio y réplica. El lector produjo 285 series previstas en memoria, incluidas las de estado de la recogida. Se observó E/S para 20 contenedores y tráfico atribuible en 19. Se evitaron doble conteo y publicación del catálogo. La comprobación de SMART devolvió los siete campos previstos, además de los dos indicadores de recogida que añade el lector. Los otros cuatro motores están en LXC independientes. No se ha habilitado acceso remoto a sus sockets.
+
+En la variante de RD Panel para textfile, la consulta local devolvió nueve valores agregados sin etiquetas en menos de un segundo. Se probaron tres condiciones en Prometheus aislado, lectura válida, fallo y antigüedad de 151 s. Consulta las [capturas, límites y procedimiento de la variante local](../colectores/README.md#rd-panel-mediante-el-agente-de-proxmox). No se cambia el cortafuegos de la interfaz administrativa.
+
 ## Pendiente en producción
 
-- Confirmar el aspecto tras el proxy, la ruta a Kuma, la zona temporal de navegación, los permisos de cada perfil y el rendimiento con pestañas concurrentes.
-- Acordar el tratamiento de la tarea de copia inactiva y contrastar el último resultado con un ensayo de restauración. Probar una fuente a la vez con los [pasos de despliegue](despliegue.md).
-- Verificar autenticación y cobertura de Kuma, señales agregadas de RD Panel, visibilidad del procedimiento en SQL Server, proyecto Docker real, salud, límites, red y errores de aplicaciones.
-- Validar retención efectiva de Loki, privacidad y alertas antes de habilitar registros o notificaciones. El piloto local no prueba rotación de 72 h.
+- Comprobar el aspecto tras el proxy con los perfiles habituales, la zona temporal al navegar y el coste de varias pestañas concurrentes.
+- Confirmar el siguiente cierre UTC, la procedencia de las tarifas y el crecimiento de bloques. Vigilar el margen de los 90 días tras incorporar cada fuente.
+- Autorizar y probar [una integración cada vez](despliegue.md). Revisar alcance, acceso mínimo, cardinalidad y consumo real antes de habilitar sus paneles.
+- Validar restricciones de acceso a Loki, retención y datos descartados en el entorno de destino. Las reglas y los canales de aviso requieren activación explícita.

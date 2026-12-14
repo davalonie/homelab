@@ -81,12 +81,12 @@ UID `homelab-energia` · SHA-256 `0c205ec8585379e57df3cd7236c3111a335a2c2df9e119
 | 13 | Potencia reciente · CPU y DRAM | Picos · CPU y DRAM |
 | 5 | Potencia media en 5 minutos | Potencia media en 5 minutos |
 | 6 | Energía por día · UTC | Día · UTC |
-| 7 | Coste anual · CPU y DRAM | Anual · RAPL |
+| 7 | Coste anual · CPU y DRAM | Coste anual · CPU y DRAM |
 | 12 | Cabecera con margen | Estimación · + ${margen} % |
 | 8 | Potencia media | Potencia media |
 | 9 | Energía del periodo | Energía |
 | 10 | Coste del periodo | Coste |
-| 11 | Proyección anual | Proyección anual |
+| 11 | Proyección anual | Anual con margen |
 
 <details><summary>Variables y expresiones originales</summary>
 
@@ -218,12 +218,12 @@ up{job="pve"}
 ## Diferencias de presentación y selección
 
 - Debian 5–8 filtra por origen y grupo. Con Todos y el único cAdvisor equivale al ranking y al histórico anteriores. La selección de contenedores sigue afectando al histórico, sin limitar el top del grupo. La leyenda completa está en el tooltip y el detalle se abre desde las barras.
-- Debian 9 y Proxmox 8 conservan las dos consultas de recogida de cada vista en forma de cronología. La tabla de Proxmox enlaza por nombre y mantiene uso y asignación en GiB.
-- Energía conserva todas las expresiones y ajustes de cálculo. La cabecera 12 es una fila nativa con el margen interpolado. El panel 6 conserva las barras y su intervalo UTC, con origen visual en cero. Véase la [regresión numérica](energia.md).
+- Debian 9 y Proxmox 8 conservan las dos consultas de recogida de cada vista en forma de cronología. La tabla de Proxmox enlaza por nombre y entrega uso y asignación en bytes con unidades IEC automáticas.
+- Energía conserva todas las expresiones RAPL originales y sus ajustes de cálculo. La cabecera 12 es una fila nativa con el margen interpolado. El panel 6 conserva las barras y su intervalo UTC, con origen visual en cero. Véase la [regresión numérica](energia.md).
 
 ## Catálogo de métricas por dashboard
 
-La fuente es Prometheus en todas las vistas. Cada enlace abre la especificación, incluidos filtros, unidades, variables, textos y rutas. Las familias se extraen de los selectores de cada JSON.
+Las plantillas siguientes usan Prometheus. La vista adicional [Archivo energético](archivo.md) se materializa desde SQLite y no tiene consultas dinámicas. El [Resumen con Kuma](../propuestas/activar_kuma.py) conserva los ID de la plantilla y suma diez paneles con consultas reutilizadas de Disponibilidad. Cada enlace abre la especificación, incluidos filtros, unidades, variables, textos y rutas. Las familias se extraen de los selectores de cada JSON.
 
 ### [04b · Contenedor](../grafana/dashboards/contenedor.json)
 
@@ -239,13 +239,13 @@ La fuente es Prometheus en todas las vistas. Cada enlace abre la especificación
 
 ### [07 · Almacenamiento](../grafana/dashboards/discos.json)
 
-23 consultas · solo tiempo.
+24 consultas · solo tiempo.
 
 `node_disk_read_bytes_total`, `node_disk_read_time_seconds_total`, `node_disk_reads_completed_total`, `node_disk_write_time_seconds_total`, `node_disk_writes_completed_total`, `node_disk_written_bytes_total`, `node_filesystem_avail_bytes`, `node_filesystem_free_bytes`, `node_filesystem_size_bytes`, `node_hwmon_temp_celsius`, `node_hwmon_temp_crit_celsius`, `node_hwmon_temp_max_celsius`, `pve_disk_size_bytes`, `pve_disk_usage_bytes`.
 
 ### [05 · Energía y temperatura](../grafana/dashboards/energia.json)
 
-29 consultas · tarifa, margen.
+37 consultas · tarifa, margen.
 
 `node_cpu_package_throttles_total`, `node_cpu_scaling_frequency_hertz`, `node_cpu_seconds_total`, `node_hwmon_sensor_label`, `node_hwmon_temp_celsius`, `node_hwmon_temp_crit_celsius`, `node_hwmon_temp_max_celsius`, `node_rapl_dram_joules_total`, `node_rapl_package_joules_total`.
 
@@ -281,9 +281,21 @@ La fuente es Prometheus en todas las vistas. Cada enlace abre la especificación
 
 ### [10 · Disponibilidad](../opcionales/kuma.json)
 
-7 consultas · solo tiempo.
+16 consultas · servicio.
 
-`monitor_response_time`, `monitor_status`, `up`.
+`monitor_cert_days_remaining`, `monitor_cert_is_valid`, `monitor_response_time`, `monitor_status`, `up`.
+
+### [04 · Motores Docker](../opcionales/motores.json)
+
+21 consultas · motor, proyecto, servicio.
+
+`homelab_docker_cpu_limit_cores`, `homelab_docker_cpu_seconds_total`, `homelab_docker_exited`, `homelab_docker_health`, `homelab_docker_memory_bytes`, `homelab_docker_memory_limit_bytes`, `homelab_docker_read_bytes_total`, `homelab_docker_receive_bytes_total`, `homelab_docker_recreations_total`, `homelab_docker_restarts_total`, `homelab_docker_running`, `homelab_docker_state`, `homelab_docker_stats_success`, `homelab_docker_success`, `homelab_docker_timestamp_seconds`, `homelab_docker_transmit_bytes_total`, `homelab_docker_unchecked`, `homelab_docker_unhealthy`, `homelab_docker_unmapped`, `homelab_docker_written_bytes_total`.
+
+### [07 · Salud NVMe](../opcionales/nvme.json)
+
+11 consultas · disco.
+
+`homelab_nvme_available_spare_percent`, `homelab_nvme_capacity_bytes`, `homelab_nvme_critical_warning`, `homelab_nvme_healthy`, `homelab_nvme_media_errors_total`, `homelab_nvme_percentage_used`, `homelab_nvme_success`, `homelab_nvme_temperature_celsius`, `homelab_nvme_timestamp_seconds`.
 
 ### [09 · RustDesk y RD Panel](../opcionales/rustdesk.json)
 
@@ -291,8 +303,14 @@ La fuente es Prometheus en todas las vistas. Cada enlace abre la especificación
 
 `rdpanel_hbbr_relay_active_bytes`, `rdpanel_hbbr_relay_bandwidth_bits_per_second`, `rdpanel_hbbr_relay_sessions`, `rdpanel_hbbr_usage_errors_total`, `rdpanel_hbbr_usage_up`, `rdpanel_hbbs_poll_errors_total`, `rdpanel_hbbs_up`, `rdpanel_presence_known_devices`, `rdpanel_presence_online_devices`.
 
+### [11 · Aplicaciones y datos](../opcionales/servicios.json)
+
+28 consultas · solo tiempo.
+
+`homelab_app_clients`, `homelab_app_dns_blocked`, `homelab_app_dns_queries`, `homelab_app_download_bytes_per_second`, `homelab_app_http_4xx_total`, `homelab_app_http_5xx_total`, `homelab_app_inbound_bytes_total`, `homelab_app_jobs_active`, `homelab_app_jobs_failed`, `homelab_app_jobs_waiting`, `homelab_app_library_album`, `homelab_app_login_events`, `homelab_app_login_failed_events`, `homelab_app_outbound_bytes_total`, `homelab_app_pending_requests`, `homelab_app_playing_sessions`, `homelab_app_queue_items`, `homelab_app_queued_tasks`, `homelab_app_read_success`, `homelab_app_read_timestamp_seconds`, `homelab_app_sessions`, `homelab_app_transcoding_sessions`, `homelab_app_upload_bytes_per_second`, `homelab_app_used_memory_bytes`, `up`.
+
 ### [08 · SQL Server](../opcionales/sql.json)
 
-10 consultas · solo tiempo.
+25 consultas · solo tiempo.
 
-`homelab_mssql_blocked_requests`, `homelab_mssql_long_requests`, `homelab_mssql_requests`, `homelab_mssql_uptime_seconds`, `homelab_mssql_user_sessions`, `up`.
+`homelab_mssql_blocked_requests`, `homelab_mssql_connections`, `homelab_mssql_data_bytes`, `homelab_mssql_log_bytes`, `homelab_mssql_log_used_bytes`, `homelab_mssql_long_requests`, `homelab_mssql_read_stall_seconds_total`, `homelab_mssql_reads_total`, `homelab_mssql_requests`, `homelab_mssql_tempdb_used_bytes`, `homelab_mssql_uptime_seconds`, `homelab_mssql_user_sessions`, `homelab_mssql_write_stall_seconds_total`, `homelab_mssql_writes_total`, `up`.

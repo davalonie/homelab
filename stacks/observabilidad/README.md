@@ -12,14 +12,16 @@ Empieza en **01 · Homelab**. Comprueba primero la recogida de métricas y el es
 | --- | --- |
 | [Entrega](docs/entrega.md) | Progreso, alcance y lista de archivos. |
 | [Auditoría](docs/auditoria.md) | Inventario público agregado, versiones, límites y presupuesto. |
-| [Galería](docs/galeria.md) | Doce vistas, comparación visual, dependencias y comprobaciones. |
+| [Galería](docs/galeria.md) | Vistas activas y opcionales, comparación visual y comprobaciones. |
 | [Matriz de conservación](docs/matriz.md) | Referencia Git, paneles, variables, PromQL original y familias actuales. |
 | [Energía](docs/energia.md) | Medición, estimación, cobertura, umbrales y regresión numérica. |
 | [Pruebas](docs/pruebas.md) | Resultados, laboratorio reproducible y revisión de privacidad. |
 | [Despliegue y recuperación](docs/despliegue.md) | Procedimiento para actualizar dashboards y revertir sin tocar históricos. |
 | [Integraciones](docs/integraciones.md) | SQL Server, RD Panel, aplicaciones, registros y copias. |
 
-El proveedor lee ocho vistas de `grafana/dashboards/`. Usa las tres fuentes de métricas ya existentes, Node Exporter, PVE Exporter y cAdvisor. Las cuatro vistas de `opcionales/` y las configuraciones de `propuestas/` permanecen fuera del despliegue. El perfil PVE, los dos Node Exporter y cAdvisor son necesarios para cubrir todas las vistas principales. Sin ellos se verá información parcial.
+El [archivo energético](docs/archivo.md) conserva cierres UTC independientes de la TSDB. La [activación de Kuma](docs/despliegue.md#kuma) incorpora disponibilidad al resumen en una entrega separada. Los [colectores opcionales](colectores/README.md) cubren inventario de motores y NVMe. Consulta el [estado verificado](docs/entrega.md) antes de actualizar la instalación.
+
+En una instalación base el proveedor lee ocho vistas de `grafana/dashboards/`. Usa las tres fuentes de métricas ya existentes, Node Exporter, PVE Exporter y cAdvisor. Las siete vistas de `opcionales/` y las configuraciones de `propuestas/` se activan por separado. La instalación revisada incluye la integración de Kuma y el informe diario. El perfil PVE, los dos Node Exporter y cAdvisor son necesarios para cubrir todas las vistas principales. Sin ellos se verá información parcial.
 
 **Si ya tienes el stack operativo y solo vas a actualizar los dashboards**, sigue [la guía de despliegue](docs/despliegue.md). Los comandos siguientes corresponden al alta de componentes de infraestructura. Un pull en el clon montado puede actualizar Grafana de inmediato.
 
@@ -196,4 +198,4 @@ docker compose up -d --wait
 curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="node"}'
 ```
 
-Los dos resultados, `proxmox` y `debian`, deben valer `1`. Si alguno vale `0`, consulta su `lastError` en `http://127.0.0.1:9090/api/v1/targets` desde el LXC y comprueba la dirección y el cortafuegos. En Grafana entra como `admin` con el valor de `secrets/grafana_password` y busca los dashboards con la etiqueta `homelab`. La gráfica de potencia comienza al recibir dos muestras. Prometheus conserva hasta 15 días de datos, con un límite de 4 GiB para los bloques más el espacio del registro de escritura y los datos recientes. [Almacenamiento de Prometheus](https://prometheus.io/docs/prometheus/latest/storage/)
+Los dos resultados, `proxmox` y `debian`, deben valer `1`. Si alguno vale `0`, consulta su `lastError` en `http://127.0.0.1:9090/api/v1/targets` desde el LXC y comprueba la dirección y el cortafuegos. En Grafana entra como `admin` con el valor de `secrets/grafana_password` y busca los dashboards con la etiqueta `homelab`. La gráfica de potencia comienza al recibir dos muestras. Prometheus conserva hasta 90 días con un límite de 4 GiB. El primer límite alcanzado recorta bloques antiguos. Reserva espacio para la escritura, la cabeza y la compactación. [Almacenamiento de Prometheus](https://prometheus.io/docs/prometheus/latest/storage/)

@@ -75,10 +75,10 @@ def catalogo():
         texto+=['```','','</details>','']
     texto+=['## Diferencias de presentación y selección','',
             '- Debian 5–8 filtra por origen y grupo. Con Todos y el único cAdvisor equivale al ranking y al histórico anteriores. La selección de contenedores sigue afectando al histórico, sin limitar el top del grupo. La leyenda completa está en el tooltip y el detalle se abre desde las barras.',
-            '- Debian 9 y Proxmox 8 conservan las dos consultas de recogida de cada vista en forma de cronología. La tabla de Proxmox enlaza por nombre y mantiene uso y asignación en GiB.',
-            '- Energía conserva todas las expresiones y ajustes de cálculo. La cabecera 12 es una fila nativa con el margen interpolado. El panel 6 conserva las barras y su intervalo UTC, con origen visual en cero. Véase la [regresión numérica](energia.md).',
+            '- Debian 9 y Proxmox 8 conservan las dos consultas de recogida de cada vista en forma de cronología. La tabla de Proxmox enlaza por nombre y entrega uso y asignación en bytes con unidades IEC automáticas.',
+            '- Energía conserva todas las expresiones RAPL originales y sus ajustes de cálculo. La cabecera 12 es una fila nativa con el margen interpolado. El panel 6 conserva las barras y su intervalo UTC, con origen visual en cero. Véase la [regresión numérica](energia.md).',
             '', '## Catálogo de métricas por dashboard','',
-            'La fuente es Prometheus en todas las vistas. Cada enlace abre la especificación, incluidos filtros, unidades, variables, textos y rutas. Las familias se extraen de los selectores de cada JSON.','']
+            'Las plantillas siguientes usan Prometheus. La vista adicional [Archivo energético](archivo.md) se materializa desde SQLite y no tiene consultas dinámicas. El [Resumen con Kuma](../propuestas/activar_kuma.py) conserva los ID de la plantilla y suma diez paneles con consultas reutilizadas de Disponibilidad. Cada enlace abre la especificación, incluidos filtros, unidades, variables, textos y rutas. Las familias se extraen de los selectores de cada JSON.','']
     for uid,d in nuevos.items():
         key=uid.removeprefix('homelab-')
         sub=CARPETA if (BASE/CARPETA/(key+'.json')).exists() else 'opcionales'

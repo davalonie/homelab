@@ -51,7 +51,7 @@ class Handler(BaseHTTPRequestHandler):
 HTTPServer(('',3001),Handler).serve_forever()
 PY
 red=$(docker network create --internal "kuma-${tmp##*.}")
-k=$(docker run --rm -d --network "$red" --network-alias uptime-kuma -v "$tmp/metrics:/metrics:ro" -v "$tmp/server.py:/server.py:ro" python:3.12-slim python -B /server.py)
+k=$(docker run --rm -d --network "$red" --network-alias uptime-kuma -v "$tmp/metrics:/metrics:ro" -v "$tmp/server.py:/server.py:ro" python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 python -B /server.py)
 p=$(docker run --rm -d --network "$red" --network-alias prometheus -v "$tmp/job:/run/secrets/kuma_scrape:ro" -v "$tmp/key:/run/secrets/kuma_metrics:ro" -v "$tmp/config:/conf:ro" "$(awk '/image: prom\/prometheus:/ {print $2}' compose.yaml)" --config.file=/conf --storage.tsdb.path=/prometheus)
 docker exec -i -e PROM_HOST=prometheus "$k" python -B - <<'PY'
 import urllib.request as u,time,json

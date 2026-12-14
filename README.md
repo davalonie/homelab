@@ -26,7 +26,7 @@ Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar l
 
 ## Centro de control
 
-Los [ocho dashboards principales](stacks/observabilidad/docs/galeria.md) conectan el resumen con el nodo físico, los invitados, los contenedores, la red, el almacenamiento y la energía. La galería usa datos sintéticos. Las vistas de SQL Server, RustDesk, disponibilidad y copias requieren integraciones opcionales y se mantienen fuera del provisioning.
+Los [ocho dashboards principales](stacks/observabilidad/docs/galeria.md) conectan el resumen con el nodo físico, los invitados, los contenedores, la red, el almacenamiento y la energía. La galería usa datos sintéticos. El [archivo diario de energía](stacks/observabilidad/docs/archivo.md) permite conservar cierres UTC durante cinco años. La [guía de despliegue](stacks/observabilidad/docs/despliegue.md) separa las vistas básicas de las integraciones con Kuma, RustDesk, SQL Server, motores Docker, NVMe y aplicaciones. Consulta el [estado de las pruebas](stacks/observabilidad/docs/entrega.md).
 
 [Entrega](stacks/observabilidad/docs/entrega.md) · [Auditoría](stacks/observabilidad/docs/auditoria.md) · [Conservación de paneles](stacks/observabilidad/docs/matriz.md) · [Pruebas](stacks/observabilidad/docs/pruebas.md) · [Despliegue por fases y reversión](stacks/observabilidad/docs/despliegue.md)
 

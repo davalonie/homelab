@@ -1,6 +1,6 @@
 # Archivo energético diario
 
-El dashboard **05b · Archivo energético** compara días, meses y años UTC. La fecha superior identifica el último cierre. La vista es una instantánea, independiente del selector temporal. Abre **Energía en detalle** para estudiar picos, márgenes y proyecciones mientras Prometheus conserve las muestras. La [guía de energía](energia.md) explica los límites físicos de RAPL.
+El dashboard **05b · Archivo energético** compara días, meses y años UTC. La última fecha del bloque de calidad identifica el cierre más reciente. La vista es una instantánea, independiente del selector temporal. Abre **Energía en detalle** para estudiar picos, márgenes y proyecciones mientras Prometheus conserve las muestras. La [guía de energía](energia.md) explica los límites físicos de RAPL.
 
 El [programa de cierre](../historico/archivo.py) usa Python 3.11 o posterior con SQLite y biblioteca estándar. El archivo `/var/lib/rapl/diario.sqlite` se conserva durante al menos cinco años, sin borrado automático. Puede recuperarse por separado aunque haya caducado todo el detalle. El [generador](../historico/vista.py) escribe tablas nativas de Grafana en JSON. Grafana solo lee esa instantánea. El contenido es privado y debe quedar fuera de Git.
 
