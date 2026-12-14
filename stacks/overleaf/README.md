@@ -16,15 +16,47 @@ MongoDB inicializa el conjunto `overleaf` al arrancar con un directorio vacío. 
 
 Cuando publiques el servicio por HTTPS, ajusta `OVERLEAF_SITE_URL` al origen definitivo y añade `OVERLEAF_SECURE_COOKIE=true` a `.env`. En la prueba HTTP local deja esa variable sin definir.
 
-## Paquetes de LaTeX
+## TeX Live completo
 
-La imagen del homelab instala `babel-spanish` y `hyphen-spanish` y regenera el formato de pdfLaTeX para cargar los patrones de separación silábica. Incluye `needspace` para reservar espacio antes de un bloque, además de `float`, `caption`, `listings` y `xcolor`. [Dockerfile del compilador](texlive/Dockerfile)
+El [Dockerfile](texlive/Dockerfile) actualiza `tlmgr` y los paquetes existentes e instala `scheme-full` en la distribución de TeX Live incluida en Overleaf CE+. Registra los ejecutables y regenera el formato de pdfLaTeX para cargar los patrones de silabeo. Los paquetes forman parte de la imagen y se conservan al recrear el contenedor. [Guía de TeX Live para Overleaf CE](https://docs.overleaf.com/on-premises/installation/upgrading-tex-live)
 
-La imagen también incluye `booktabs` y `colortbl` para tablas, `multitoc` para índices a dos columnas y `pgf` para diagramas TikZ. Para proyectos con BibTeX clásico, sube el archivo `.bib` junto con los `.tex` y las figuras, conservando sus rutas. Al recompilar con pdfLaTeX, `latexmk` ejecuta BibTeX y las pasadas necesarias para resolver las citas. El estilo `alpha` viene con BibTeX.
+El esquema completo cubre los paquetes de TeX Live. Una plantilla puede requerir además archivos propios, fuentes externas o programas del sistema. Sube al proyecto los archivos `.cls`, `.sty` y `.bib` específicos de la plantilla y selecciona el motor de compilación adecuado.
 
-Compose construye la imagen de Overleaf al ejecutar `docker compose up -d`. Docker reutiliza la capa de TeX Live cuando la imagen base y las instrucciones siguen siendo las mismas. Cada contenedor nuevo incluye los paquetes de esa imagen. Una instalación manual con `docker compose exec` dura hasta que se elimina ese contenedor, porque TeX Live está en `/usr/local/texlive`. Los datos de los proyectos se guardan por separado en los directorios persistentes de Overleaf y MongoDB.
+### Actualizar una instalación existente
 
-Para añadir otro paquete, inclúyelo en la línea `tlmgr install` del Dockerfile. Para aplicar el cambio a una instalación en marcha, ejecuta `docker compose up -d --build --no-deps --wait sharelatex` desde `stacks/overleaf/` y vuelve a compilar el proyecto. [TeX Live en Overleaf CE](https://docs.overleaf.com/on-premises/installation/upgrading-tex-live)
+En el servidor con Docker, comprueba el espacio libre en el disco de Docker y que dispones de una [copia recuperable](#copia-y-recuperación). La primera construcción descarga miles de paquetes y necesita varios GB. Overleaf sigue disponible durante la construcción. El cambio de contenedor interrumpe brevemente la web y las compilaciones en curso.
+
+Desde `stacks/overleaf/` del clon existente, con su `.env` y los tres servicios en marcha, ejecuta este bloque. Se guarda una etiqueta local para volver a la imagen anterior. Si falla la construcción, el bloque se detiene antes de sustituir el contenedor.
+
+```bash
+(
+  set -e
+  git pull --ff-only
+  docker compose config --quiet
+  anterior=$(docker compose ps -q sharelatex)
+  imagen=$(docker inspect --format '{{.Image}}' "$anterior")
+  docker image tag "$imagen" overleaf-sharelatex:antes-texlive
+  docker compose build sharelatex
+  docker compose up -d --no-deps --no-build --pull never --wait sharelatex
+)
+```
+
+MongoDB y Redis siguen en ejecución. Se mantienen los directorios de datos y el secreto de invitaciones. Para verificar la actualización, ejecuta los comandos siguientes y recompila un proyecto desde el editor.
+
+```bash
+docker compose ps
+docker compose exec -T sharelatex tlmgr info --only-installed scheme-full
+docker compose exec -T sharelatex kpsewhich biblatex.sty
+```
+
+Si necesitas volver a la imagen anterior, usa la etiqueta guardada. El nombre `overleaf-sharelatex` corresponde al nombre de proyecto predeterminado del [Compose](compose.yaml).
+
+```bash
+docker image tag overleaf-sharelatex:antes-texlive overleaf-sharelatex:latest &&
+  docker compose up -d --no-deps --no-build --pull never --force-recreate --wait sharelatex
+```
+
+La reversión afecta a la imagen local. Antes de volver a construir, revisa el Dockerfile, ya que el servicio usa `pull_policy: build`.
 
 ## Copia y recuperación
 
