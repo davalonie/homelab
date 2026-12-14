@@ -4,7 +4,7 @@ groups:
     interval: 1m
     rules:
       - alert: RecogidaInterrumpida
-        expr: up{job=~"node|pve|cadvisor"} == 0
+        expr: min by (job, host) (up{job=~"node|pve|cadvisor|kuma|rustdesk-panel|mssql"}) == 0
         for: 5m
         labels: {nivel: aviso}
         annotations:
@@ -16,14 +16,61 @@ groups:
         annotations:
           summary: "Falta un origen de métricas esperado"
       - alert: TemperaturaCritica
-        expr: node_hwmon_temp_celsius{job="node",host="proxmox",chip=~"platform_coretemp_.+|nvme_.+",sensor="temp1"} >= node_hwmon_temp_crit_celsius{job="node",host="proxmox"}
+        expr: max by (job, host, chip, sensor) (node_hwmon_temp_celsius{job="node",host="proxmox",chip=~"platform_coretemp_.+|nvme_.+",sensor="temp1"} >= node_hwmon_temp_crit_celsius{job="node",host="proxmox"})
         for: 1m
         labels: {nivel: critico}
         annotations:
-          summary: "El sensor compuesto o el paquete alcanza el umbral crítico del kernel"
+          summary: "La CPU global o el sensor compuesto alcanza el umbral crítico del kernel"
       - alert: RaizSinMargen
-        expr: node_filesystem_avail_bytes{job="node",mountpoint="/"} / (node_filesystem_size_bytes{job="node",mountpoint="/"} > 0) < 0.05
+        expr: min by (job, host) (node_filesystem_avail_bytes{job="node",mountpoint="/"} / (node_filesystem_size_bytes{job="node",mountpoint="/"} > 0)) < 0.05
         for: 15m
         labels: {nivel: aviso}
         annotations:
           summary: "Queda menos del 5 % de la raíz en {{ $labels.host }}"
+      - alert: TemperaturaSostenida
+        expr: |
+          max by (job, host, chip, sensor) (
+            (node_hwmon_temp_celsius{job="node",host="proxmox",chip=~"platform_coretemp_.+|nvme_.+",sensor="temp1"}
+              >= node_hwmon_temp_max_celsius{job="node",host="proxmox"})
+            < node_hwmon_temp_crit_celsius{job="node",host="proxmox"}
+          )
+        for: 5m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Cinco minutos sobre el límite recomendado del sensor"
+      - alert: PoolSinMargen
+        expr: |
+          max by (job) (
+            pve_disk_usage_bytes{job="pve",id=~"storage/.+/local-lvm"}
+            / (pve_disk_size_bytes{job="pve",id=~"storage/.+/local-lvm"} > 0)
+          ) > 0.95
+        for: 15m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Queda menos del 5 % del pool local-lvm"
+      - alert: EnergiaInterrumpida
+        expr: |
+          max by (job, host) (up{job="node",host="proxmox"} == 1)
+          unless on (job, host) (
+            present_over_time(node_rapl_package_joules_total{job="node",host="proxmox",path=~".*/intel-rapl:.*"}[2m])
+            and on (job, host)
+            present_over_time(node_rapl_dram_joules_total{job="node",host="proxmox",path=~".*/intel-rapl:.*"}[2m])
+          )
+        for: 3m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Node Exporter responde pero faltan lecturas RAPL"
+      # Sin destinatario. Conservar en Kuma la entrega de avisos de disponibilidad.
+      - alert: ServicioCaido
+        expr: |
+          max by (servicio) (
+            (monitor_status{job="kuma",servicio!=""} == 0)
+            and (time() - timestamp(monitor_status{job="kuma",servicio!=""}) <= 150)
+            and on (job, instance) (
+              (up{job="kuma"} == 1) and (time() - timestamp(up{job="kuma"}) <= 150)
+            )
+          )
+        for: 3m
+        labels: {nivel: critico}
+        annotations:
+          summary: "Kuma confirma una caída de {{ $labels.servicio }}"

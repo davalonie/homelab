@@ -1,0 +1,10 @@
+[Unit]
+Description=Muestreo de docker para Node Exporter
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

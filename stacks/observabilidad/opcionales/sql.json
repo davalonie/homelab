@@ -1,7 +1,7 @@
 {
   "uid": "homelab-sql",
   "title": "08 · SQL Server",
-  "description": "Agregados del procedimiento firmado. Requiere el colector opcional.",
+  "description": "Actividad global y E/S de la base elegida en SQL Exporter. Requiere dos procedimientos de agregación.",
   "schemaVersion": 39,
   "timezone": "browser",
   "refresh": "1m",
@@ -14,9 +14,22 @@
   ],
   "panels": [
     {
+      "id": 20,
+      "title": "Instancia · actividad de usuarios",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
       "id": 1,
       "title": "Recogida",
-      "description": "Resultado del scrape del exportador.",
+      "description": "Resultado del scrape de SQL Exporter. Contrasta el tiempo activo para comprobar la respuesta del motor.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -39,19 +52,19 @@
             "fixedColor": "text"
           },
           "noValue": "Datos insuficientes",
-          "decimals": 1,
+          "decimals": 0,
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Caído",
+                  "text": "Fallida",
                   "color": "red",
                   "index": 0
                 },
                 "1": {
-                  "text": "Activo",
-                  "color": "green",
+                  "text": "Activa",
+                  "color": "blue",
                   "index": 1
                 }
               }
@@ -85,14 +98,14 @@
         "justifyMode": "center",
         "wideLayout": true,
         "text": {
-          "valueSize": 36
+          "valueSize": 29
         }
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
-        "w": 6,
-        "h": 4
+        "y": 1,
+        "w": 4,
+        "h": 3
       }
     },
     {
@@ -107,7 +120,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_mssql_uptime_seconds{job=\"mssql\"} / 3600",
+          "expr": "homelab_mssql_uptime_seconds{job=\"mssql\"} / 3600 and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Motor activo",
           "instant": true,
           "range": false
@@ -152,20 +165,20 @@
         "justifyMode": "center",
         "wideLayout": true,
         "text": {
-          "valueSize": 36
+          "valueSize": 29
         }
       },
       "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 4
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 3
       }
     },
     {
-      "id": 3,
-      "title": "Sesiones",
-      "description": "Sesiones de usuario, excepto la del colector.",
+      "id": 9,
+      "title": "Conexiones",
+      "description": "Conexiones físicas de usuario en toda la instancia salvo la del colector.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -174,7 +187,74 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_mssql_user_sessions{job=\"mssql\"}",
+          "expr": "homelab_mssql_connections{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Conexiones",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 29
+        }
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "id": 3,
+      "title": "Sesiones",
+      "description": "Sesiones de usuario, incluida la inactividad y sin contar al colector.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_user_sessions{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Sesiones",
           "instant": true,
           "range": false
@@ -219,14 +299,14 @@
         "justifyMode": "center",
         "wideLayout": true,
         "text": {
-          "valueSize": 36
+          "valueSize": 29
         }
       },
       "gridPos": {
         "x": 12,
-        "y": 0,
-        "w": 6,
-        "h": 4
+        "y": 1,
+        "w": 4,
+        "h": 3
       }
     },
     {
@@ -241,7 +321,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_mssql_requests{job=\"mssql\"}",
+          "expr": "homelab_mssql_requests{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Peticiones",
           "instant": true,
           "range": false
@@ -286,20 +366,87 @@
         "justifyMode": "center",
         "wideLayout": true,
         "text": {
-          "valueSize": 36
+          "valueSize": 29
         }
       },
       "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
-        "h": 4
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 3
+      }
+    },
+    {
+      "id": 10,
+      "title": "TempDB",
+      "description": "Extensiones asignadas en archivos de datos de TempDB para el conjunto de la instancia.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_tempdb_used_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "TempDB",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 29
+        }
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 3
       }
     },
     {
       "id": 5,
-      "title": "Actividad",
-      "description": "Fotografías del motor cada minuto.",
+      "title": "Actividad del motor",
+      "description": "Muestras cada minuto. Una conexión admite varias solicitudes. Los contadores excluyen al colector.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -308,15 +455,22 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_mssql_user_sessions{job=\"mssql\"}",
+          "expr": "homelab_mssql_user_sessions{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Sesiones",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "homelab_mssql_requests{job=\"mssql\"}",
+          "expr": "homelab_mssql_requests{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Peticiones",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "homelab_mssql_connections{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Conexiones",
           "instant": false,
           "range": true
         }
@@ -337,7 +491,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "min": 0
         },
         "overrides": [
           {
@@ -369,6 +524,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Conexiones"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
           }
         ]
       },
@@ -390,13 +560,13 @@
         "x": 0,
         "y": 4,
         "w": 12,
-        "h": 8
+        "h": 7
       }
     },
     {
       "id": 6,
-      "title": "Espera y duración",
-      "description": "Peticiones con bloqueador positivo y las que llevan al menos cinco segundos. Pueden coincidir.",
+      "title": "Bloqueos y duración",
+      "description": "Solicitudes con una sesión bloqueadora positiva y solicitudes de cinco segundos o más. Pueden coincidir. Las que terminan entre muestras no aparecen.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -405,14 +575,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_mssql_blocked_requests{job=\"mssql\"}",
+          "expr": "homelab_mssql_blocked_requests{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Bloqueadas",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "homelab_mssql_long_requests{job=\"mssql\"}",
+          "expr": "homelab_mssql_long_requests{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Desde 5 s",
           "instant": false,
           "range": true
@@ -434,7 +604,9 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
         },
         "overrides": [
           {
@@ -447,7 +619,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "red"
                 }
               }
             ]
@@ -456,6 +628,657 @@
             "matcher": {
               "id": "byName",
               "options": "Desde 5 s"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 21,
+      "title": "Base · archivos y registro",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 11,
+      "title": "Datos asignados",
+      "description": "Tamaño de los ficheros de datos de la base configurada. Puede incluir espacio libre interno.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_data_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Datos asignados",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 29
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 12,
+      "title": "Registro asignado",
+      "description": "Espacio total del registro de transacciones según SQL Server.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_log_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Registro asignado",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 29
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 13,
+      "title": "Registro en uso",
+      "description": "Bytes del registro de transacciones ocupados en el instante consultado.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_log_used_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Registro en uso",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 29
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 14,
+      "title": "Ocupación del registro",
+      "description": "Porcentaje del registro utilizado respecto a su tamaño actual. No incluye posibles ampliaciones.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * homelab_mssql_log_used_bytes{job=\"mssql\"} / (homelab_mssql_log_bytes{job=\"mssql\"} > 0) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Ocupación del registro",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 29
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 12,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 15,
+      "title": "Operaciones de disco",
+      "description": "Lecturas y escrituras por segundo en los ficheros de la base. Media de cinco minutos.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(homelab_mssql_reads_total{job=\"mssql\"}[5m]) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Lecturas",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(homelab_mssql_writes_total{job=\"mssql\"}[5m]) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Escrituras",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "iops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lecturas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Escrituras"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 16,
+      "title": "Espera media por operación",
+      "description": "Tiempo de espera acumulado dividido por las operaciones de cada tipo durante cinco minutos. Sin operaciones no hay media.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1000 * rate(homelab_mssql_read_stall_seconds_total{job=\"mssql\"}[5m]) / (rate(homelab_mssql_reads_total{job=\"mssql\"}[5m]) > 0) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Lectura",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "1000 * rate(homelab_mssql_write_stall_seconds_total{job=\"mssql\"}[5m]) / (rate(homelab_mssql_writes_total{job=\"mssql\"}[5m]) > 0) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Escritura",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lectura"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Escritura"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 17,
+      "title": "Crecimiento de datos",
+      "description": "Tamaño asignado. Los escalones pueden indicar ampliaciones de archivos.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_data_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Datos",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Datos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 18,
+      "title": "Registro de transacciones",
+      "description": "Compara espacio utilizado y capacidad actual de la base monitorizada.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_log_used_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Uso",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "homelab_mssql_log_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "Capacidad",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uso"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Capacidad"
             },
             "properties": [
               {
@@ -485,9 +1308,22 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 22,
         "w": 12,
-        "h": 8
+        "h": 7
+      }
+    },
+    {
+      "id": 22,
+      "title": "Instancia · diagnóstico",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 1
       }
     },
     {
@@ -557,15 +1393,15 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 30,
         "w": 12,
-        "h": 8
+        "h": 7
       }
     },
     {
       "id": 8,
       "title": "Continuidad del motor",
-      "description": "Una caída en la serie puede indicar un reinicio.",
+      "description": "Un descenso del tiempo activo puede indicar un reinicio.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -574,7 +1410,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "homelab_mssql_uptime_seconds{job=\"mssql\"} / 3600",
+          "expr": "homelab_mssql_uptime_seconds{job=\"mssql\"} / 3600 and on(job,instance) (up{job=\"mssql\"} == 1)",
           "legendFormat": "Tiempo activo",
           "instant": false,
           "range": true
@@ -632,9 +1468,85 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 30,
         "w": 12,
-        "h": 8
+        "h": 7
+      }
+    },
+    {
+      "id": 19,
+      "title": "TempDB · extensiones asignadas",
+      "description": "Espacio asignado en archivos de datos temporales de todas las bases de la instancia.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_mssql_tempdb_used_bytes{job=\"mssql\"} and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "legendFormat": "TempDB",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TempDB"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 7
       }
     }
   ],
@@ -660,6 +1572,15 @@
       "asDropdown": true,
       "includeVars": false,
       "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Almacenamiento",
+      "url": "/d/homelab-discos/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
     },
     {
       "type": "link",

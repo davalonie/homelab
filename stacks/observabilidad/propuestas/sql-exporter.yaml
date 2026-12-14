@@ -11,6 +11,8 @@ collectors:
     queries:
       - query_name: resumen
         query: 'EXEC dbo.ResumenObservabilidad'
+      - query_name: recursos
+        query: 'EXEC dbo.RecursosObservabilidad'
     metrics:
       - metric_name: homelab_mssql_user_sessions
         type: gauge
@@ -37,3 +39,48 @@ collectors:
         help: Segundos desde el arranque del motor.
         values: [uptime_seconds]
         query_ref: resumen
+      - metric_name: homelab_mssql_connections
+        type: gauge
+        help: Conexiones físicas de usuario en toda la instancia salvo la de recogida.
+        values: [connections]
+        query_ref: recursos
+      - metric_name: homelab_mssql_data_bytes
+        type: gauge
+        help: Capacidad asignada a ficheros de datos de la base seleccionada.
+        values: [data_bytes]
+        query_ref: recursos
+      - metric_name: homelab_mssql_tempdb_used_bytes
+        type: gauge
+        help: Bytes de extensiones asignadas en TempDB.
+        values: [tempdb_used_bytes]
+        query_ref: recursos
+      - metric_name: homelab_mssql_log_bytes
+        type: gauge
+        help: Tamaño del registro de transacciones de la base seleccionada.
+        values: [log_bytes]
+        query_ref: recursos
+      - metric_name: homelab_mssql_log_used_bytes
+        type: gauge
+        help: Registro de transacciones utilizado en la base seleccionada.
+        values: [log_used_bytes]
+        query_ref: recursos
+      - metric_name: homelab_mssql_reads_total
+        type: counter
+        help: Lecturas de los ficheros de la base seleccionada.
+        values: [reads_total]
+        query_ref: recursos
+      - metric_name: homelab_mssql_writes_total
+        type: counter
+        help: Escrituras de los ficheros de la base seleccionada.
+        values: [writes_total]
+        query_ref: recursos
+      - metric_name: homelab_mssql_read_stall_seconds_total
+        type: counter
+        help: Espera acumulada de lectura en la base seleccionada.
+        values: [read_stall_seconds_total]
+        query_ref: recursos
+      - metric_name: homelab_mssql_write_stall_seconds_total
+        type: counter
+        help: Espera acumulada de escritura en la base seleccionada.
+        values: [write_stall_seconds_total]
+        query_ref: recursos

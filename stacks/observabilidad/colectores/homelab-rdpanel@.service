@@ -1,0 +1,11 @@
+[Unit]
+Description=Lectura agregada de RD Panel para Node Exporter
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/observabilidad/rdpanel.py %i
+TimeoutStartSec=20s
+UMask=0077
+Nice=10
+MemoryMax=192M

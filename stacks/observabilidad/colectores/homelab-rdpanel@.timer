@@ -1,0 +1,10 @@
+[Unit]
+Description=Consulta de métricas agregadas de RD Panel
+
+[Timer]
+OnActiveSec=5s
+OnUnitActiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

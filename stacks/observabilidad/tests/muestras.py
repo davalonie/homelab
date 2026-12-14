@@ -8,9 +8,15 @@ Elige el mismo instante final en Grafana. Nunca importar en la TSDB real.
 """
 import argparse
 import math
+import os
 import sys
 import time
 from collections import defaultdict
+
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from colectores.muestras import emitir
+from propuestas.muestras_servicios import servicios
 
 GIB = 1024**3
 HORA = 3600
@@ -19,6 +25,11 @@ DIA = 24 * HORA
 
 def generar(fin, escenario):
     acumulados = defaultdict(float)
+    ampliar_kuma = os.environ.get("KUMA") == "1"
+    sondas = ("Jellyfin", "Immich", "SQL Server", "RD Panel")
+    if ampliar_kuma:
+        sondas += ("Correo", "Caddy", "Calendario", "Agenda", "Biblioteca", "Notas", "Blog",
+                   "Fotos", "Portal", "Radio", "Demo", "Imagen", "Pruebas", "Consola")
 
     def valor(nombre, etiquetas, dato):
         sys.stdout.write(f"{nombre}{{{etiquetas}}} {dato:.6f} {t}\n")
@@ -35,6 +46,9 @@ def generar(fin, escenario):
         carga = escenario == "carga" and edad <= 15 * 60
         caida = escenario == "caida" and edad <= 15 * 60
         hueco = escenario == "hueco" and 10 * 60 < edad <= 30 * 60
+
+        if not hueco and edad <= 8 * HORA:
+            emitir(t, edad, escenario, valor)
 
         # Una tarea periódica de fondo y otra ráfaga corta cada media hora.
         ciclo = (1 + math.sin(s / 1120)) / 2
@@ -59,7 +73,7 @@ def generar(fin, escenario):
             valor("pve_disk_size_bytes", almacen, 380 * GIB)
             valor("pve_disk_usage_bytes", almacen, (374 if carga else 178 + s / DIA) * GIB)
             for i, (nombre, cpu, ram) in enumerate((
-                ("docker", 8, 16), ("proxy", 2, 1), ("identidad", 3, 3),
+                ("docker", 8, 16), ("proxy", 2, .5), ("identidad", 3, 3),
                 ("metricas", 2, 2), ("dns", 1, 1), ("sql", 4, 4)
             )):
                 tipo = "lxc" if i else "qemu"
@@ -77,7 +91,7 @@ def generar(fin, escenario):
                     continue
                 escala = 1 / (i + 1)
                 valor("pve_cpu_usage_ratio", guest, actividad * escala + .015 * (1 + math.sin(s / 110 + i)))
-                valor("pve_memory_usage_bytes", guest, (.4 + .05 * i + .03 * math.sin(s / 940 + i)) * ram * GIB)
+                valor("pve_memory_usage_bytes", guest, 44.4 * 1024**2 if nombre=="proxy" else (.4 + .05 * i + .03 * math.sin(s / 940 + i)) * ram * GIB)
                 valor("pve_disk_usage_bytes", guest, (5 + i + s / (8 * DIA)) * GIB if i else 0)
                 for nombre, tasa in (("network_receive", 9e6), ("network_transmit", 4e6),
                                      ("disk_read", 6e6), ("disk_written", 2e6)):
@@ -110,7 +124,12 @@ def generar(fin, escenario):
                     valor("homelab_backup_"+nombre, copia, dato)
             panel = 'job="rustdesk-panel",instance="panel.example.org:21114"'
             sesiones = 0 if caida else int(3 * ciclo + pulso)
-            valor("up", panel, 1)
+            if os.environ.get("RDPANEL") == "1":
+                panel = nodo
+                valor("homelab_rdpanel_success", panel, int(not caida))
+                valor("homelab_rdpanel_timestamp_seconds", panel, t)
+            else:
+                valor("up", panel, 1)
             valor("rdpanel_hbbs_up", panel, int(not caida))
             valor("rdpanel_hbbr_usage_up", panel, int(not caida))
             valor("rdpanel_presence_known_devices", panel, 14)
@@ -122,21 +141,45 @@ def generar(fin, escenario):
             valor("rdpanel_hbbr_usage_errors_total", panel, int(caida))
 
             kuma = 'job="kuma",instance="kuma.example.org:3001"'
-            valor("up", kuma, 1)
-            for i, servicio in enumerate(("Jellyfin", "Immich", "SQL Server", "RD Panel"), 1):
-                monitor = kuma + f',monitor_id="{i}",servicio="{servicio}"'
+            sin_fuente = ampliar_kuma and 180 * 60 < edad <= 220 * 60
+            valor("up", kuma, int(not sin_fuente))
+            for i, servicio in enumerate(sondas, 1):
+                if sin_fuente or (i == 5 and edad < 40 * 60):
+                    continue
+                monitor = kuma + f',servicio="{servicio}"'
+                if not ampliar_kuma:
+                    monitor += f',monitor_id="{i}"'
                 fallo = (i == 2 and 135 * 60 < edad <= 145 * 60) or (i == 4 and caida)
-                valor("monitor_status", monitor, int(not fallo))
+                estado = int(not fallo)
+                if i == 6 and edad <= 30 * 60:
+                    estado = 2
+                if i == 7 and edad <= 110 * 60:
+                    estado = 3
+                valor("monitor_status", monitor, estado)
                 if not fallo:
                     valor("monitor_response_time", monitor, 6 * i + 12 * ciclo + 50 * pulso)
+                    if i in (1, 2):
+                        valor("monitor_cert_days_remaining", monitor, 66 if i == 1 else 12)
+                        valor("monitor_cert_is_valid", monitor, 1)
 
+            servicios(valor, contador, t, s, ciclo, pulso, carga, caida)
             sql = 'job="mssql",instance="sql.example.org:9399"'
-            valor("up", sql, 1)
-            valor("homelab_mssql_user_sessions", sql, 5 + int(ciclo * 10))
-            valor("homelab_mssql_requests", sql, 2 + int(actividad * 11))
-            valor("homelab_mssql_blocked_requests", sql, int(carga))
-            valor("homelab_mssql_long_requests", sql, int(pulso > .75 or carga))
-            valor("homelab_mssql_uptime_seconds", sql, 21 * DIA - edad)
+            valor("up", sql, int(not caida))
+            if not caida:
+                valor("homelab_mssql_user_sessions", sql, 5 + int(ciclo * 10))
+                valor("homelab_mssql_requests", sql, 2 + int(actividad * 11))
+                valor("homelab_mssql_blocked_requests", sql, int(carga or 9000 <= edad < 9600))
+                valor("homelab_mssql_long_requests", sql, int(pulso > .75 or carga))
+                valor("homelab_mssql_uptime_seconds", sql, 21 * DIA - edad)
+                valor("homelab_mssql_connections", sql, 4 + int(ciclo * 9))
+                valor("homelab_mssql_tempdb_used_bytes", sql, (0.25 + .22 * ciclo + .6 * pulso) * GIB)
+                valor("homelab_mssql_data_bytes", sql, (7 + (8 * HORA - edad) // 7200 * .25) * GIB)
+                valor("homelab_mssql_log_bytes", sql, GIB)
+                valor("homelab_mssql_log_used_bytes", sql, (.98 if carga else .12 + .5 * (s % HORA) / HORA) * GIB)
+                for operacion, tasa, espera in (("read", 95, .002), ("write", 48, .004)):
+                    ops = tasa * actividad
+                    contador(f"homelab_mssql_{operacion}s_total", sql, ops, 60)
+                    contador(f"homelab_mssql_{operacion}_stall_seconds_total", sql, ops * espera * (1 + pulso), 60)
 
         for host, dispositivo, interfaz, ram in (("proxmox", "nvme0n1", "nic0", 32),
                                                ("debian", "sda", "ens18", 16)):
@@ -187,6 +230,8 @@ def generar(fin, escenario):
             sensor = nodo + f',chip="{chip}",sensor="temp{1 if disco else i + 1}"'
             valor("node_hwmon_sensor_label", sensor + f',label="{etiqueta}"', 1)
             temp = 37 + 4 * ciclo if disco else 48 + 34 * actividad - i / 2 + math.sin(s / 67 + i)
+            if i in (0, 4) and edad in (1830, 1815, 1800):
+                temp = 85 if edad == 1815 else 68
             valor("node_hwmon_temp_celsius", sensor, 100 if carga and not disco else temp)
             valor("node_hwmon_temp_max_celsius", sensor, 81.85 if disco else 94)
             valor("node_hwmon_temp_crit_celsius", sensor, 84.85 if disco else 100)

@@ -1,0 +1,10 @@
+[Unit]
+Description=Muestreo de nvme para Node Exporter
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=15min
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

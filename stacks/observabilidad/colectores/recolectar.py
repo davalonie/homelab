@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Lectores locales opcionales de Docker y SMART para textfile de Node Exporter."""
+import argparse
+from collections import Counter, defaultdict
+from contextlib import closing
+import fcntl
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+# Proyección explícita. Ni variables de entorno ni mensajes de healthchecks.
+INSPECT = """[
+{{json .Id}},{{json .State.Status}},{{json .State.StartedAt}},{{json .RestartCount}},
+{{with index .State "Health"}}{{json .Status}}{{else}}null{{end}},
+{{json .HostConfig.NanoCpus}},{{json .HostConfig.CpuQuota}},{{json .HostConfig.CpuPeriod}},
+{{json .HostConfig.Memory}},{{json .HostConfig.NetworkMode}},{{json .NetworkSettings.SandboxID}},
+{{with .Config.Labels}}
+{{json (index . "com.docker.compose.project")}},{{json (index . "com.docker.compose.service")}},
+{{json (index . "com.docker.compose.container-number")}},{{json (index . "com.docker.compose.oneoff")}}
+{{else}}null,null,null,null{{end}}]""".replace("\n", "")
+ESTADOS = ("exited", "running", "paused", "restarting", "created", "dead", "removing")
+SALUD = {"unhealthy": 0, "healthy": 1, "starting": 2, None: 3}
+SOCKET = "/var/run/docker.sock"
+
+
+def alias(texto):
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", texto):
+        raise ValueError("alias")
+    return texto
+
+
+def numero(n):
+    if type(n) is not int or n < 0:
+        raise ValueError("entero no negativo")
+    return n
+
+
+def guardar(ruta, texto, modo):
+    with tempfile.NamedTemporaryFile(mode="w", dir=ruta.parent, delete=False) as tmp:
+        try:
+            tmp.write(texto)
+            tmp.flush()
+            os.fchmod(tmp.fileno(), modo)
+            os.fsync(tmp.fileno())
+            os.replace(tmp.name, ruta)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+class Metricas:
+    def __init__(self, origen, etiquetas):
+        self.origen = origen
+        self.etiquetas = etiquetas
+        self.series = defaultdict(list)
+
+    def agregar(self, nombre, valor, extra=""):
+        self.series[nombre].append(f"{{{self.etiquetas}{extra}}} {valor}\n")
+
+    def texto(self):
+        lineas = []
+        for nombre, filas in sorted(self.series.items()):
+            metrica = f"homelab_{self.origen}_{nombre}"
+            tipo = "counter" if nombre.endswith("_total") else "gauge"
+            lineas.append(f"# HELP {metrica} {nombre.replace('_', ' ')} ({self.origen}).\n")
+            lineas.append(f"# TYPE {metrica} {tipo}\n")
+            lineas.extend(metrica + fila for fila in filas)
+        return "".join(lineas)
+
+
+def cli(*args):
+    return subprocess.run(
+        ["/usr/bin/docker", "--host", "unix://" + SOCKET, "container", *args],
+        env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"},
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=12, check=True
+    ).stdout.splitlines()
+
+
+def inventario():
+    ids = cli("ls", "--all", "--quiet", "--no-trunc")
+    if len(ids) > 256 or any(not re.fullmatch("[a-f0-9]{64}", i) for i in ids):
+        raise ValueError("inventario")
+    filas = [json.loads(fila) for fila in cli("inspect", "--format", INSPECT, *ids)] if ids else []
+    if sorted(ids) != sorted(fila[0] for fila in filas):
+        raise ValueError("inventario incompleto")
+    return filas
+
+
+class Motor(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(SOCKET)
+
+
+def estadisticas(identidad):
+    # La salida formateada de docker stats redondea bytes y mezcla las interfaces.
+    with closing(Motor("localhost", timeout=2)) as motor:
+        motor.request("GET", f"/v1.44/containers/{identidad}/stats?stream=false&one-shot=true")
+        respuesta = motor.getresponse()
+        if respuesta.status != 200:
+            raise OSError("sin estadísticas")
+        return json.loads(respuesta.read(1 << 20))
+
+
+def consumo(stats, propia):
+    datos = {}
+    cpu = stats.get("cpu_stats", {}).get("cpu_usage", {})
+    if "total_usage" in cpu:
+        datos["cpu_seconds_total"] = numero(cpu["total_usage"])
+    memoria = stats.get("memory_stats", {})
+    if "usage" in memoria:
+        datos["memory_bytes"] = numero(memoria["usage"])
+    # Una sola capa de dispositivos. Varios pares major/minor son ambiguos en LVM.
+    io = stats.get("blkio_stats", {}).get("io_service_bytes_recursive") or []
+    activos = [fila for fila in io if fila["op"].lower() in ("read", "write")]
+    if len({(fila["major"], fila["minor"]) for fila in activos}) == 1:
+        for op, prefijo in (("read", "read"), ("write", "written")):
+            filas = [fila for fila in activos if fila["op"].lower() == op]
+            if len(filas) == 1:
+                datos[prefijo + "_bytes_total"] = numero(filas[0]["value"])
+    # Se omiten túneles, loopback, espacios compartidos y enlaces ambiguos.
+    enlaces = [v for k, v in (stats.get("networks") or {}).items() if re.fullmatch("eth[0-9]+", k)]
+    if propia and len(enlaces) == 1:
+        for clave, prefijo in (("rx_bytes", "receive"), ("tx_bytes", "transmit")):
+            if clave in enlaces[0]:
+                datos[prefijo + "_bytes_total"] = numero(enlaces[0][clave])
+    return datos
+
+
+def ciclo(antes, identidad, inicio, reinicios):
+    huella = hashlib.sha256(identidad.encode()).hexdigest()
+    recreado = bool(antes and antes["huella"] != huella)
+    mismo = bool(antes and not recreado)
+    reinicio = mismo and antes["inicio"] != inicio and not antes["inicio"].startswith("0001-")
+    nuevos = max(int(reinicio), reinicios - antes["docker"]) if mismo else 0
+    return {
+        "huella": huella, "inicio": inicio, "docker": reinicios,
+        "restarts_total": antes.get("restarts_total", 0) + nuevos,
+        "recreations_total": antes.get("recreations_total", 0) + int(recreado),
+        "ultimos": antes.get("ultimos", {}) if mismo and not reinicio else {},
+        "acumulados": antes.get("acumulados", {}),
+    }
+
+
+def docker(config, estado, salida):
+    catalogo = {}
+    for clave, par in config["catalogo"].items():
+        proyecto, servicio = map(alias, par)
+        catalogo[clave] = f',proyecto="{proyecto}",servicio="{servicio}"'
+    if not catalogo or len(set(catalogo.values())) != len(catalogo):
+        raise ValueError("catálogo ambiguo")
+    previo = json.loads(estado.read_text()) if estado.exists() else {}
+    siguiente = {k: v for k, v in previo.items() if k in catalogo.values()}
+    filas = inventario()
+    estados = Counter(fila[1] for fila in filas)
+    sondas = Counter(fila[4] for fila in filas if fila[1] == "running")
+    if estados.keys() - set(ESTADOS) or sondas.keys() - SALUD.keys():
+        raise ValueError("estado desconocido")
+    for estado_motor in ESTADOS:
+        salida.agregar(estado_motor, estados[estado_motor])
+    for salud in SALUD:
+        salida.agregar(salud or "unchecked", sondas[salud])
+    vistos, espacios = set(), set()
+    for fila in filas:
+        (identidad, status, inicio, reinicios, salud, nano, cuota, periodo, memoria,
+         red, espacio, proyecto, servicio, numero_replica, temporal) = fila
+        etiquetas = catalogo.get(f"{proyecto}/{servicio}/{numero_replica}")
+        if not etiquetas or str(temporal).lower() == "true" or not all((proyecto, servicio, numero_replica)):
+            continue
+        if etiquetas in vistos:
+            raise ValueError("réplica ambigua")
+        vistos.add(etiquetas)
+        actual = ciclo(previo.get(etiquetas, {}), identidad, inicio, numero(reinicios))
+        siguiente[etiquetas] = actual
+        salida.agregar("state", ESTADOS.index(status), etiquetas)
+        salida.agregar("health", SALUD[salud] if status == "running" else 3, etiquetas)
+        for nombre in ("restarts_total", "recreations_total"):
+            salida.agregar(nombre, actual[nombre], etiquetas)
+        limite = numero(nano) / 1e9 if nano else max(0, cuota) / (numero(periodo) or 100000)
+        salida.agregar("cpu_limit_cores", limite, etiquetas)
+        salida.agregar("memory_limit_bytes", numero(memoria), etiquetas)
+        if status != "running":
+            actual["ultimos"] = {}
+            continue
+        propia = espacio and espacio not in espacios and red not in ("host", "none") and not red.startswith("container:")
+        if propia:
+            espacios.add(espacio)
+        try:
+            datos = consumo(estadisticas(identidad), propia)
+        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError):
+            datos = {}
+        salida.agregar("stats_success", int(bool(datos)), etiquetas)
+        anteriores = actual["ultimos"]
+        actual["ultimos"] = {}
+        for nombre, valor in datos.items():
+            if nombre.endswith("_total"):
+                # Sumar solo incrementos observados en el mismo arranque.
+                delta = max(0, valor - anteriores.get(nombre, valor))
+                actual["ultimos"][nombre] = valor
+                valor = actual["acumulados"].get(nombre, 0) + delta
+                actual["acumulados"][nombre] = valor
+                if nombre == "cpu_seconds_total":
+                    valor /= 1e9
+            salida.agregar(nombre, valor, etiquetas)
+    salida.agregar("containers", len(filas))
+    salida.agregar("unmapped", len(filas) - len(vistos))
+    guardar(estado, json.dumps(siguiente), 0o600)
+
+
+def nvme(config, salida):
+    disco = config["dispositivo"]
+    if not re.fullmatch(r"/dev/nvme[0-9]+n[0-9]+", disco):
+        raise ValueError("se requiere un namespace NVMe")
+    cmd = subprocess.run(
+        ["/usr/sbin/smartctl", "-j", "-q", "noserial", "-i", "-H", "-A", disco], timeout=15,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False
+    )
+    if cmd.returncode < 0 or cmd.returncode & 7:
+        raise OSError("lectura SMART incompleta")
+    datos = json.loads(cmd.stdout)
+    ok = datos["smart_status"]["passed"]
+    if not isinstance(ok, bool):
+        raise ValueError("sin estado SMART")
+    salud = datos["nvme_smart_health_information_log"]
+    salida.agregar("healthy", int(ok and not cmd.returncode & 8))
+    for clave, metrica in (("percentage_used", "percentage_used"), ("available_spare", "available_spare_percent"),
+                           ("critical_warning", "critical_warning"), ("media_errors", "media_errors_total")):
+        if clave in salud:
+            salida.agregar(metrica, numero(salud[clave]))
+    if "bytes" in datos.get("user_capacity", {}):
+        salida.agregar("capacity_bytes", numero(datos["user_capacity"]["bytes"]))
+    if type(salud.get("temperature")) is int:
+        salida.agregar("temperature_celsius", salud["temperature"])
+
+
+def ejecutar(origen, config, estado, destino):
+    clave = "motor" if origen == "docker" else "disco"
+    etiquetas = f'{clave}="{alias(config[clave])}"'
+    salida = Metricas(origen, etiquetas)
+    try:
+        if origen == "docker":
+            docker(config, estado, salida)
+        else:
+            nvme(config, salida)
+        exito = 1
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        # No publicar errores crudos, campos privados ni éxitos de la ronda anterior.
+        salida = Metricas(origen, etiquetas)
+        exito = 0
+    salida.agregar("timestamp_seconds", int(time.time()))
+    salida.agregar("success", exito)
+    guardar(destino, salida.texto(), 0o640)
+    return 1 - exito
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("origen", choices=("docker", "nvme"))
+    parser.add_argument("config", type=Path)
+    parser.add_argument("destino", type=Path)
+    parser.add_argument("--estado", type=Path)
+    args = parser.parse_args()
+    if args.origen == "docker" and not args.estado:
+        parser.error("Docker requiere --estado")
+    os.umask(0o077)
+    try:
+        config = json.loads(args.config.read_text())
+        with args.destino.with_suffix(".lock").open("a") as bloqueo:
+            fcntl.flock(bloqueo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return ejecutar(args.origen, config, args.estado, args.destino)
+    except Exception:
+        print("Error de configuración, bloqueo o publicación del colector", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

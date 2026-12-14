@@ -1,0 +1,15 @@
+# Fragmento para scrape_configs. Ajustar rutas privadas y destinos.
+- job_name: motores-lxc
+  scheme: https
+  scrape_interval: 60s
+  scrape_timeout: 5s
+  tls_config:
+    ca_file: /run/secrets/ca-servidores.crt
+    cert_file: /run/secrets/prometheus.crt
+    key_file: /run/secrets/prometheus.key
+  static_configs:
+    - targets: ["motor.example.org:9100"]
+  metric_relabel_configs:
+    - source_labels: [__name__]
+      regex: "homelab_docker_.*|node_textfile_scrape_error"
+      action: keep

@@ -1,0 +1,7 @@
+{
+  "motor": "vm",
+  "catalogo": {
+    "media/jellyfin/1": ["multimedia", "video"],
+    "media/sonarr/1": ["multimedia", "series"]
+  }
+}

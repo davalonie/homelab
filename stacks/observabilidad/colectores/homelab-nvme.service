@@ -1,0 +1,19 @@
+[Unit]
+Description=Salud NVMe para Node Exporter
+
+[Service]
+Type=oneshot
+User=root
+Group=prometheus
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/homelab/recolectar.py nvme /etc/homelab-metricas/nvme.json /var/lib/prometheus/node-exporter/homelab_nvme.prom
+TimeoutStartSec=30
+DevicePolicy=closed
+DeviceAllow=/dev/nvme0n1 r
+CapabilityBoundingSet=CAP_SYS_ADMIN
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/prometheus/node-exporter
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+UMask=0077

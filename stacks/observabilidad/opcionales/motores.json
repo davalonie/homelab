@@ -1,0 +1,1622 @@
+{
+  "uid": "homelab-motores",
+  "title": "04 · Motores Docker",
+  "description": "Inventario completo, salud y uso por réplica de Compose.",
+  "schemaVersion": 39,
+  "timezone": "browser",
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "tags": [
+    "homelab"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Inventario · $motor",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 2,
+      "title": "En ejecución",
+      "description": "Incluye los servicios que aún no tienen alias en el catálogo.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_running{motor=~\"${motor:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "En ejecución",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 3,
+      "title": "Detenidos",
+      "description": "Estado exited. Puede incluir trabajos finalizados correctamente.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_exited{motor=~\"${motor:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Detenidos",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 4,
+      "title": "Sondas fallidas",
+      "description": "Contenedores activos con healthcheck fallido.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_unhealthy{motor=~\"${motor:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Sondas fallidas",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 5,
+      "title": "Sin sonda",
+      "description": "Contenedores activos sin healthcheck.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_unchecked{motor=~\"${motor:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Sin sonda",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 6,
+      "title": "Réplica · $proyecto / $servicio",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 7,
+      "title": "Estado",
+      "description": "El motor informa del proceso. Un proceso activo puede fallar en su sonda.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_state{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Estado",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Detenido",
+                  "color": "gray",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Activo",
+                  "color": "blue",
+                  "index": 1
+                },
+                "2": {
+                  "text": "En pausa",
+                  "color": "yellow",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Reiniciando",
+                  "color": "orange",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Creado",
+                  "color": "gray",
+                  "index": 4
+                },
+                "5": {
+                  "text": "Muerto",
+                  "color": "red",
+                  "index": 5
+                },
+                "6": {
+                  "text": "Eliminando",
+                  "color": "gray",
+                  "index": 6
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 8,
+      "title": "Salud",
+      "description": "Healthcheck del contenedor. Sin sonda incluye los procesos inactivos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_health{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Salud",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Fallo",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Correcta",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Iniciando",
+                  "color": "yellow",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Sin sonda",
+                  "color": "gray",
+                  "index": 3
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 9,
+      "title": "Reinicios",
+      "description": "Reinicios observados del mismo contenedor desde el alta del lector.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_restarts_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Reinicios",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 10,
+      "title": "Recreaciones",
+      "description": "Cambios de identidad de la misma réplica observados desde el alta del lector.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_recreations_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Recreaciones",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 5,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 11,
+      "title": "CPU · uso y límite",
+      "description": "Promedio de cinco minutos en núcleos. Si no hay cuota explícita se omite su línea.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(homelab_docker_cpu_seconds_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1)",
+          "legendFormat": "Uso",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "homelab_docker_cpu_limit_cores{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} > 0 and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Cuota",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: vCPU",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uso"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cuota"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 12,
+      "title": "RAM · uso y límite",
+      "description": "Uso bruto del cgroup, incluida la caché. El límite solo aparece si está configurado.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_memory_bytes{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Uso",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "homelab_docker_memory_limit_bytes{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} > 0 and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Límite",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uso"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Límite"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 13,
+      "title": "Red · flujo atribuido",
+      "description": "Media de cinco minutos por espacio de red. Sin tráfico atribuible en modo host o compartido. Evita sumarlo al del nodo.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(homelab_docker_receive_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1)",
+          "legendFormat": "Entrada",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(homelab_docker_transmit_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1)",
+          "legendFormat": "Salida",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Entrada"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Salida"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 14,
+      "title": "Disco · transferencia",
+      "description": "Media de cinco minutos. Solo cuando el motor distingue una capa de E/S.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(homelab_docker_read_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1)",
+          "legendFormat": "Lectura",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(homelab_docker_written_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1)",
+          "legendFormat": "Escritura",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lectura"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Escritura"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 15,
+      "title": "Proyecto · $proyecto",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 16,
+      "title": "Salud por réplica",
+      "description": "Historial de las sondas del proyecto. Los huecos indican falta de datos.",
+      "type": "state-timeline",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_health{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "{{servicio}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Fallo",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Correcta",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Iniciando",
+                  "color": "yellow",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Sin sonda",
+                  "color": "gray",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 70,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "alignValue": "center",
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 17,
+      "title": "Diagnóstico · $motor",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 18,
+      "title": "Recogida",
+      "description": "Resultado de inventario de los últimos tres minutos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_success{motor=~\"${motor:regex}\"} and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Recogida",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Falló",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Correcta",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 19,
+      "title": "Sin catálogo",
+      "description": "Contenedores sin alias o de ejecución puntual. Solo cuentan en el inventario.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_unmapped{motor=~\"${motor:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Sin catálogo",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 32,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 20,
+      "title": "Lectura de uso",
+      "description": "Lectura de estadísticas de la réplica en ejecución. Algunas familias pueden faltar.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180)",
+          "legendFormat": "Lectura de uso",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Falló",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Correcta",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 21,
+      "title": "Última lectura",
+      "description": "Edad del último intento del lector. A partir de tres minutos se ocultan los datos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"}",
+          "legendFormat": "Última lectura",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              },
+              {
+                "value": 180,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 31
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 32,
+        "w": 6,
+        "h": 3
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "motor",
+        "label": "Motor",
+        "type": "query",
+        "query": "label_values(homelab_docker_success, motor)",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "homelab-prometheus"
+        },
+        "sort": 1,
+        "regex": "",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "proyecto",
+        "label": "Proyecto",
+        "type": "query",
+        "query": "label_values(homelab_docker_state{motor=~\"${motor:regex}\"}, proyecto)",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "homelab-prometheus"
+        },
+        "sort": 1,
+        "regex": "",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "servicio",
+        "label": "Servicio",
+        "type": "query",
+        "query": "label_values(homelab_docker_state{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\"}, servicio)",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "homelab-prometheus"
+        },
+        "sort": 1,
+        "regex": "",
+        "refresh": 1,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "current": {},
+        "options": []
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Resumen",
+      "url": "/d/homelab-resumen/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "type": "dashboards",
+      "title": "Explorar",
+      "tags": [
+        "homelab"
+      ],
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Debian",
+      "url": "/d/homelab-debian/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "type": "link",
+      "title": "Red",
+      "url": "/d/homelab-red/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "type": "link",
+      "title": "Disponibilidad · Kuma",
+      "url": "/disponibilidad",
+      "icon": "external link",
+      "targetBlank": true
+    }
+  ]
+}

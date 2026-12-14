@@ -30,4 +30,177 @@ tests:
         exp_alerts:
           - exp_labels: {nivel: critico, job: node, host: proxmox, chip: platform_coretemp_0, sensor: temp1}
             exp_annotations:
-              summary: "El sensor compuesto o el paquete alcanza el umbral crítico del kernel"
+              summary: "La CPU global o el sensor compuesto alcanza el umbral crítico del kernel"
+      - eval_time: 5m
+        alertname: TemperaturaCritica
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'node_hwmon_temp_celsius{job="node",host="proxmox",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '85 95 85 94x6 100 100 60'
+      - series: 'node_hwmon_temp_max_celsius{job="node",host="proxmox",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '94x12'
+      - series: 'node_hwmon_temp_crit_celsius{job="node",host="proxmox",chip="platform_coretemp_0",sensor="temp1"}'
+        values: '100x12'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: TemperaturaSostenida
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: TemperaturaSostenida
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: node, host: proxmox, chip: platform_coretemp_0, sensor: temp1}
+            exp_annotations:
+              summary: "Cinco minutos sobre el límite recomendado del sensor"
+      - eval_time: 11m
+        alertname: TemperaturaSostenida
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: TemperaturaCritica
+        exp_alerts:
+          - exp_labels: {nivel: critico, job: node, host: proxmox, chip: platform_coretemp_0, sensor: temp1}
+            exp_annotations:
+              summary: "La CPU global o el sensor compuesto alcanza el umbral crítico del kernel"
+      - eval_time: 12m
+        alertname: TemperaturaCritica
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{job="node",host="debian",mountpoint="/"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node",host="debian",mountpoint="/"}'
+        values: '5 4x15 12'
+      - series: 'pve_disk_size_bytes{job="pve",id="storage/nodo/local-lvm"}'
+        values: '100x20'
+      - series: 'pve_disk_usage_bytes{job="pve",id="storage/nodo/local-lvm"}'
+        values: '95 96x15 80'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RaizSinMargen
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: RaizSinMargen
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: node, host: debian}
+            exp_annotations:
+              summary: "Queda menos del 5 % de la raíz en debian"
+      - eval_time: 16m
+        alertname: PoolSinMargen
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: pve}
+            exp_annotations:
+              summary: "Queda menos del 5 % del pool local-lvm"
+      - eval_time: 17m
+        alertname: RaizSinMargen
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: PoolSinMargen
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="kuma",instance="local"}'
+        values: '1x5 0x7 1x6'
+      - series: 'monitor_status{job="kuma",instance="local",servicio="Panel",monitor_id="1"}'
+        values: '1 0x13 1x5'
+      - series: 'monitor_status{job="kuma",instance="local",servicio="Panel",monitor_id="2"}'
+        values: '1 0x13 1x5'
+      - series: 'monitor_status{job="kuma",instance="local",servicio="Mantenimiento"}'
+        values: '3x19'
+      - series: 'monitor_status{job="kuma",instance="local",servicio="SinDatos"}'
+        values: '0 stale'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ServicioCaido
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: ServicioCaido
+        exp_alerts:
+          - exp_labels: {nivel: critico, servicio: Panel}
+            exp_annotations:
+              summary: "Kuma confirma una caída de Panel"
+      - eval_time: 11m
+        alertname: ServicioCaido
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: RecogidaInterrumpida
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: kuma}
+            exp_annotations:
+              summary: "Falla la recogida de kuma desde hace cinco minutos"
+      - eval_time: 16m
+        alertname: RecogidaInterrumpida
+        exp_alerts: []
+      - eval_time: 19m
+        alertname: ServicioCaido
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",host="proxmox"}'
+        values: '1x8 0x6 1x6'
+      - series: 'node_rapl_package_joules_total{job="node",host="proxmox",path="/intel-rapl:0"}'
+        values: '1+1x21'
+      - series: 'node_rapl_dram_joules_total{job="node",host="proxmox",path="/intel-rapl:0:1"}'
+        values: '1 2 stale _x4 3 stale _x6 4+1x6'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: EnergiaInterrumpida
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: EnergiaInterrumpida
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: node, host: proxmox}
+            exp_annotations:
+              summary: "Node Exporter responde pero faltan lecturas RAPL"
+      - eval_time: 8m
+        alertname: EnergiaInterrumpida
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: EnergiaInterrumpida
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",host="proxmox"}'
+        values: '1x9'
+      - series: 'up{job="node",host="debian"}'
+        values: '1x9'
+      - series: 'up{job="cadvisor"}'
+        values: '1x9'
+      - series: 'up{job="pve"}'
+        values: '1 stale _x5 1'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InventarioIncompleto
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: InventarioIncompleto
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: pve}
+            exp_annotations:
+              summary: "Falta un origen de métricas esperado"
+      - eval_time: 8m
+        alertname: InventarioIncompleto
+        exp_alerts: []
+  # Sin marcador de caducidad Prometheus aún puede ver una muestra de hace 3 min.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="kuma",instance="local"}'
+        values: '1x9'
+      - series: 'monitor_status{job="kuma",instance="local",servicio="Panel"}'
+        values: '0 _x3 0x4 1'
+      - series: 'up{job="kuma",instance="secundaria"}'
+        values: '1 _x8'
+      - series: 'monitor_status{job="kuma",instance="secundaria",servicio="API"}'
+        values: '0x9'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ServicioCaido
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ServicioCaido
+        exp_alerts:
+          - exp_labels: {nivel: critico, servicio: Panel}
+            exp_annotations:
+              summary: "Kuma confirma una caída de Panel"
+      - eval_time: 9m
+        alertname: ServicioCaido
+        exp_alerts: []

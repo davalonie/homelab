@@ -1,6 +1,6 @@
 # Integraciones por servicio
 
-Estas propuestas están fuera del provisioning y del Compose activo. **B** exige activar una fuente existente, **C** incorporar un exportador, **D** procesar una API, una tarea o registros y **E** indica una conclusión sin respaldo suficiente. Los endpoints descritos son candidatos hasta verificar la versión, las etiquetas y la cobertura en cada instalación. Ninguna propuesta es requisito para los paneles actuales.
+Las plantillas de este documento requieren activación explícita. El [estado de entrega](entrega.md) indica cuáles se han llegado a desplegar. **B** exige activar una fuente existente, **C** incorporar un exportador, **D** procesar una API, una tarea o registros y **E** indica una conclusión sin respaldo suficiente. Los endpoints descritos son candidatos hasta verificar la versión, las etiquetas y la cobertura en cada instalación. Los ocho dashboards base no dependen de estos adaptadores.
 
 ## Secuencia de trabajo
 
@@ -20,7 +20,7 @@ for job in rdpanel mssql; do
 done
 ```
 
-En el LXC de observabilidad, desde el mismo directorio, valida la configuración completa **antes de desplegar**. El filtro extrae únicamente la configuración de Prometheus. No vuelques la resolución completa de Compose en un registro.
+En el LXC de observabilidad, desde el mismo directorio, comprueba primero la sintaxis **antes de desplegar**. El filtro extrae únicamente la configuración de Prometheus. `--syntax-only` no verifica los archivos externos. Para comprobarlos ejecuta también la validación completa con los mismos montajes en el entorno de ensayo. No vuelques la resolución completa de Compose en un registro.
 
 ```bash
 (
@@ -36,7 +36,7 @@ En el LXC de observabilidad, desde el mismo directorio, valida la configuración
 Solo en la fase autorizada, en el mismo LXC, el siguiente paso interrumpe brevemente la recogida. No repitas el comando si la configuración no ha cambiado.
 
 ```bash
-docker compose up -d --wait --no-deps --force-recreate prometheus
+docker compose up -d --wait --wait-timeout 90 --no-deps --force-recreate --pull never prometheus
 ```
 
 Después de la espera, comprueba los resultados sin imprimir direcciones. En cada trabajo debe haber un único destino, `up=1` y las familias previstas. Si faltan, investiga el origen antes de interpretar el panel.
@@ -89,7 +89,7 @@ Comprueba desde la red de monitorización que el acceso directo al puerto privad
 
 ## C · SQL Server 2025
 
-El monitor TCP de 1433 no comprueba una consulta. La propuesta [SQL Exporter 0.25.0](https://github.com/burningalchemist/sql_exporter/tree/0.25.0) ejecuta una llamada por minuto, con conexión única y límite de 5 s. Su [configuración](../propuestas/sql-exporter.yaml) define cinco indicadores sin etiquetas de aplicación. Se han probado la carga de configuración y el fallo de conexión local. SQLFluff 4.6.0 aceptó la sintaxis T-SQL y dos pruebas SQLite verificaron la lógica del SELECT con filas sintéticas. SQLite sustituye `@@SPID` y `COUNT_BIG` y omite la comprobación de permisos. El motor y la firma aún deben probarse en una instancia de ensayo autorizada.
+El monitor TCP de 1433 no comprueba una consulta. La propuesta [SQL Exporter 0.25.0](https://github.com/burningalchemist/sql_exporter/tree/0.25.0) ejecuta dos procedimientos por recogida, cada minuto, con una sola conexión y límite de 5 s. Su [configuración](../propuestas/sql-exporter.yaml) define 14 indicadores sin etiquetas de aplicación para el [dashboard de SQL Server](../opcionales/sql.json). Se han probado la carga de configuración y el fallo de conexión local. SQLFluff 4.6.0 aceptó ambos cuerpos T-SQL y tres pruebas SQLite verificaron las proyecciones y las uniones con filas sintéticas. SQLite sustituye `@@SPID`, `COUNT_BIG`, la referencia a TempDB y la función de E/S por equivalentes de prueba y omite la comprobación de permisos. El motor y la firma aún deben probarse en una instancia de ensayo autorizada.
 
 En el clon local, desde `stacks/observabilidad`, puedes repetir las comprobaciones sin conectarte al servidor. El último comando requiere SQLFluff.
 
@@ -97,9 +97,10 @@ En el clon local, desde `stacks/observabilidad`, puedes repetir las comprobacion
 python3 -B propuestas/test_mssql.py
 sql_exporter -config.check -config.file=propuestas/sql-exporter.yaml
 sqlfluff parse --dialect tsql propuestas/mssql.sql
+sqlfluff parse --dialect tsql propuestas/mssql-recursos.sql
 ```
 
-1. En el LXC de SQL Server, prepara junto al motor un procedimiento `dbo.ResumenObservabilidad` en una base técnica usando [el cuerpo T-SQL](../propuestas/mssql.sql). El archivo únicamente lee las DMV. No crea cuentas ni modifica datos. El administrador debe [firmar el módulo](https://learn.microsoft.com/en-us/sql/relational-databases/tutorial-signing-stored-procedures-with-a-certificate) y asociar la parte pública del certificado en `master` a un login de certificado con `VIEW SERVER PERFORMANCE STATE`. Restringe al usuario del exportador a conexión y ejecución del procedimiento. Evita concederle visibilidad general de las DMV. Repite la firma después de cada cambio del módulo.
+1. En el LXC de SQL Server, prepara **en la base que se quiere medir** los procedimientos `dbo.ResumenObservabilidad` y `dbo.RecursosObservabilidad` con los cuerpos de [actividad](../propuestas/mssql.sql) y [recursos](../propuestas/mssql-recursos.sql). Configura esa misma base en el DSN privado, sustituyendo el ejemplo `monitor`. Los archivos solo contienen consultas. El administrador debe [firmar ambos módulos](https://learn.microsoft.com/en-us/sql/relational-databases/tutorial-signing-stored-procedures-with-a-certificate) y asociar la parte pública del certificado en `master` a un login de certificado con `VIEW SERVER PERFORMANCE STATE`. Restringe al usuario del exportador a conexión y ejecución de estos dos procedimientos. Comprueba el acceso del módulo firmado a TempDB sin conceder al lector visibilidad general de las DMV. Repite la firma después de cada cambio.
 2. Verifica desde una segunda sesión controlada que la primera aparece en los totales y que el usuario de monitorización no puede leer texto de otras sesiones. La consulta debe fallar si pierde la visibilidad necesaria. Excluye la propia sesión, cuenta [sesiones de usuario](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-exec-sessions-transact-sql), [solicitudes en curso](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-exec-requests-transact-sql), solicitudes con bloqueador positivo, las que llevan ≥5 s y [segundos desde el arranque](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-os-sys-info-transact-sql). Puede omitir episodios breves entre muestras. La duración incluye esperas.
 3. En el LXC, con el binario verificado y desde `stacks/observabilidad`, prepara la copia privada. Configura el DSN mediante el gestor de secretos o editando el fichero local con modo 0600 para el usuario dedicado. Respeta el nombre TLS, la CA y la codificación de URL. No uses `sa` ni credenciales en argumentos.
 
@@ -115,15 +116,23 @@ sql_exporter -config.check -config.file=secrets/sql-exporter.yaml
 sql_exporter -config.file=secrets/sql-exporter.yaml -web.listen-address=127.0.0.1:9399
 ```
 
-En otra consola del mismo LXC deben aparecer cinco líneas sin etiquetas de cliente.
+En otra consola del mismo LXC deben aparecer 14 líneas sin etiquetas de cliente. Comprueba las unidades y cada familia antes de activar la vista. Al actualizar, revalida el contrato y contrasta de nuevo tras tres ciclos. Para revertir, sigue la secuencia inicial y revoca únicamente los permisos concedidos en este piloto.
 
 ```bash
 curl -fsS http://127.0.0.1:9399/metrics | grep '^homelab_mssql_'
 ```
 
-**Siguiente ampliación**. Contrasta los tipos de [contadores del motor](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-os-performance-counters-transact-sql) antes de aplicar tasas. Los lotes por segundo no miden consultas individuales. Para deadlocks verifica el total del objeto de bloqueos sin volver a sumar categorías. Considera `sys.dm_io_virtual_file_stats` para latencia por operación, `sys.database_files` para tamaños, `sys.dm_db_log_space_usage` para ocupación del log y `tempdb.sys.dm_db_file_space_usage` para TempDB. Autoriza cada agregado en su base y evita publicar nombres de ficheros. Comprueba el histórico de [backupset](https://learn.microsoft.com/en-us/sql/relational-databases/system-tables/backupset-transact-sql) por base y tipo, estado de daños, verificación y restauración. El consumo del LXC incluye otros procesos. El coste de CPU y RAM del motor requiere instrumentación propia o cAdvisor local.
+| Alcance | Interpretación del procedimiento de recursos |
+| --- | --- |
+| Instancia | Conexiones de usuario sin las conexiones secundarias de MARS y sin el lector. Las [extensiones asignadas de TempDB](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-objects/sys-dm-db-file-space-usage-transact-sql?view=sql-server-ver17) incluyen páginas que aún pueden estar vacías. |
+| Base configurada | Ficheros de datos asignados en páginas de 8192 B y [registro de transacciones](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-objects/sys-dm-db-log-space-usage-transact-sql?view=sql-server-ver17) en bytes. Un crecimiento del fichero puede dejar espacio interior libre. |
+| E/S de la base | [Contadores y tiempos de espera](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-objects/sys-dm-io-virtual-file-stats-transact-sql?view=sql-server-ver17) sumados sobre sus ficheros. La espera media usa el cociente de las tasas de 5 min, con divisor positivo y conversión a milisegundos. Una reconexión de la base o un cambio de ficheros puede discontinuar la serie. |
+
+No sumes valores de instancia si en el futuro se consulta más de una base. Los lotes por segundo y los interbloqueos requieren contrastar por separado los tipos y dimensiones de los [contadores del motor](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-os-performance-counters-transact-sql). Las peticiones bloqueadas no equivalen a interbloqueos y una sesión no implica que haya una petición en curso. El consumo del LXC incluye otros procesos.
 
 ## B–D · Aplicaciones, red y datos
+
+Consulta la [guía del lector y la vista de aplicaciones](aplicaciones.md) para probar los adaptadores, sus permisos y la retirada por origen. La tabla siguiente incluye también alternativas que requieren más permisos o procesos.
 
 Antes de habilitar una ruta de métricas en el mismo puerto de una aplicación, exclúyela del proxy de usuarios. Prueba en la red privada de cada stack y revisa qué identifica cada serie. Si una familia contiene datos personales, descártala completa o agrega en origen. Eliminar una etiqueta de varias series distintas puede producir duplicados con la misma marca temporal.
 
@@ -150,6 +159,8 @@ docker compose ps -aq | xargs -r docker inspect --format \
 ```
 
 ## D · Copias y restauración
+
+Referencia anterior, fuera del alcance de la ampliación actual.
 
 La auditoría encontró una tarea de Proxmox deshabilitada. No hay evidencia suficiente para dar por cubiertos los servicios. El colector de información de copias de PVE Exporter está desactivado en el Compose. La existencia de un archivo o el resultado agregado de una tarea con varios invitados no demuestra la integridad de cada copia.
 
@@ -192,13 +203,16 @@ Primero usa eventos normalizados. Un emisor local solo debe emitir dos palabras 
 
 [La configuración local de Loki](../propuestas/loki.yaml) enlaza HTTP y gRPC a loopback, emplea almacenamiento propio y [retención](https://grafana.com/docs/loki/latest/operations/storage/retention/) de 72 h con TSDB, índice diario y un compactor. La eliminación es asíncrona. No expongas el proceso directamente a la red. Para una implantación distribuida, usa una instancia separada con disco acotado y un proxy autenticado con TLS, rutas distintas de escritura para agentes y lectura para Grafana. El piloto no incluye ese proxy. No montes el socket de Docker ni el sistema de archivos raíz en Alloy.
 
-Desde `stacks/observabilidad`, con binarios locales verificados de [Loki 3.7.11](https://github.com/grafana/loki/releases/tag/v3.7.11) y [Alloy 1.23.0](https://github.com/grafana/alloy/releases/tag/v1.23.0) en PATH, reproduce la prueba aislada. Admite las variables `LOKI` y `ALLOY` con rutas absolutas para el script Python.
+Desde `stacks/observabilidad` en el equipo de pruebas con Docker local y binarios Linux verificados de [Loki 3.7.11](https://github.com/grafana/loki/releases/tag/v3.7.11) y [Alloy 1.23.0](https://github.com/grafana/alloy/releases/tag/v1.23.0) en PATH, ejecuta el laboratorio [sin red](../tests/logs.sh).
 
 ```bash
 loki -config.file=propuestas/loki.yaml -verify-config=true
 alloy validate propuestas/eventos.alloy
-python3 propuestas/probar_logs.py
+LOKI="$(command -v loki)" ALLOY="$(command -v alloy)" tests/logs.sh
+python3 -B propuestas/enlace_logs.py caddy
 ```
+
+Si el archivo de la distribución no conserva el permiso de ejecución, aplica `chmod u+x` únicamente a los binarios de prueba tras verificar su SHA-256. El ensayo limita el almacenamiento de trabajo a 256 MiB en memoria y el contenedor a 768 MiB. Primero comprueba el rechazo de tres entradas inválidas y la recuperación de dos eventos. A continuación [inyecta dos eventos sintéticos](../tests/retencion_loki.py) con antigüedades de 96 h y 1 h, fuerza su escritura y reinicia Loki sobre el mismo directorio. Verifica la eliminación física del bloque de 96 h y la permanencia del reciente, incluso al detener el proceso. Se aceleran la compactación y el retraso de borrado únicamente para esta prueba. El límite temporal de una consulta por sí solo no demostraría la eliminación. En el despliegue habría que mantener persistente el directorio de trabajo del compactor y medir la ocupación durante el ciclo real de 72 h.
 
 Usa alias estáticos y un fichero específico por emisor. En [Explore](https://grafana.com/docs/grafana/latest/visualizations/explore/get-started-with-explore/), una consulta de prueba para el ejemplo de la plantilla es la siguiente.
 
@@ -206,7 +220,35 @@ Usa alias estáticos y un fichero específico por emisor. En [Explore](https://g
 {host="nodo",tipo="vm",invitado="servicios",contenedor="proxy",aplicacion="caddy",nivel="error"}
 ```
 
-Para enlazar un panel cuando exista la fuente Loki, configura un dashboard de registros con variables de la lista anterior. Reutiliza el mismo catálogo de alias en métricas y eventos. En Grafana añade un enlace de datos con UID definitivo, rango `${__url_time_range}` y variables codificadas, por ejemplo `/d/registro/diagnostico?${__url_time_range}&var-aplicacion=${aplicacion:percentencode}` únicamente donde exista esa variable. Usa `tipo="lxc"` o `tipo="vm"` según el recurso. Comprueba que se conserva el intervalo y que un usuario sin permiso de logs no accede al destino. No hay enlaces activos hacia este piloto.
+El [generador de enlaces](../propuestas/enlace_logs.py) entrega un objeto para la lista `links` del panel. Una vez verificados el acceso privado al origen Loki con UID `homelab-loki` y el alias correspondiente, añade el objeto en la **copia** del panel de ese servicio. Usa `tipo="lxc"` o `tipo="vm"` según el recurso. El enlace abre Explore con el filtro de aplicación y los extremos absolutos `${__from}` y `${__to}`. La prueba unitaria comprueba el JSON, los parámetros decodificados y el rechazo de alias desconocidos. Para probar el salto en un navegador usa el entorno local de [Playwright](pruebas.md) y el mismo binario de Loki.
+
+```bash
+LOKI="$(command -v loki)" tests/logs.sh --enlace
+```
+
+[El ensayo de navegación](../propuestas/prueba_enlace.cjs) crea un Grafana temporal en un puerto aleatorio de loopback y una instancia de Loki accesible solo desde ese espacio de red. Comprueba el rechazo del acceso anónimo al proxy de Grafana con HTTP 401. Después inicia sesión con una cuenta efímera de laboratorio, pulsa el enlace y exige que se conserve el periodo y aparezca en Explore el evento sintético de la aplicación elegida. Falta comprobar restricciones por organización para usuarios autenticados en el entorno de destino. No hay enlaces activos hacia este piloto. Para revertir, quita los enlaces de la copia, retira la fuente nueva y detén únicamente los servicios añadidos, dejando íntegros sus datos.
+
+## Alertas propuestas sin notificaciones
+
+Las [ocho reglas](../propuestas/alertas.yaml) se evalúan cada minuto. El [ensayo](../propuestas/alertas.test.yaml) usa 32 comprobaciones con datos sintéticos, incluidos recuperación, huecos y duplicados. Para reproducirlo en el clon local, desde `stacks/observabilidad`, usa la versión de Prometheus del Compose.
+
+```bash
+image=$(awk '/image: prom\/prometheus/ {print $2}' compose.yaml)
+docker run --rm --network none --entrypoint=/bin/promtool \
+  -v "$PWD/propuestas:/tests:ro" "$image" check rules /tests/alertas.yaml
+docker run --rm --network none --entrypoint=/bin/promtool \
+  -v "$PWD/propuestas:/tests:ro" "$image" test rules /tests/alertas.test.yaml
+```
+
+| Condición | Política y límites |
+| --- | --- |
+| Temperatura | El aviso exige 5 min desde el umbral recomendado y por debajo del crítico. El nivel crítico exige 1 min desde el límite crítico. Se usan solo límites publicados por el kernel para CPU global y sensor compuesto de NVMe. Sin los umbrales necesarios no se evalúa la regla correspondiente. |
+| Espacio | Raíz y pool `local-lvm` con menos del 5 % libre durante 15 min. Los cocientes requieren capacidad positiva. Revisar la coincidencia del identificador de almacenamiento antes de activar. |
+| Recogida | Un destino conocido con `up=0` durante 5 min señala fallo de recogida. La ausencia de una de las cuatro fuentes base durante 5 min señala inventario incompleto. Extiende la lista solo tras verificar cada integración opcional. |
+| Energía | Si Node Exporter del host responde pero uno de los dos contadores RAPL está ausente en la ventana de 2 min durante 3 min consecutivos, avisa. Se suprime el aviso de energía cuando ya falla la fuente. |
+| Disponibilidad | Una caída confirmada por Kuma durante 3 min produce un único estado por alias. Exige fuente sana y muestras de la fuente y el monitor de hasta 150 s. Sin lectura reciente o en mantenimiento no se deduce una caída. Mantener el envío de avisos de disponibilidad únicamente en Kuma. |
+
+En una fase autorizada, monta el fichero de reglas en Prometheus en lectura y añade su ruta bajo `rule_files` en la configuración privada. Valida con el fichero montado, espera la carga y revisa `/api/v1/rules` junto a `ALERTS{alertstate="firing"}`. El parámetro [for](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) requiere que la condición siga activa en cada evaluación. La desaparición de una serie puede apagar el aviso sin demostrar recuperación. Estas reglas no comprueban que el propio Prometheus siga vivo, para lo que se conserva la sonda externa. No se configura Alertmanager ni se envían notificaciones. Para volver atrás, restaura la configuración anterior de Prometheus conservando la retención, las fuentes y el volumen.
 
 ## Recursos y pruebas de aceptación
 
@@ -214,7 +256,7 @@ Para enlazar un panel cuando exista la fuente Loki, configura un dashboard de re
 | --- | --- |
 | Métricas nativas B | Sin proceso adicional de exportación. Empieza por 60 s y ≤100 series nuevas por origen. RD Panel propone 9 familias cada 30 s. Cada 100 series a 60 s generan 144 000 muestras/día, además de las series de scrape. Mide el coste de producir y filtrar antes de añadir histogramas. |
 | Exportadores SQL, PostgreSQL, MongoDB, Redis/Valkey | Presupuesto provisional por proceso de 64–128 MiB y 0,1 vCPU media, con scrape cada 60–120 s. Mide también la carga inducida en la base. SQL Exporter usó unos 39,5 MiB de RSS local durante una conexión rechazada. Ese caso devolvió HTTP 500 sin indicadores SQL. No mide una instancia en uso. |
-| Lectores API y copias | Para lectores por lotes, reserva inicial de 32–64 MiB y hasta 5 s de ejecución cada 5 minutos. El adaptador de copias termina tras cada informe. Ajusta frecuencia y límites tras medir. |
-| Alloy y Loki | En una prueba sintética local, la RSS instantánea fue 217,7 MiB en Alloy y 128,8 MiB en Loki. No se midió carga sostenida. Presupuesta por separado al menos 1 GiB de RAM y hasta 1 vCPU para el piloto. A 2 eventos/s y 200 B por evento, 72 h suponen unos 99 MiB brutos por emisor, antes de compresión, índice, WAL y compactación. Reserva un disco independiente y mide un ciclo completo. |
+| Lectores API y copias | Para lectores de aplicaciones, reserva inicial de 32–64 MiB por proceso y hasta 5 s de ejecución cada minuto. El adaptador de copias termina tras cada informe. Ajusta frecuencia y límites tras medir. |
+| Alloy y Loki | En dos pruebas sintéticas locales, la RSS instantánea osciló entre 217,7 y 222,3 MiB en Alloy y entre 126,6 y 128,8 MiB en Loki. No se midió carga sostenida. Presupuesta por separado al menos 1 GiB de RAM y hasta 1 vCPU para el piloto. A 2 eventos/s y 200 B por evento, 72 h suponen unos 99 MiB brutos por emisor, antes de compresión, índice, WAL y compactación. Reserva un disco independiente y mide un ciclo completo. |
 
-En el equipo de pruebas se validaron ambos trabajos con `promtool`, la plantilla SQL con `sql_exporter -config.check`, cinco pruebas de copias y su exposición con `promtool check metrics`. El piloto local de registros recuperó desde Loki dos eventos válidos y descartó tres líneas inválidas. Quedan pendientes TLS entre equipos, retención efectiva tras 72 h, control de acceso, integración real de cada fuente, ejecución de las DMV y verificación de restauraciones. Evalúa cada incorporación con un día de referencia y otro de prueba. Compara RAM, CPU, ocupación, series, duración y errores de recolección. Revierte si el margen libre o el tiempo de respuesta dejan de ser aceptables.
+En el equipo de pruebas se validaron ambos trabajos con `promtool`, la plantilla SQL con `sql_exporter -config.check`, cinco pruebas de copias y su exposición con `promtool check metrics`. El piloto local de registros recuperó desde Loki dos eventos válidos y descartó tres líneas inválidas. Quedan pendientes TLS entre equipos, medición durante 72 h de carga real, permisos, integración por origen y ejecución de las DMV. Evalúa cada incorporación con un día de referencia y otro de prueba. Compara RAM, CPU, ocupación, series, duración y errores de recolección. Revierte si el margen libre o el tiempo de respuesta dejan de ser aceptables.

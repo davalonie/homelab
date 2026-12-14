@@ -7,7 +7,7 @@ scrape_configs:
       - targets: ["sql-exporter.example.invalid:9399"]
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: 'homelab_mssql_(user_sessions|requests|blocked_requests|long_requests|uptime_seconds)'
+        regex: 'homelab_mssql_(user_sessions|requests|blocked_requests|long_requests|uptime_seconds|connections|data_bytes|tempdb_used_bytes|log_bytes|log_used_bytes|reads_total|writes_total|read_stall_seconds_total|write_stall_seconds_total)'
         action: keep
       - action: labelkeep
         regex: '__name__|job|instance'

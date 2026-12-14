@@ -1,0 +1,20 @@
+[Unit]
+Description=Inventario y uso de Docker para Node Exporter
+
+[Service]
+Type=oneshot
+User=root
+Group=prometheus
+StateDirectory=homelab-motor
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/homelab/recolectar.py docker /etc/homelab-metricas/docker.json /var/lib/prometheus/node-exporter/homelab_docker.prom --estado /var/lib/homelab-motor/estado.json
+TimeoutStartSec=45
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/prometheus/node-exporter
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+UMask=0077

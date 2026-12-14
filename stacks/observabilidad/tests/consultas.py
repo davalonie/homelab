@@ -33,6 +33,7 @@ def resolver(expr, segundos, servidor, invitado='.*', contenedor='.*', proyecto=
                '$__interval': f'{paso}s', '$__rate_interval': f'{max(60, paso+15)}s',
                '${tarifa:raw}': '0.20', '${margen:raw}': '10', '${montaje:regex}': '.*',
                '${invitado:regex}': invitado, '${contenedor:regex}': contenedor,
+               '${motor:regex}': 'aplicaciones', '${servicio:regex}': '.*' if 'job="kuma"' in expr else 'video', '${disco:regex}': 'principal',
                '${proyecto:regex}': proyecto, '${servidor}': servidor}
     for clave, valor in cambios.items():
         expr = expr.replace(clave, valor)

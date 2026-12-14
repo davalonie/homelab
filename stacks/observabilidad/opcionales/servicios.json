@@ -1,0 +1,1639 @@
+{
+  "uid": "homelab-servicios",
+  "title": "11 · Aplicaciones y datos",
+  "description": "Agregados del adaptador local por aplicación. Instalar solo con los orígenes comprobados.",
+  "schemaVersion": 39,
+  "timezone": "browser",
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "tags": [
+    "homelab"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Fuentes recientes",
+      "description": "Lecturas con antigüedad de 0 a 180 s y Node Exporter accesible, incluidas las fallidas. No incluye fuentes ausentes.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Fuentes recientes",
+          "expr": "count(homelab_app_read_success{job=\"node\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1))",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 2,
+      "title": "Lecturas fallidas",
+      "description": "Adaptadores con respuesta inválida en el último ciclo reciente. Una ausencia se muestra como hueco en la cronología.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Lecturas fallidas",
+          "expr": "sum((homelab_app_read_success{job=\"node\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == bool 0)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 3,
+      "title": "Reproducciones",
+      "description": "Sesiones de Jellyfin con reproducción en curso, sin las pausadas.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Reproducciones",
+          "expr": "homelab_app_playing_sessions{job=\"node\",servicio=\"jellyfin\"} and ((homelab_app_read_success{job=\"node\",servicio=\"jellyfin\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"jellyfin\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"jellyfin\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 4,
+      "title": "Pendientes · Seerr",
+      "description": "Solicitudes a la espera de revisión en Seerr.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Pendientes · Seerr",
+          "expr": "homelab_app_pending_requests{job=\"node\",servicio=\"seerr\"} and ((homelab_app_read_success{job=\"node\",servicio=\"seerr\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"seerr\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"seerr\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "Datos insuficientes",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Datos insuficientes",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 90,
+      "type": "row",
+      "title": "Acceso y conectividad",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 5,
+      "title": "Caddy · errores HTTP",
+      "description": "Peticiones con respuesta 4xx y 5xx por segundo, en ventanas de cinco minutos. Verificar que se registra una sola vez cada respuesta.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "4xx",
+          "expr": "rate(homelab_app_http_4xx_total{job=\"node\",servicio=\"caddy\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"caddy\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"caddy\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"caddy\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "5xx",
+          "expr": "rate(homelab_app_http_5xx_total{job=\"node\",servicio=\"caddy\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"caddy\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"caddy\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"caddy\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 6,
+      "title": "Authentik · accesos en 24 h",
+      "description": "Ventana móvil de un día devuelta por la API de eventos. No sumar puntos consecutivos. Los tipos ausentes quedan sin valor.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Correctos",
+          "expr": "homelab_app_login_events{job=\"node\",servicio=\"authentik-eventos\"} and ((homelab_app_read_success{job=\"node\",servicio=\"authentik-eventos\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"authentik-eventos\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"authentik-eventos\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Fallidos",
+          "expr": "homelab_app_login_failed_events{job=\"node\",servicio=\"authentik-eventos\"} and ((homelab_app_read_success{job=\"node\",servicio=\"authentik-eventos\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"authentik-eventos\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"authentik-eventos\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Correctos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fallidos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 7,
+      "title": "Pi-hole · consultas DNS",
+      "description": "Recuento en la ventana del resumen de Pi-hole. Las consultas bloqueadas forman parte del total.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Total",
+          "expr": "homelab_app_dns_queries{job=\"node\",servicio=\"pihole\"} and ((homelab_app_read_success{job=\"node\",servicio=\"pihole\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"pihole\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"pihole\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Bloqueadas",
+          "expr": "homelab_app_dns_blocked{job=\"node\",servicio=\"pihole\"} and ((homelab_app_read_success{job=\"node\",servicio=\"pihole\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"pihole\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"pihole\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Bloqueadas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 91,
+      "type": "row",
+      "title": "Reproducción y procesamiento",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 8,
+      "title": "Jellyfin · sesiones",
+      "description": "Reproducciones activas y subconjunto con transcodificación. Se omite el desglose si falta el método.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "En curso",
+          "expr": "homelab_app_playing_sessions{job=\"node\",servicio=\"jellyfin\"} and ((homelab_app_read_success{job=\"node\",servicio=\"jellyfin\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"jellyfin\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"jellyfin\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Transcodifican",
+          "expr": "homelab_app_transcoding_sessions{job=\"node\",servicio=\"jellyfin\"} and ((homelab_app_read_success{job=\"node\",servicio=\"jellyfin\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"jellyfin\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"jellyfin\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "En curso"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Transcodifican"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 9,
+      "title": "Immich · trabajos",
+      "description": "Suma por estado de las colas. Los fallidos son trabajos aún registrados como tales, no un contador de nuevos fallos.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Activos",
+          "expr": "homelab_app_jobs_active{job=\"node\",servicio=\"immich\"} and ((homelab_app_read_success{job=\"node\",servicio=\"immich\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"immich\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"immich\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "En cola",
+          "expr": "homelab_app_jobs_waiting{job=\"node\",servicio=\"immich\"} and ((homelab_app_read_success{job=\"node\",servicio=\"immich\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"immich\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"immich\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "legendFormat": "Fallidos",
+          "expr": "homelab_app_jobs_failed{job=\"node\",servicio=\"immich\"} and ((homelab_app_read_success{job=\"node\",servicio=\"immich\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"immich\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"immich\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Activos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "En cola"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fallidos"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 10,
+      "title": "Navidrome · álbumes",
+      "description": "Álbumes registrados tras la última actualización de la biblioteca.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Álbumes",
+          "expr": "homelab_app_library_album{job=\"node\",servicio=\"navidrome\"} and ((homelab_app_read_success{job=\"node\",servicio=\"navidrome\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"navidrome\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"navidrome\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Álbumes"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 92,
+      "type": "row",
+      "title": "Transferencias y colas",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 11,
+      "title": "Colas de descarga",
+      "description": "Totales de cada gestor. Un elemento puede aparecer en más de un servicio.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Radarr",
+          "expr": "homelab_app_queue_items{job=\"node\",servicio=\"radarr\"} and ((homelab_app_read_success{job=\"node\",servicio=\"radarr\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"radarr\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"radarr\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Sonarr",
+          "expr": "homelab_app_queue_items{job=\"node\",servicio=\"sonarr\"} and ((homelab_app_read_success{job=\"node\",servicio=\"sonarr\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"sonarr\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"sonarr\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Radarr"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sonarr"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 12,
+      "title": "qBittorrent · velocidad",
+      "description": "Velocidad global declarada por la aplicación.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Descarga",
+          "expr": "homelab_app_download_bytes_per_second{job=\"node\",servicio=\"qbittorrent\"} and ((homelab_app_read_success{job=\"node\",servicio=\"qbittorrent\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Subida",
+          "expr": "homelab_app_upload_bytes_per_second{job=\"node\",servicio=\"qbittorrent\"} and ((homelab_app_read_success{job=\"node\",servicio=\"qbittorrent\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Descarga"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Subida"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 8,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 13,
+      "title": "Tailscale · tráfico",
+      "description": "Tasa de los contadores agregados del cliente medido durante los últimos cinco minutos. No representa todos los pares.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Recibido",
+          "expr": "rate(homelab_app_inbound_bytes_total{job=\"node\",servicio=\"tailscale\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"tailscale\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Enviado",
+          "expr": "rate(homelab_app_outbound_bytes_total{job=\"node\",servicio=\"tailscale\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"tailscale\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Recibido"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Enviado"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 16,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 93,
+      "type": "row",
+      "title": "Motores y tareas",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 14,
+      "title": "Conexiones a bases de datos",
+      "description": "Sesiones de la base elegida en PostgreSQL y clientes del servidor en MongoDB. Pueden incluir la propia monitorización.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "PostgreSQL",
+          "expr": "homelab_app_sessions{job=\"node\",servicio=\"postgresql\"} and ((homelab_app_read_success{job=\"node\",servicio=\"postgresql\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"postgresql\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"postgresql\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "MongoDB",
+          "expr": "homelab_app_clients{job=\"node\",servicio=\"mongodb\"} and ((homelab_app_read_success{job=\"node\",servicio=\"mongodb\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"mongodb\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"mongodb\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PostgreSQL"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MongoDB"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 15,
+      "title": "Memoria de caché",
+      "description": "Bytes asignados por cada motor. La memoria residente del proceso puede diferir.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Redis",
+          "expr": "homelab_app_used_memory_bytes{job=\"node\",servicio=\"redis\"} and ((homelab_app_read_success{job=\"node\",servicio=\"redis\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"redis\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"redis\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Valkey",
+          "expr": "homelab_app_used_memory_bytes{job=\"node\",servicio=\"valkey\"} and ((homelab_app_read_success{job=\"node\",servicio=\"valkey\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"valkey\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"valkey\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Redis"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Valkey"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 16,
+      "title": "Authentik · tareas",
+      "description": "Suma de tareas en cola de los actores que publica una única fuente.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Pendientes",
+          "expr": "homelab_app_queued_tasks{job=\"node\",servicio=\"authentik\"} and ((homelab_app_read_success{job=\"node\",servicio=\"authentik\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"authentik\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"authentik\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pendientes"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 8
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 94,
+      "type": "row",
+      "title": "Diagnóstico",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 17,
+      "title": "Continuidad de las fuentes",
+      "description": "La línea indica si se interpretó la fuente. Un hueco indica datos ausentes, antiguos o Node Exporter inaccesible. Esto no sustituye a las sondas funcionales.",
+      "type": "state-timeline",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{servicio}}",
+          "expr": "homelab_app_read_success{job=\"node\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Lectura fallida",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Lectura válida",
+                  "color": "blue",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 58,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "alignValue": "center",
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "maxDataPoints": 1440,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 16
+      },
+      "interval": "1m"
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Resumen",
+      "url": "/d/homelab-resumen/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
+    },
+    {
+      "type": "dashboards",
+      "title": "Explorar",
+      "tags": [
+        "homelab"
+      ],
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Disponibilidad · Kuma",
+      "url": "/disponibilidad",
+      "icon": "external link",
+      "targetBlank": true
+    }
+  ]
+}
