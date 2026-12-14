@@ -1,3 +1,4 @@
+# Ejemplo para destinos sin duplicados. Para producción usar fuente_kuma.py.
 # Solo como trabajo adicional en la red privada de Compose.
 # Sustituir en privado los identificadores de ejemplo y los alias, uno por sonda.
 scrape_configs:
@@ -21,4 +22,4 @@ scrape_configs:
       - {source_labels: [monitor_id], regex: '4', target_label: servicio, replacement: 'RD Panel'}
       - {source_labels: [servicio], regex: 'pendiente', action: drop}
       - action: labelkeep
-        regex: '__name__|job|instance|servicio|monitor_id'
+        regex: '__name__|job|instance|servicio'

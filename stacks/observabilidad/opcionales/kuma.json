@@ -1,7 +1,7 @@
 {
   "uid": "homelab-kuma",
   "title": "10 · Disponibilidad",
-  "description": "Sondas de Kuma. El estado funcional depende de qué compruebe cada monitor.",
+  "description": "Solo se muestran las sondas publicadas por Kuma. Una pausa puede dejar la sonda sin datos. Revisa la recogida antes de diagnosticar una caída.",
   "schemaVersion": 39,
   "timezone": "browser",
   "refresh": "1m",
@@ -15,8 +15,8 @@
   "panels": [
     {
       "id": 1,
-      "title": "Recogida",
-      "description": "Respuesta de la exportación de métricas de Kuma.",
+      "title": "Recogida · Kuma",
+      "description": "Estado de la consulta de Prometheus a Kuma. Error indica que no se pudo recoger la fuente. Sin datos indica que falta una lectura reciente de la propia recogida. Una consulta correcta no garantiza que estén todas las sondas.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -25,8 +25,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"kuma\"}",
-          "legendFormat": "Recogida",
+          "expr": "(up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150))",
+          "legendFormat": "Recogida · Kuma",
           "instant": true,
           "range": false
         }
@@ -38,20 +38,20 @@
             "mode": "fixed",
             "fixedColor": "text"
           },
-          "noValue": "Datos insuficientes",
-          "decimals": 1,
+          "noValue": "Sin datos",
+          "decimals": 0,
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Caído",
+                  "text": "Error",
                   "color": "red",
                   "index": 0
                 },
                 "1": {
-                  "text": "Activo",
-                  "color": "green",
+                  "text": "Correcta",
+                  "color": "#0B939B",
                   "index": 1
                 }
               }
@@ -61,7 +61,74 @@
               "options": {
                 "match": "null",
                 "result": {
-                  "text": "Datos insuficientes",
+                  "text": "Sin datos",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 28
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      }
+    },
+    {
+      "id": 2,
+      "title": "Disponibles",
+      "description": "Sondas seleccionadas que informan de este estado al cierre del periodo. Las sondas ausentes o en pausa no se contabilizan. Revisa la recogida si faltan datos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == bool 1)",
+          "legendFormat": "Disponibles",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#0B939B"
+          },
+          "noValue": "Sin datos",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sin datos",
                   "color": "gray"
                 }
               }
@@ -89,16 +156,16 @@
         }
       },
       "gridPos": {
-        "x": 0,
+        "x": 5,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 4
       }
     },
     {
-      "id": 2,
-      "title": "Disponibles",
-      "description": "Recuento de los monitores que informan del estado indicado.",
+      "id": 3,
+      "title": "Caídos",
+      "description": "Sondas seleccionadas que informan de este estado al cierre del periodo. Las sondas ausentes o en pausa no se contabilizan. Revisa la recogida si faltan datos.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -107,8 +174,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(monitor_status{job=\"kuma\"} == bool 1)",
-          "legendFormat": "Disponibles",
+          "expr": "sum((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == bool 0)",
+          "legendFormat": "Caídos",
           "instant": true,
           "range": false
         }
@@ -117,10 +184,9 @@
         "defaults": {
           "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "#0B939B"
+            "mode": "thresholds"
           },
-          "noValue": "Datos insuficientes",
+          "noValue": "Sin datos",
           "decimals": 0,
           "mappings": [
             {
@@ -128,7 +194,412 @@
               "options": {
                 "match": "null",
                 "result": {
-                  "text": "Datos insuficientes",
+                  "text": "Sin datos",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "id": 4,
+      "title": "Pendientes",
+      "description": "Sondas seleccionadas que informan de este estado al cierre del periodo. Las sondas ausentes o en pausa no se contabilizan. Revisa la recogida si faltan datos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == bool 2)",
+          "legendFormat": "Pendientes",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Sin datos",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sin datos",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "yellow"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      }
+    },
+    {
+      "id": 9,
+      "title": "Mantenimiento",
+      "description": "Sondas seleccionadas que informan de este estado al cierre del periodo. Las sondas ausentes o en pausa no se contabilizan. Revisa la recogida si faltan datos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == bool 3)",
+          "legendFormat": "Mantenimiento",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Sin datos",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sin datos",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "purple"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      }
+    },
+    {
+      "id": 5,
+      "title": "Estado por servicio",
+      "description": "Pasa el cursor por cada franja para leer el estado. El gris indica que falta la lectura, por ejemplo por una pausa o un error de recogida. No se infiere una caída. Acota el periodo para ver cambios breves.",
+      "type": "state-timeline",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by(servicio) (\n(monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1))\nor on(job,instance,servicio) (4 * present_over_time(monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"}[$__range] @ end()))\nor on(job,instance,servicio) (4 + 0 * monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} @ start())\nor on() label_replace(4 * absent_over_time(monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"}[$__range] @ end()), \"servicio\", \"Sondas\", \"job\", \".*\")\n)",
+          "legendFormat": "{{servicio}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Caído",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Disponible",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Pendiente",
+                  "color": "yellow",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Mantenimiento",
+                  "color": "blue",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Sin datos",
+                  "color": "gray",
+                  "index": 4
+                }
+              }
+            }
+          ],
+          "custom": {
+            "fillOpacity": 58,
+            "lineWidth": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "alignValue": "center",
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "maxDataPoints": 1440,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 14
+      },
+      "interval": "1m"
+    },
+    {
+      "id": 10,
+      "title": "Con caídas · periodo",
+      "description": "Servicios con al menos una caída observada en el periodo, evaluados cada minuto. Cada servicio cuenta una vez. Se excluyen errores de recogida, pausas, pendientes y mantenimiento.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(max_over_time(((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == bool 0)[$__range:1m]))",
+          "legendFormat": "Con caídas · periodo",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "Sin datos",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sin datos",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": 11,
+      "title": "Respuesta más lenta",
+      "description": "Mayor tiempo de respuesta al cierre del periodo entre las sondas disponibles con latencia válida. Se descartan valores negativos.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(((monitor_response_time{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} >= 0) and on(job,instance,servicio) ((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == 1)))",
+          "legendFormat": "Respuesta más lenta",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "noValue": "Sin datos",
+          "decimals": 0,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sin datos",
                   "color": "gray"
                 }
               }
@@ -157,15 +628,15 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 0,
+        "y": 18,
         "w": 6,
         "h": 4
       }
     },
     {
-      "id": 3,
-      "title": "Caídos",
-      "description": "Recuento de los monitores que informan del estado indicado.",
+      "id": 12,
+      "title": "TLS no válido",
+      "description": "Sondas con certificado marcado como no válido por Kuma. Solo se incluyen sondas con información TLS publicada y estado conocido.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -174,8 +645,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(monitor_status{job=\"kuma\"} == bool 0)",
-          "legendFormat": "Caídos",
+          "expr": "sum((monitor_cert_is_valid{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance,servicio) (monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1))) == bool 0)",
+          "legendFormat": "TLS no válido",
           "instant": true,
           "range": false
         }
@@ -184,10 +655,9 @@
         "defaults": {
           "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
+            "mode": "thresholds"
           },
-          "noValue": "Datos insuficientes",
+          "noValue": "Sin datos",
           "decimals": 0,
           "mappings": [
             {
@@ -195,12 +665,25 @@
               "options": {
                 "match": "null",
                 "result": {
-                  "text": "Datos insuficientes",
+                  "text": "Sin datos",
                   "color": "gray"
                 }
               }
             }
-          ]
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -224,15 +707,15 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 0,
+        "y": 18,
         "w": 6,
         "h": 4
       }
     },
     {
-      "id": 4,
-      "title": "Pendientes",
-      "description": "Recuento de los monitores que informan del estado indicado.",
+      "id": 13,
+      "title": "Primer vencimiento",
+      "description": "Menor plazo hasta el vencimiento publicado por Kuma. Se destaca el próximo vencimiento a 14 días y se marca en rojo desde 7 días. La lectura puede ser anterior a la última caída.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -241,20 +724,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(monitor_status{job=\"kuma\"} == bool 2)",
-          "legendFormat": "Pendientes",
+          "expr": "min((monitor_cert_days_remaining{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance,servicio) (monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1))))",
+          "legendFormat": "Primer vencimiento",
           "instant": true,
           "range": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "suffix: días",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "purple"
+            "mode": "thresholds"
           },
-          "noValue": "Datos insuficientes",
+          "noValue": "Sin datos",
           "decimals": 0,
           "mappings": [
             {
@@ -262,12 +744,29 @@
               "options": {
                 "match": "null",
                 "result": {
-                  "text": "Datos insuficientes",
+                  "text": "Sin datos",
                   "color": "gray"
                 }
               }
             }
-          ]
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 8,
+                "color": "orange"
+              },
+              {
+                "value": 15,
+                "color": "#0B939B"
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -291,97 +790,28 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 0,
+        "y": 18,
         "w": 6,
         "h": 4
       }
     },
     {
-      "id": 5,
-      "title": "Disponibilidad por servicio",
-      "description": "Sondas TCP o HTTP. El mantenimiento no implica caída.",
-      "type": "state-timeline",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "monitor_status{job=\"kuma\"}",
-          "legendFormat": "{{servicio}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Caído",
-                  "color": "red",
-                  "index": 0
-                },
-                "1": {
-                  "text": "Activo",
-                  "color": "green",
-                  "index": 1
-                },
-                "2": {
-                  "text": "Pendiente",
-                  "color": "yellow",
-                  "index": 2
-                },
-                "3": {
-                  "text": "Mantenimiento",
-                  "color": "blue",
-                  "index": 3
-                }
-              }
-            }
-          ],
-          "custom": {
-            "fillOpacity": 70,
-            "lineWidth": 0,
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "mergeValues": true,
-        "showValue": "auto",
-        "rowHeight": 0.8,
-        "alignValue": "center",
-        "tooltip": {
-          "mode": "single"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      },
-      "maxDataPoints": 600,
+      "id": 20,
+      "title": "Rendimiento de las sondas",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 22,
         "w": 24,
-        "h": 9
+        "h": 1
       }
     },
     {
       "id": 6,
-      "title": "Respuesta de las sondas",
-      "description": "Última respuesta en milisegundos para las sondas disponibles.",
+      "title": "Respuesta · cinco sondas",
+      "description": "Histórico de los cinco servicios con mayor pico de latencia válida en el periodo. La selección de servicios permite aislar una sonda. Solo se representan respuestas de sondas disponibles, en milisegundos.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -390,7 +820,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "monitor_response_time{job=\"kuma\"} and (monitor_status{job=\"kuma\"} == 1)",
+          "expr": "((monitor_response_time{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} >= 0) and on(job,instance,servicio) ((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == 1)) and on(job,instance,servicio) topk(5, max_over_time(((monitor_response_time{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} >= 0) and on(job,instance,servicio) ((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == 1))[$__range:1m] @ end()))",
           "legendFormat": "{{servicio}}",
           "instant": false,
           "range": true
@@ -403,7 +833,7 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 10,
+            "fillOpacity": 5,
             "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
@@ -412,7 +842,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "min": 0
         },
         "overrides": []
       },
@@ -432,15 +863,16 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 23,
         "w": 12,
-        "h": 8
-      }
+        "h": 10
+      },
+      "interval": "1m"
     },
     {
       "id": 7,
-      "title": "Muestras disponibles",
-      "description": "Fracción de observaciones en estado disponible. Incluye mantenimientos. No equivale al SLA de Kuma.",
+      "title": "Muestras con éxito",
+      "description": "Porcentaje de estados disponibles entre los observados cada minuto en el periodo. Incluye mantenimiento y pendientes en el denominador. Excluye intervalos sin observación. Puede diferir de la disponibilidad calculada por Kuma.",
       "type": "bargauge",
       "datasource": {
         "type": "prometheus",
@@ -449,7 +881,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * avg_over_time((monitor_status{job=\"kuma\"} == bool 1)[$__range:1m])",
+          "expr": "sort(100 * avg_over_time(((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == bool 1)[$__range:1m]))",
           "legendFormat": "{{servicio}}",
           "instant": true,
           "range": false
@@ -464,7 +896,8 @@
           },
           "noValue": "Datos insuficientes",
           "decimals": 2,
-          "min": 0
+          "min": 0,
+          "max": 100
         },
         "overrides": []
       },
@@ -480,19 +913,282 @@
         },
         "showUnfilled": true,
         "valueMode": "color",
-        "namePlacement": "left",
-        "sizing": "auto"
+        "namePlacement": "top",
+        "sizing": "manual",
+        "minVizHeight": 36,
+        "maxVizHeight": 54,
+        "text": {
+          "valueSize": 13,
+          "titleSize": 13
+        }
       },
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 23,
         "w": 12,
-        "h": 8
+        "h": 10
+      }
+    },
+    {
+      "id": 8,
+      "title": "Detalle al cierre del periodo",
+      "description": "Última lectura de cada sonda publicada. Solo se muestra latencia para sondas disponibles. Un guion indica que falta el dato. El certificado corresponde a la última información TLS comunicada y puede ser anterior a una caída.",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by(servicio) ((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)))",
+          "legendFormat": "Estado",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "max by(servicio) (((monitor_response_time{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} >= 0) and on(job,instance,servicio) ((monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1)) == 1)))",
+          "legendFormat": "Respuesta",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "expr": "max by(servicio) ((monitor_cert_is_valid{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance,servicio) (monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1))))",
+          "legendFormat": "Certificado",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "expr": "max by(servicio) ((monitor_cert_days_remaining{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance,servicio) (monitor_status{job=\"kuma\",servicio!=\"\",servicio=~\"${servicio:regex}\"} and on(job,instance) ((up{job=\"kuma\"} and (time() - timestamp(up{job=\"kuma\"}) <= 150)) == 1))))",
+          "legendFormat": "Vence en",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "servicio",
+            "mode": "outerTabular"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(servicio|Value #[ABCD])$"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "Value #A": "Estado",
+              "Value #B": "Respuesta",
+              "Value #C": "Certificado",
+              "Value #D": "Vence en",
+              "servicio": "Servicio"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Servicio"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Ver solo este servicio",
+                    "url": "/d/homelab-kuma/vista?from=${__from}&to=${__to}&var-servicio=${__value.raw}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Caído",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Disponible",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "Pendiente",
+                        "color": "yellow",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "Mantenimiento",
+                        "color": "blue",
+                        "index": 3
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "—",
+                        "color": "gray"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Respuesta"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Certificado"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "No válido",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Válido",
+                        "color": "#0B939B",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "—",
+                        "color": "gray"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vence en"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: días"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Estado",
+            "desc": false
+          }
+        ],
+        "cellHeight": "sm"
       }
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "servicio",
+        "label": "Servicio",
+        "type": "query",
+        "query": "label_values(monitor_status{job=\"kuma\",servicio!=\"\"}, servicio)",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "homelab-prometheus"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "options": []
+      }
+    ]
   },
   "links": [
     {
