@@ -215,7 +215,7 @@
           "range": true
         }
       ],
-      "description": "Selecciona el montaje que contiene los datos de /srv/homelab. findmnt -T /srv/homelab indica cuál es."
+      "description": "Selecciona el montaje de los datos. findmnt -T RUTA_DE_DATOS indica cuál es."
     },
     {
       "id": 5,

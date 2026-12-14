@@ -1,4 +1,14 @@
 runtime/
+/stacks/rustdesk/rdpanel/data/
+/stacks/authentik/data/
+/stacks/authentik/certs/
+/stacks/authentik/custom-templates/
+*.[bB][aA][kK]
+*.mdf
+*.ndf
+*.ldf
+/meshagent
+/meshagent.msh
 /todo.md
 secrets/
 .env
@@ -35,3 +45,12 @@ private/
 compose.override.y*ml
 stacks/music/config/*
 !stacks/music/config/sources.example.json
+*.private.caddy
+*.private.conf
+*.private.md
+*.msh
+*.sock
+*.pfx
+*.dump
+*.sql.gz
+*.tar.zst

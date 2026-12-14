@@ -2,7 +2,7 @@
 
 Requiem sirve la web y la API, Navidrome guarda las bibliotecas y Aurral prepara las recomendaciones. Compose solo publica Requiem, en `MUSIC_BIND:MUSIC_PORT`. El móvil entra por el origen HTTPS privado de la instalación.
 
-Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La única diferencia es que la imagen de Requiem va fijada también por digest. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v0.9.1/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v0.9.1/docs/authentik.md).
+Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La plantilla fija la imagen por digest y toma las direcciones de la red OIDC del entorno privado. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v0.9.1/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v0.9.1/docs/authentik.md).
 
 ## Instalar
 
@@ -43,7 +43,7 @@ python3 -c 'from getpass import getpass; from pathlib import Path; p=Path("secre
 
 Rellena `MUSIC_OIDC_ISSUER`, `MUSIC_OIDC_CLIENT_ID` y, si quieres limitarlo a un grupo, `MUSIC_OIDC_GROUP`. Guarda el secreto del cliente en `secrets/oidc-client-secret`, con permisos 600 y como propietario `MUSIC_UID`.
 
-En la red `library`, Requiem usa la IP fija `MUSIC_PROXY_IP`. El resto de contenedores toman sus IP de `MUSIC_LIBRARY_IP_RANGE`, que debe quedar dentro de `MUSIC_LIBRARY_SUBNET` y no incluir esa IP fija.
+Si activas esta variante, define las tres variables de red en `.env`. Elige una subred libre que no se solape con otras redes. En la red `library`, Requiem usa la IP fija `MUSIC_PROXY_IP`. El resto de contenedores toman sus IP de `MUSIC_LIBRARY_IP_RANGE`, que debe quedar dentro de `MUSIC_LIBRARY_SUBNET` y no incluir esa IP fija.
 
 Una identidad de Authentik solo entra si está enlazada a una cuenta. Crea primero la cuenta desde el panel y enlázala una vez:
 
@@ -69,25 +69,9 @@ docker compose up -d --wait
 
 Antes de actualizar, copia la carpeta `music-app` del runtime: una versión anterior no vuelve a abrir una base de datos ya migrada.
 
-## Pasar de Armonía a Requiem
-
-La estructura de datos de Requiem 0.9 es nueva y no aprovecha la de Armonía, así que es una instalación desde cero.
-
-1. Detén el stack antiguo **antes** de actualizar el repositorio: `docker compose down`. El proyecto antiguo se llama `music-homelab` y el nuevo `requiem-stack`, así que con los archivos nuevos Compose ya no encontraría los contenedores antiguos.
-2. Ejecuta `git pull --ff-only`.
-3. En el `.env`:
-   - Pon un `MUSIC_RUNTIME_DIR` nuevo. El runtime antiguo se queda intacto como copia.
-   - Deja `MUSIC_IMAGE` vacío.
-   - Quita `MUSIC_DISCOVERY_QUARANTINE_FILE` y `COMPOSE_PROFILES`.
-   - En `COMPOSE_FILE`, quita `compose.phone.local.yaml`.
-   - Las demás variables siguen igual.
-4. Arranca con `docker compose up -d --wait` y sigue desde el paso 5 de [Instalar](#instalar).
-
-Cuando todo funcione, puedes borrar el runtime antiguo. También sobran los secretos que ya no se usan: Koito, `credential.key`, `integrations.json`, `bootstrap-users.json`, las claves de Aurral y del gateway, y `backup.key`.
-
 ## Copias
 
-Por ahora no hay copias automáticas. Para hacer una a mano:
+Para crear una copia manual, sigue estos pasos.
 
 1. Detén el stack con `docker compose stop`.
 2. Copia `MUSIC_RUNTIME_DIR` conservando los enlaces duros, con `cp -a` o `rsync -aH`. Sin eso, cada canción guardada por varias personas se copiaría varias veces.

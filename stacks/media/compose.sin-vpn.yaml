@@ -1,0 +1,11 @@
+services:
+  gluetun:
+    profiles: ["solo-vpn"]
+  qbittorrent:
+    network_mode: !reset null
+    depends_on: !reset {}
+    networks:
+      default:
+        aliases: [gluetun]
+    ports:
+      - "127.0.0.1:8080:8080"

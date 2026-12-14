@@ -45,7 +45,7 @@
       },
       {
         "name": "margen",
-        "label": "Margen del mini-PC (%)",
+        "label": "Margen del servidor (%)",
         "type": "textbox",
         "query": "10",
         "current": {
@@ -403,7 +403,7 @@
       },
       "options": {
         "mode": "html",
-        "content": "<div style=\"font-size:16px;font-weight:600;line-height:20px;padding-top:8px\">Mini-PC estimado &nbsp; <span style=\"color:#73BF69\">Margen ${margen:percentencode} %</span></div>"
+        "content": "<div style=\"font-size:16px;font-weight:600;line-height:20px;padding-top:8px\">Servidor estimado &nbsp; <span style=\"color:#73BF69\">Margen ${margen:percentencode} %</span></div>"
       }
     },
     {
@@ -455,7 +455,7 @@
           "valueSize": 42
         }
       },
-      "description": "Estimación del mini-PC con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
     },
     {
       "id": 9,
@@ -506,7 +506,7 @@
           "valueSize": 42
         }
       },
-      "description": "Estimación del mini-PC con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
     },
     {
       "id": 10,
@@ -558,7 +558,7 @@
           "valueSize": 42
         }
       },
-      "description": "Estimación del mini-PC con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
+      "description": "Estimación del servidor con el margen elegido sobre la energía de CPU y DRAM en el periodo seleccionado."
     },
     {
       "id": 11,

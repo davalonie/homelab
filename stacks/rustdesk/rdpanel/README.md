@@ -1,0 +1,17 @@
+# RustDesk con RD Panel
+
+El [proyecto Compose](compose.yaml) reúne el panel, la API, el servidor de ID y el relay. Es una alternativa al [servidor básico](../README.md). Evita ejecutar ambas variantes en la misma dirección y puertos.
+
+## Preparación
+
+1. Crea `.env` con `test -e .env || install -m 600 .env.example .env`. Sustituye los valores de la [plantilla](.env.example).
+2. Elige la dirección de escucha en `BIND_IP`. Usa un nombre HTTPS para `API_HOST`, sin esquema, y configura el proxy de confianza en `CADDY_IP`. Elige un nombre de servidor de ID en `NATIVE_HOST` y un destino con puerto en `PUBLIC_RELAY` que los clientes puedan alcanzar.
+3. Para una instalación nueva, genera una clave JWT aleatoria y guárdala en `RUSTDESK_API_JWT_KEY`. Para recuperar una instalación existente, conserva su clave y los datos originales.
+4. Prepara `data/` con permisos de escritura para el usuario configurado en Compose. La plantilla usa `RDPANEL_HBBS_AUTHZ_FAIL_CLOSED=true`. Revisa esta opción antes de actualizar una instalación existente.
+5. Ejecuta `docker compose config --quiet`, `docker compose up -d` y `docker compose ps`. Comprueba la identidad del servidor antes de distribuir su clave pública.
+
+## Comprobaciones y recuperación
+
+El endpoint `GET /healthz` permite comprobar el estado de la aplicación y su base de datos. Para [monitorizarlo](../../observabilidad/README.md#disponibilidad-con-kuma), limita el acceso a la ruta y los orígenes necesarios. Verifica una conexión de cliente por separado.
+
+Guarda el directorio `data/` completo y el entorno de configuración en una [copia privada](../../../docs/copias.md). Incluye las bases de datos, la identidad del servidor y las claves de cifrado.

@@ -1,0 +1,26 @@
+name: rustdesk
+
+x-server-image: &server-image rustdesk/rustdesk-server:1.1.16@sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00
+
+services:
+  hbbs:
+    image: *server-image
+    command: ["hbbs", "-k", "_", "-r", "${RUSTDESK_IP:?Indica la IP privada de la VM}:21117"]
+    ports:
+      - "${RUSTDESK_IP}:21115:21115/tcp"
+      - "${RUSTDESK_IP}:21116:21116/tcp"
+      - "${RUSTDESK_IP}:21116:21116/udp"
+    volumes:
+      - ./runtime:/root
+    restart: unless-stopped
+
+  hbbr:
+    image: *server-image
+    command: ["hbbr", "-k", "_"]
+    depends_on:
+      - hbbs
+    ports:
+      - "${RUSTDESK_IP}:21117:21117/tcp"
+    volumes:
+      - ./runtime:/root
+    restart: unless-stopped

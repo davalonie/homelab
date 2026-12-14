@@ -9,19 +9,19 @@ services:
       MUSIC_PUBLIC_ORIGIN: ${MUSIC_PUBLIC_ORIGIN:?Indica el origen publico de Requiem}
     networks:
       library:
-        ipv4_address: ${MUSIC_PROXY_IP:-10.253.248.2}
+        ipv4_address: ${MUSIC_PROXY_IP:?Define MUSIC_PROXY_IP en .env}
     secrets: [oidc_client_secret]
   navidrome:
     environment:
       ND_EXTAUTH_USERHEADER: X-Requiem-User
-      ND_EXTAUTH_TRUSTEDSOURCES: ${MUSIC_PROXY_IP:-10.253.248.2}/32
+      ND_EXTAUTH_TRUSTEDSOURCES: ${MUSIC_PROXY_IP:?Define MUSIC_PROXY_IP en .env}/32
 networks:
   library:
     ipam:
       config:
-        - subnet: ${MUSIC_LIBRARY_SUBNET:-10.253.248.0/28}
+        - subnet: ${MUSIC_LIBRARY_SUBNET:?Define MUSIC_LIBRARY_SUBNET en .env}
           # Other containers take addresses only from here, so none can take Requiem's fixed address first.
-          ip_range: ${MUSIC_LIBRARY_IP_RANGE:-10.253.248.8/29}
+          ip_range: ${MUSIC_LIBRARY_IP_RANGE:?Define MUSIC_LIBRARY_IP_RANGE en .env}
 secrets:
   oidc_client_secret:
     file: ./secrets/oidc-client-secret

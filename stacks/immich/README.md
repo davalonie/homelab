@@ -7,7 +7,7 @@ Fototeca con el servidor de Immich, aprendizaje automático por CPU, PostgreSQL 
 Desde `stacks/immich/` en la VM Debian, prepara el archivo privado con `test -e .env || install -m 600 .env.example .env`. En la primera instalación, genera la contraseña con `openssl rand -hex 32` y ponla en `DB_PASSWORD` antes de inicializar PostgreSQL.
 
 - `UPLOAD_LOCATION` contiene la fototeca completa, incluidos los originales, las miniaturas y los vídeos transcodificados.
-- `DB_DATA_LOCATION` contiene PostgreSQL. Usa un sistema de archivos Linux en disco local, preferiblemente SSD. Para el servicio de aprendizaje automático en esta VM x86, el modelo de CPU de Proxmox debe exponer al menos x86-64-v2. Immich recomienda 8 GB de RAM para su stack. [Requisitos de Immich](https://docs.immich.app/install/requirements/)
+- `DB_DATA_LOCATION` contiene PostgreSQL. Usa un sistema de archivos Linux en disco local, preferiblemente SSD. Para el servicio de aprendizaje automático en una VM x86, el modelo de CPU de Proxmox debe exponer al menos x86-64-v2. Immich recomienda 8 GB de RAM para su stack. [Requisitos de Immich](https://docs.immich.app/install/requirements/)
 
 Crea los dos directorios antes de arrancar. Estos comandos usan las rutas de la plantilla. Si las cambias, comprueba el montaje del disco y crea las rutas elegidas.
 

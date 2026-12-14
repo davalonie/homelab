@@ -6,7 +6,7 @@ services:
     ports:
       - "${VAULTWARDEN_BIND:-127.0.0.1}:${VAULTWARDEN_PORT:-8222}:80"
     environment:
-      DOMAIN: ${VAULTWARDEN_URL:-http://localhost:8222}
+      DOMAIN: ${VAULTWARDEN_URL:?Configura el origen HTTPS de la bóveda en .env}
       SIGNUPS_ALLOWED: "${VAULTWARDEN_SIGNUPS_ALLOWED:-false}"
       INVITATIONS_ALLOWED: "false"
     volumes:

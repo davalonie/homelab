@@ -1,0 +1,19 @@
+name: sqlserver
+
+services:
+  database:
+    image: mcr.microsoft.com/mssql/server:2025-latest@sha256:8b39805405ae65bd6342cc9e848ee8fe33f7af819b85899654610c368ebfb901
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Indica si aceptas la licencia de SQL Server}
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Define la contraseña de sa en el .env privado}
+    ports:
+      - "${SQLSERVER_BIND:-127.0.0.1}:1433:1433"
+    volumes:
+      - mssql:/var/opt/mssql
+
+volumes:
+  mssql:
+    external: true
+    name: ${SQLSERVER_VOLUME:?Indica el nombre del volumen externo}

@@ -1,0 +1,54 @@
+name: authentik
+
+x-authentik: &authentik
+  image: ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7
+  depends_on:
+    postgresql:
+      condition: service_healthy
+  restart: unless-stopped
+  shm_size: 512mb
+  environment:
+    AUTHENTIK_POSTGRESQL__HOST: postgresql
+    AUTHENTIK_POSTGRESQL__NAME: ${PG_DB:-authentik}
+    AUTHENTIK_POSTGRESQL__USER: ${PG_USER:-authentik}
+    AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS:?Configura PG_PASS}
+    AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?Configura AUTHENTIK_SECRET_KEY}
+    AUTHENTIK_ERROR_REPORTING__ENABLED: "${AUTHENTIK_ERROR_REPORTING__ENABLED:-false}"
+
+services:
+  postgresql:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PG_DB:-authentik}
+      POSTGRES_USER: ${PG_USER:-authentik}
+      POSTGRES_PASSWORD: ${PG_PASS:?Configura PG_PASS}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 30s
+      retries: 5
+      start_period: 20s
+      timeout: 5s
+    volumes:
+      - database:/var/lib/postgresql/data
+
+  server:
+    <<: *authentik
+    command: server
+    ports:
+      - "${AUTHENTIK_BIND:-127.0.0.1}:9000:9000"
+    volumes:
+      - ./data:/data
+      - ./custom-templates:/templates
+
+  worker:
+    <<: *authentik
+    command: worker
+    volumes:
+      - ./data:/data
+      - ./custom-templates:/templates
+      - ./certs:/certs
+
+volumes:
+  database:
+    driver: local

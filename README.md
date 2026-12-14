@@ -1,20 +1,39 @@
 # Homelab
 
-Proxmox VE aloja LXC independientes para Tailscale (subnet router), Pi-hole, Caddy y Authentik. Un LXC dedicado a observabilidad permite vigilar la VM Debian donde se ejecutan los stacks principales. Authentik utiliza Docker Compose en un LXC no privilegiado.
+Proxmox permite separar los servicios de acceso e identidad en contenedores LXC y alojar las aplicaciones en una máquina virtual Debian con Docker Compose. Tailscale proporciona acceso privado, Pi-hole resuelve los nombres, Caddy termina HTTPS y Authentik gestiona el inicio de sesión de las aplicaciones compatibles.
 
-Los clientes llegan por el subnet router de Tailscale. Pi-hole resuelve los nombres privados a la IP de Caddy y Caddy termina HTTPS. Los invitados tienen IP estática en `vmbr0` y salen a Internet por el NAT de Proxmox en su adaptador Wi-Fi USB. El mapa representa la arquitectura objetivo. La integración de Authentik mediante OpenID Connect se habilita progresivamente en las aplicaciones compatibles.
+## Arquitectura
 
-![Mapa del homelab con la entrada VPN, el almacenamiento y los grupos de servicios](Homelab%20completo.png)
+![Diagrama del homelab con el acceso remoto, los servicios y el almacenamiento](Homelab%20completo.png)
 
-| Stack | Contenido |
+El diagrama muestra el diseño original. La guía de música ya utiliza Requiem en lugar de Armonía. La tabla incluye también RD Panel y SQL Server, incorporados después de crear el mapa.
+
+## Servicios
+
+Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar los servicios por separado.
+
+| Servicio | Qué incluye |
 | --- | --- |
-| [Música](stacks/music/README.md) | Compose de Requiem, Navidrome y Aurral con la versión publicada fijada, y su configuración en el servidor. |
-| [Media](stacks/media/README.md) | Compose para peticiones con Seerr, descargas por VPN, subtítulos y reproducción en Jellyfin. |
-| [Immich](stacks/immich/README.md) | Fototeca, aprendizaje automático y almacenamiento de originales. |
-| [Vaultwarden](stacks/vaultwarden/README.md) | Gestor de contraseñas con SQLite y registro privado. |
-| [Overleaf CE+](stacks/overleaf/README.md) | Editor LaTeX colaborativo con MongoDB y Redis. |
-| [Observabilidad](stacks/observabilidad/README.md) | Uptime Kuma, Prometheus y Grafana en un LXC independiente, con métricas del host Proxmox y de la VM Debian. |
+| [Authentik](stacks/authentik/README.md) | Identidad y autenticación con PostgreSQL. |
+| [Música](stacks/music/README.md) | Requiem, Navidrome y Aurral, con [Last.fm](stacks/music/README.md#lastfm) opcional. |
+| [Media](stacks/media/README.md) | Jellyfin, Seerr y herramientas de gestión de bibliotecas. |
+| [Immich](stacks/immich/README.md) | Fototeca y procesamiento de imágenes. |
+| [Vaultwarden](stacks/vaultwarden/README.md) | Gestor de contraseñas con SQLite. |
+| [RustDesk](stacks/rustdesk/README.md) | Servidor de ID y relay, con una variante de [RD Panel](stacks/rustdesk/rdpanel/README.md). |
+| [SQL Server](stacks/sqlserver/README.md) | Entorno de desarrollo con volumen persistente. |
+| [Overleaf CE+](stacks/overleaf/README.md) | Edición colaborativa de documentos LaTeX. |
+| [Observabilidad](stacks/observabilidad/README.md) | Uptime Kuma, Prometheus y Grafana. |
 
-Cada stack de aplicaciones incluye su Compose y una guía de arranque. El stack de Música usa el Compose de la versión publicada de Requiem y su imagen de GHCR. La guía explica la instalación, Authentik y los metadatos opcionales de Last.fm. [Preparación de música y Last.fm](stacks/music/README.md#lastfm)
+## Empezar
 
-La documentación del servidor se organiza por [Proxmox](docs/proxmox.md), [acceso por Tailscale](docs/tailscale.md), [copias](docs/copias.md) y [discos](docs/discos.md). La configuración de este repositorio se distribuye bajo la [licencia MIT](LICENSE).
+1. Abre la guía del servicio elegido y revisa sus requisitos de almacenamiento y red.
+2. En su directorio, ejecuta `test -e .env || install -m 600 .env.example .env`. Sustituye los ejemplos por valores propios y prepara los secretos y volúmenes indicados en la guía.
+3. Valida con `docker compose config --quiet`. Después del arranque comprueba los servicios con `docker compose ps`.
+
+## Adaptar las plantillas
+
+Consulta las guías de [virtualización con Proxmox](docs/proxmox.md), [acceso privado y HTTPS](docs/tailscale.md), [discos](docs/discos.md) y [copias de seguridad](docs/copias.md).
+
+Las plantillas utilizan dominios y direcciones de ejemplo. Guarda las IP y los dominios reales, las contraseñas, las claves y los tokens en archivos privados excluidos de Git. Revisa los archivos nuevos y el contenido de `git diff --cached` antes de publicar.
+
+[Licencia MIT](LICENSE)

@@ -1,6 +1,18 @@
 # Media
 
-Seerr recibe peticiones, Radarr y Sonarr organizan películas y series, Prowlarr gestiona los indexadores, Bazarr añade subtítulos y Jellyfin reproduce la biblioteca. qBittorrent comparte la red de Gluetun para descargar por VPN. El stack funciona con cuentas locales.
+Seerr recibe peticiones, Radarr y Sonarr organizan películas y series, Prowlarr gestiona los indexadores, Bazarr añade subtítulos y Jellyfin reproduce la biblioteca. El stack funciona con cuentas locales.
+
+## Descargas sin VPN (opcional)
+
+Si quieres que qBittorrent utilice la red normal de Docker, selecciona [esta variante](compose.sin-vpn.yaml) en `.env`.
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.sin-vpn.yaml
+```
+
+La variante sin VPN quita la dependencia y la red compartida con Gluetun. Publica la interfaz de qBittorrent en `127.0.0.1:8080` y conserva el alias interno `gluetun` para Radarr y Sonarr. El alias no indica que haya un túnel. Puedes revisar la selección con `docker compose config --services` y el estado con `docker compose ps -a`. No actives el perfil `solo-vpn` junto a esta variante.
+
+El [ejemplo de entorno](.env.example) mantiene VPNBook como opción inicial para instalaciones nuevas. Si eliges la variante sin VPN, omite el script y el temporizador de VPNBook y los pasos relativos a `tun0`.
 
 ## Preparar la VM Debian
 
@@ -8,7 +20,7 @@ Ejecuta los comandos desde `stacks/media/` con Python 3 y Docker Compose 2.24.4 
 
 - `MEDIA_CONFIG_DIR` guarda las cuentas, bases de datos y ajustes en disco local. `MEDIA_CACHE_DIR` guarda la caché de Jellyfin.
 - `MEDIA_DATA_DIR` contiene `torrents/` y `library/`. Coloca ambos en un mismo sistema de archivos para que Radarr y Sonarr puedan importar mediante enlaces duros y qBittorrent pueda seguir compartiendo el original. Si usas un disco dedicado, comprueba que está montado antes de crear los directorios.
-- La plantilla de `.env` selecciona VPNBook por OpenVPN para las descargas. Si ya tienes un `.env` y quieres migrar, añade o actualiza `COMPOSE_FILE=compose.yaml:compose.vpnbook.yaml`. El servidor inicial es Francia 2 (`fr231.vpnbook.com`), por TCP 443. Puedes elegir Francia 1 con `MEDIA_VPNBOOK_SERVER=fr200.vpnbook.com`. Tailscale proporciona el acceso entrante al homelab. [Servidores y perfiles oficiales de VPNBook](https://www.vpnbook.com/freevpn/openvpn)
+- La plantilla de `.env` selecciona VPNBook por OpenVPN para las descargas. Si ya tienes un `.env` y quieres migrar, añade o actualiza `COMPOSE_FILE=compose.yaml:compose.vpnbook.yaml`. El servidor inicial es Francia 2 (`fr231.vpnbook.com`), por TCP 443. Puedes elegir Francia 1 con `MEDIA_VPNBOOK_SERVER=fr200.vpnbook.com`. [Servidores y perfiles oficiales de VPNBook](https://www.vpnbook.com/freevpn/openvpn)
 
 Prepara los directorios usando los valores de tu `.env`. La imagen de Seerr usa la cuenta interna 1000:1000. [Instalación de Seerr](https://docs.seerr.dev/getting-started/docker/)
 
@@ -19,7 +31,9 @@ sudo install -d -m 750 -o "$MEDIA_UID" -g "$MEDIA_GID" \
 sudo install -d -m 750 -o 1000 -g 1000 "$MEDIA_CONFIG_DIR/seerr"
 sudo install -d -m 2775 -o "$MEDIA_UID" -g "$MEDIA_GID" \
   "$MEDIA_DATA_DIR"/{torrents,library}/{movies,tv}
-python3 scripts/vpnbook.py
+case ":$COMPOSE_FILE:" in
+  *:compose.vpnbook.yaml:*) python3 scripts/vpnbook.py ;;
+esac
 docker compose config --quiet
 docker compose up -d --wait
 ```
@@ -80,7 +94,7 @@ En el panel de administración de Jellyfin, abre **Reproducción → Transcodifi
 
 ## Acceso privado
 
-Por defecto las interfaces web escuchan en la VM a través de `127.0.0.1`. Para dar acceso a los usuarios, configura `MEDIA_BIND` con la IP privada de la VM, restringe sus puertos 8096 y 5055 al LXC de Caddy en el cortafuegos de Proxmox y publica un nombre HTTPS privado para cada uno. En Jellyfin añade la IP de Caddy en **Redes → Proxies conocidos**. [DNS privado y Caddy](../../docs/tailscale.md) · [Proxy inverso de Jellyfin](https://jellyfin.org/docs/general/post-install/networking/reverse-proxy/)
+Por defecto las interfaces web escuchan en la VM a través de `127.0.0.1`. Para dar acceso a los usuarios, configura `MEDIA_BIND` con la IP privada de la VM, restringe sus puertos 8096 y 5055 al proxy inverso y publica un nombre HTTPS privado para cada uno. En Jellyfin añade la IP de Caddy en **Redes → Proxies conocidos**. [DNS privado y Caddy](../../docs/tailscale.md) · [Proxy inverso de Jellyfin](https://jellyfin.org/docs/general/post-install/networking/reverse-proxy/)
 
 | Interfaz | Dirección desde la VM | Dirección entre contenedores |
 | --- | --- | --- |
@@ -102,7 +116,7 @@ ssh -N -L 7878:127.0.0.1:7878 -L 8989:127.0.0.1:8989 -L 9696:127.0.0.1:9696 \
 ## Conectar las aplicaciones
 
 1. Crea el administrador de Jellyfin. Añade una biblioteca de películas en `/data/library/movies` y otra de series en `/data/library/tv`. Si ya tienes películas, usa una carpeta por título, por ejemplo `/data/library/movies/Título (2026)/Título (2026).mp4`. Jellyfin tiene acceso de lectura y Bazarr de escritura para guardar los subtítulos junto al vídeo.
-2. Entra en qBittorrent con el usuario `admin` y la contraseña temporal que muestra `docker compose logs qbittorrent`. Cambia la contraseña, elige `/data/torrents` como destino y crea las categorías `movies` y `tv` con destinos `/data/torrents/movies` y `/data/torrents/tv`. En las opciones avanzadas, selecciona la interfaz VPN `tun0` para el tráfico de BitTorrent. [Primer acceso a qBittorrent](https://docs.linuxserver.io/images/docker-qbittorrent/)
+2. Entra en qBittorrent con el usuario `admin` y la contraseña temporal que muestra `docker compose logs qbittorrent`. Cambia la contraseña, elige `/data/torrents` como destino y crea las categorías `movies` y `tv` con destinos `/data/torrents/movies` y `/data/torrents/tv`. Si usas Gluetun, en las opciones avanzadas selecciona la interfaz VPN `tun0` para el tráfico de BitTorrent. [Primer acceso a qBittorrent](https://docs.linuxserver.io/images/docker-qbittorrent/)
 3. En Radarr elige `/data/library/movies` como carpeta raíz y en Sonarr elige `/data/library/tv`. En ambos añade qBittorrent como cliente con servidor `gluetun`, puerto `8080` y la cuenta configurada. Asigna la categoría correspondiente y pulsa **Test**. Activa la importación de descargas completadas y los enlaces duros. Las rutas coinciden entre contenedores.
 4. En Prowlarr añade tus indexadores y registra Radarr y Sonarr en **Settings → Apps**. Usa las direcciones internas de la tabla, incluida la de Prowlarr, y la clave API de cada aplicación. En Bazarr registra Radarr y Sonarr de la misma forma y elige los idiomas y proveedores de subtítulos.
 5. Abre Seerr y conéctalo a Jellyfin usando su dirección interna y la cuenta administradora de Jellyfin. Selecciona las bibliotecas y configura Radarr y Sonarr como servidores predeterminados con sus claves API, perfil de calidad y carpetas raíz. Usa los nombres HTTPS privados para las URL que abrirá el navegador de un usuario.
@@ -110,6 +124,8 @@ ssh -N -L 7878:127.0.0.1:7878 -L 8989:127.0.0.1:8989 -L 9696:127.0.0.1:9696 \
 
 ## Comprobar el recorrido
 
-Comprueba con `docker compose ps` que Gluetun indica `healthy` y consulta la IP de salida con `docker compose exec qbittorrent curl -fsS https://api.ipify.org`. Debe corresponder a tu VPN. Pide en Seerr un título disponible en uno de tus indexadores para el que tengas permiso de descarga. Comprueba que aparece en la cola de Radarr o Sonarr, que qBittorrent lo guarda bajo `/data/torrents` y que Jellyfin lo reproduce tras importar y escanear la biblioteca. En la VM, `stat -c '%d:%i %h %n' archivo_descargado archivo_importado` debe mostrar el mismo dispositivo e inodo si se ha creado un enlace duro.
+Si usas VPN, comprueba con `docker compose ps` que Gluetun indica `healthy` y consulta la IP de salida con `docker compose exec qbittorrent curl -fsS https://api.ipify.org`. Debe corresponder a tu VPN.
+
+Pide en Seerr un título disponible en uno de tus indexadores para el que tengas permiso de descarga. Comprueba que aparece en la cola de Radarr o Sonarr, que qBittorrent lo guarda bajo `/data/torrents` y que Jellyfin lo reproduce tras importar y escanear la biblioteca. En la VM, `stat -c '%d:%i %h %n' archivo_descargado archivo_importado` debe mostrar el mismo dispositivo e inodo si se ha creado un enlace duro.
 
 Para una copia en frío, detén el proyecto con `docker compose stop`, copia a otro disco `MEDIA_CONFIG_DIR`, `MEDIA_DATA_DIR`, `.env` y tu perfil WireGuard si usas uno propio. Vuelve a arrancarlo con `docker compose up -d --wait`. Al restaurar, conserva los propietarios y los enlaces duros (por ejemplo con `rsync -aH` para el árbol de datos). Con VPNBook, vuelve a ejecutar `python3 scripts/vpnbook.py` antes del primer arranque.

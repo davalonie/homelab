@@ -63,6 +63,8 @@
 		reverse_proxy {$OBS_LXC_IP:observabilidad.invalid}:3001
 	}
 
+	import rustdesk-*.caddy
+
 	handle {
 		respond "Servicio no configurado" 404
 	}

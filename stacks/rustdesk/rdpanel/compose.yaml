@@ -1,0 +1,39 @@
+name: rustdesk-rdpanel
+
+services:
+  panel:
+    image: ghcr.io/bropines/rdpanel:0.30.0@sha256:cff75208c42409711c4b537a56b7eb8ad6032c8e4538a750e67027c6ee7124b1
+    restart: unless-stopped
+    stop_grace_period: 20s
+    security_opt: [no-new-privileges:true]
+    environment:
+      PUID: "65532"
+      PGID: "65532"
+      MUST_LOGIN: "Y"
+      ENCRYPTED_ONLY: "1"
+      RELAY: ${PUBLIC_RELAY:?}
+      RUSTDESK_API_JWT_KEY: ${RUSTDESK_API_JWT_KEY:?}
+      RDPANEL_DATA_DIR: /data/panel
+      RDPANEL_LISTEN: ":21114"
+      RDPANEL_PUBLIC_URL: https://${API_HOST:?}
+      RDPANEL_CLIENT_ID_SERVER: ${NATIVE_HOST:?}:21116
+      RDPANEL_CLIENT_RELAY_SERVER: ${PUBLIC_RELAY:?}
+      RDPANEL_HBBS_RELAY_PUBLIC_HOST: ${PUBLIC_RELAY:?}
+      RDPANEL_TRUSTED_PROXIES: ${CADDY_IP:?}/32
+      RDPANEL_TOKEN_LIFETIME: 1h
+      RDPANEL_JWT_LIFETIME: 1h
+      RDPANEL_HBBS_AUTHZ: "true"
+      RDPANEL_HBBS_AUTHZ_FAIL_CLOSED: "${RDPANEL_HBBS_AUTHZ_FAIL_CLOSED:-true}"
+      RDPANEL_WEBCLIENT_ENABLED: "false"
+      RDPANEL_HBBS_WEB_PROXY: "false"
+      RDPANEL_API_DOCS: "off"
+    ports:
+      - "${BIND_IP:?}:21114:21114/tcp"
+      - "${BIND_IP}:21115:21115/tcp"
+      - "${BIND_IP}:21116:21116/tcp"
+      - "${BIND_IP}:21116:21116/udp"
+      - "${BIND_IP}:21117:21117/tcp"
+    volumes: [./data:/data]
+    logging:
+      driver: local
+      options: {max-size: 4m, max-file: "3"}
