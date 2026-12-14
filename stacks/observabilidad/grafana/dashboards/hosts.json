@@ -414,6 +414,46 @@
                 ]
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RAM usada"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "noValue",
+                "value": "Sin datos"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RAM asignada"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "noValue",
+                "value": "Sin datos"
+              }
+            ]
           }
         ]
       },
@@ -436,7 +476,7 @@
         },
         {
           "refId": "C",
-          "expr": "max by (name) ((\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3)",
+          "expr": "max by (name) ((\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"})",
           "legendFormat": "Memoria",
           "instant": true,
           "range": false,
@@ -444,7 +484,7 @@
         },
         {
           "refId": "D",
-          "expr": "max by (name) (pve_memory_size_bytes{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3)",
+          "expr": "max by (name) (pve_memory_size_bytes{job=\"pve\"} * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"})",
           "legendFormat": "Asignada",
           "instant": true,
           "range": false,
@@ -476,8 +516,8 @@
               "name": "Invitado",
               "Value #A": "Estado",
               "Value #B": "CPU",
-              "Value #C": "Uso (GiB)",
-              "Value #D": "Cupo (GiB)"
+              "Value #C": "RAM usada",
+              "Value #D": "RAM asignada"
             }
           }
         }
@@ -587,7 +627,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -601,7 +641,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "decimals": 1
         },
         "overrides": [
           {
@@ -639,14 +680,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(node_memory_MemTotal_bytes{job=\"node\",host=\"proxmox\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"proxmox\"}) / 1024^3",
+          "expr": "(node_memory_MemTotal_bytes{job=\"node\",host=\"proxmox\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"proxmox\"})",
           "legendFormat": "En uso",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "node_memory_MemAvailable_bytes{job=\"node\",host=\"proxmox\"} / 1024^3",
+          "expr": "node_memory_MemAvailable_bytes{job=\"node\",host=\"proxmox\"}",
           "legendFormat": "Disponible",
           "instant": false,
           "range": true
@@ -932,7 +973,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -952,14 +993,15 @@
               "title": "Abrir invitado",
               "url": "/d/homelab-invitado/vista?from=${__from}&to=${__to}&var-invitado=${__field.labels.name}"
             }
-          ]
+          ],
+          "decimals": 1
         },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "(\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3",
+          "expr": "(\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"}",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true

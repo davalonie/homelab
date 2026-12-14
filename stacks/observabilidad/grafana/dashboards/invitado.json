@@ -327,7 +327,7 @@
     {
       "id": 5,
       "title": "RAM usada",
-      "description": "Debian usa MemAvailable. El resto usa el dato del hipervisor.",
+      "description": "RAM usada en bytes, con unidades IEC automáticas. Debian usa la memoria total menos MemAvailable. Para los demás invitados se consulta Proxmox.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -336,7 +336,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3",
+          "expr": "(\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"}",
           "legendFormat": "RAM usada",
           "instant": true,
           "range": false
@@ -344,7 +344,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
@@ -692,7 +692,7 @@
     {
       "id": 10,
       "title": "Memoria · uso y asignación",
-      "description": "El consumo de Debian excluye memoria recuperable.",
+      "description": "RAM usada y asignada en unidades IEC. En la VM Debian la RAM usada es el total menos MemAvailable. Un hueco indica que faltan muestras.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -701,14 +701,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3",
+          "expr": "(\n  (pve_memory_usage_bytes{job=\"pve\"} unless on(instance,id) pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"})\n  or on(instance,id)\n  (pve_guest_info{job=\"pve\",type=\"qemu\",name=\"docker\"} * on() group_left() (node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}))\n) * on(instance,id) group_left(name) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"}",
           "legendFormat": "Uso",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "pve_memory_size_bytes{job=\"pve\"} * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"} / 1024^3",
+          "expr": "pve_memory_size_bytes{job=\"pve\"} * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"}",
           "legendFormat": "Asignación",
           "instant": false,
           "range": true
@@ -716,7 +716,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -730,7 +730,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "decimals": 1
         },
         "overrides": [
           {
@@ -1052,14 +1053,27 @@
       "gridPos": {
         "x": 0,
         "y": 25,
-        "w": 12,
-        "h": 8
+        "w": 24,
+        "h": 6
+      }
+    },
+    {
+      "id": 21,
+      "title": "Comparativa global",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
       }
     },
     {
       "id": 14,
       "title": "CPU · todos los invitados",
-      "description": "Porcentaje de la asignación de cada invitado.",
+      "description": "Uso de la CPU asignada a cada invitado al final del periodo. Escala común de 0 a 100 %. Se ordenan todos los invitados con lectura, sin filtrar por el selector. Pulsa una barra para abrir el detalle.",
       "type": "bargauge",
       "datasource": {
         "type": "prometheus",
@@ -1068,7 +1082,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(8,pve_cpu_usage_ratio{job=\"pve\"} * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\"} * 100)",
+          "expr": "sort_desc(pve_cpu_usage_ratio{job=\"pve\"} * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\"} * 100)",
           "legendFormat": "{{name}}",
           "instant": true,
           "range": false
@@ -1082,14 +1096,15 @@
             "fixedColor": "blue"
           },
           "noValue": "Datos insuficientes",
-          "decimals": 2,
+          "decimals": 3,
           "min": 0,
           "links": [
             {
               "title": "Abrir invitado",
               "url": "/d/homelab-invitado/vista?from=${__from}&to=${__to}&var-invitado=${__field.labels.name}"
             }
-          ]
+          ],
+          "max": 100
         },
         "overrides": []
       },
@@ -1105,14 +1120,20 @@
         },
         "showUnfilled": true,
         "valueMode": "color",
-        "namePlacement": "top",
-        "sizing": "auto"
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 26,
+        "maxVizHeight": 48,
+        "text": {
+          "titleSize": 15,
+          "valueSize": 18
+        }
       },
       "gridPos": {
-        "x": 12,
-        "y": 25,
-        "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 12
       }
     }
   ],

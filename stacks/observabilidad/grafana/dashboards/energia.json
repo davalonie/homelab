@@ -1,7 +1,7 @@
 {
   "uid": "homelab-energia",
   "title": "05 · Energía y temperatura",
-  "description": "RAPL mide el paquete y la DRAM. El margen aproxima la potencia del equipo. Las proyecciones usan siete días.",
+  "description": "RAPL mide la energía de la CPU global y la DRAM. El margen aproxima la potencia del equipo. Las proyecciones usan siete días.",
   "schemaVersion": 39,
   "timezone": "utc",
   "refresh": "1m",
@@ -510,7 +510,7 @@
     },
     {
       "id": 11,
-      "title": "Proyección anual",
+      "title": "Anual con margen",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -550,7 +550,7 @@
         {
           "refId": "A",
           "expr": "((sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))) * (1 + ${margen:raw} / 100)",
-          "legendFormat": "Coste anual proyectado",
+          "legendFormat": "Anual con margen",
           "instant": true,
           "range": false
         }
@@ -573,7 +573,7 @@
           "valueSize": 36
         }
       },
-      "description": "Proyección de coste con el margen y la tarifa elegidos. Requiere siete días de histórico y al menos el 95 % de las muestras."
+      "description": "Coste anual estimado del equipo. Aplica el margen a la proyección de CPU y DRAM según la tarifa y la potencia media de los siete días anteriores al cierre del periodo. Exige una semana de histórico y al menos el 95 % de lecturas."
     },
     {
       "id": 41,
@@ -870,8 +870,8 @@
     },
     {
       "id": 14,
-      "title": "Cobertura RAPL",
-      "description": "Mínimo de las dos series, una por dominio. El cálculo del periodo requiere un 95 % a 15 segundos.",
+      "title": "Lecturas recibidas (%)",
+      "description": "Se espera una lectura de energía cada 15 s por contador. Se muestra el menor porcentaje de lecturas recibidas entre CPU y DRAM en el periodo. Los cálculos requieren al menos el 95 %. Este valor indica calidad de datos, no consumo.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -881,7 +881,7 @@
         {
           "refId": "A",
           "expr": "100 * min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) / ($__range_s / 15) and count(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[$__range])) == 2",
-          "legendFormat": "Cobertura RAPL",
+          "legendFormat": "Lecturas recibidas (%)",
           "instant": true,
           "range": false
         }
@@ -937,7 +937,7 @@
     },
     {
       "id": 7,
-      "title": "Anual · RAPL",
+      "title": "Coste anual · CPU y DRAM",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -977,7 +977,7 @@
         {
           "refId": "A",
           "expr": "(sum(rate(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) + sum(rate(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d]))) * 8.76 * ${tarifa:raw} and min(count_over_time({__name__=~\"node_rapl_(package|dram)_joules_total\",job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[7d])) >= (0.95 * 604800 / 15) and sum(present_over_time(node_rapl_package_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d)) and sum(present_over_time(node_rapl_dram_joules_total{job=\"node\",host=\"proxmox\",path=~\".*/intel-rapl:.*\"}[1m] offset 7d))",
-          "legendFormat": "€/año",
+          "legendFormat": "Coste anual · CPU y DRAM",
           "instant": true,
           "range": false
         }
@@ -1000,7 +1000,7 @@
           "valueSize": 36
         }
       },
-      "description": "Potencia media de las últimas 168 h al final del periodo × 8.760 h/año × tarifa / 1.000. Requiere una semana de histórico y al menos el 95 % de las muestras."
+      "description": "Proyección anual de CPU y DRAM sin margen. Usa la potencia media de los siete días anteriores al cierre del periodo, 8.760 h/año y la tarifa elegida. Exige una semana de histórico y al menos el 95 % de lecturas."
     },
     {
       "id": 42,
@@ -1017,8 +1017,8 @@
     },
     {
       "id": 20,
-      "title": "CPU · paquete",
-      "description": "Lectura de hwmon. El estado térmico compara esta medida con los límites del kernel.",
+      "title": "CPU global",
+      "description": "Temperatura del sensor del procesador completo. El estado térmico compara esta medida con los límites del kernel.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1028,7 +1028,7 @@
         {
           "refId": "A",
           "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
-          "legendFormat": "CPU · paquete",
+          "legendFormat": "CPU global",
           "instant": true,
           "range": false
         }
@@ -1337,8 +1337,8 @@
     },
     {
       "id": 24,
-      "title": "Mínima · CPU",
-      "description": "Temperatura del paquete durante el intervalo seleccionado.",
+      "title": "Mínima · CPU global",
+      "description": "Mínima temporal de las temperaturas registradas por el sensor del procesador completo en el periodo seleccionado.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1348,7 +1348,7 @@
         {
           "refId": "A",
           "expr": "min_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__range])",
-          "legendFormat": "Mínima · CPU",
+          "legendFormat": "Mínima · CPU global",
           "instant": true,
           "range": false
         }
@@ -1404,8 +1404,8 @@
     },
     {
       "id": 25,
-      "title": "Media · CPU",
-      "description": "Temperatura del paquete durante el intervalo seleccionado.",
+      "title": "Media · CPU global",
+      "description": "Media temporal de las temperaturas registradas por el sensor del procesador completo en el periodo seleccionado.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1415,7 +1415,7 @@
         {
           "refId": "A",
           "expr": "avg_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__range])",
-          "legendFormat": "Media · CPU",
+          "legendFormat": "Media · CPU global",
           "instant": true,
           "range": false
         }
@@ -1471,8 +1471,8 @@
     },
     {
       "id": 26,
-      "title": "Máxima · CPU",
-      "description": "Temperatura del paquete durante el intervalo seleccionado.",
+      "title": "Máxima · CPU global",
+      "description": "Máxima temporal de las temperaturas registradas por el sensor del procesador completo en el periodo seleccionado.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1482,7 +1482,7 @@
         {
           "refId": "A",
           "expr": "max_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__range])",
-          "legendFormat": "Máxima · CPU",
+          "legendFormat": "Máxima · CPU global",
           "instant": true,
           "range": false
         }
@@ -1539,7 +1539,7 @@
     {
       "id": 27,
       "title": "Limitaciones térmicas",
-      "description": "Incremento estimado del contador del paquete. No se suman los hilos.",
+      "description": "Incremento estimado del contador de limitaciones térmicas de la CPU global. No se suman los hilos.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1605,8 +1605,8 @@
     },
     {
       "id": 28,
-      "title": "Temperatura por sensor",
-      "description": "Sensor compuesto de NVMe y paquete del procesador.",
+      "title": "CPU global · temperatura",
+      "description": "La media y el pico se calculan sobre las muestras de cada intervalo, como mínimo 15 s. Las líneas discontinuas indican los límites de este sensor según el kernel.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -1615,15 +1615,29 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
-          "legendFormat": "Paquete",
+          "expr": "avg_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Media",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
-          "legendFormat": "NVMe",
+          "expr": "max_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Pico",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "node_hwmon_temp_max_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "Alto",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "expr": "node_hwmon_temp_crit_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "Crítico",
           "instant": false,
           "range": true
         }
@@ -1650,7 +1664,30 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Paquete"
+              "options": "Media"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pico"
             },
             "properties": [
               {
@@ -1659,20 +1696,79 @@
                   "mode": "fixed",
                   "fixedColor": "purple"
                 }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "NVMe"
+              "options": "Alto"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#0B939B"
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Crítico"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
                 }
               }
             ]
@@ -1698,12 +1794,13 @@
         "y": 35,
         "w": 12,
         "h": 8
-      }
+      },
+      "interval": "15s"
     },
     {
-      "id": 29,
-      "title": "Núcleos · temperatura",
-      "description": "Núcleos físicos identificados por el kernel.",
+      "id": 32,
+      "title": "NVMe · temperatura",
+      "description": "La media y el pico se calculan sobre las muestras de cada intervalo, como mínimo 15 s. Las líneas discontinuas indican los límites de este sensor según el kernel.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -1712,8 +1809,29 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp[2-9]|temp[0-9]{2,}\"} * on(instance,chip,sensor) group_left(label) node_hwmon_sensor_label{job=\"node\",host=\"proxmox\",label=~\"Core .+\"}",
-          "legendFormat": "{{label}}",
+          "expr": "avg_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Media",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "max_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Pico",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "node_hwmon_temp_max_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "Alto",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "expr": "node_hwmon_temp_crit_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "Crítico",
           "instant": false,
           "range": true
         }
@@ -1726,6 +1844,248 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Media"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pico"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Alto"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Crítico"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "15s"
+    },
+    {
+      "id": 29,
+      "title": "Picos por núcleo",
+      "description": "Picos de las temperaturas de cada núcleo por intervalo, como mínimo 15 s. Pulsa un nombre de la leyenda para aislar su serie.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp[2-9]|temp[0-9]{2,}\"}[$__interval]) * on(instance,chip,sensor) group_left(label) last_over_time(node_hwmon_sensor_label{job=\"node\",host=\"proxmox\",label=~\"Core .+\"}[$__interval])",
+          "legendFormat": "{{label}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      },
+      "interval": "15s",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^Core ([0-9]+)$",
+            "renamePattern": "Núcleo $1"
+          }
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "title": "Medias por núcleo",
+      "description": "Medias de las temperaturas de cada núcleo por intervalo, como mínimo 15 s. Pulsa un nombre de la leyenda para aislar su serie.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp[2-9]|temp[0-9]{2,}\"}[$__interval]) * on(instance,chip,sensor) group_left(label) last_over_time(node_hwmon_sensor_label{job=\"node\",host=\"proxmox\",label=~\"Core .+\"}[$__interval])",
+          "legendFormat": "{{label}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 0,
             "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false,
@@ -1754,10 +2114,20 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 43,
         "w": 12,
         "h": 8
-      }
+      },
+      "interval": "15s",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^Core ([0-9]+)$",
+            "renamePattern": "Núcleo $1"
+          }
+        }
+      ]
     },
     {
       "id": 30,
@@ -1829,7 +2199,7 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 51,
         "w": 12,
         "h": 8
       }
@@ -1837,7 +2207,7 @@
     {
       "id": 31,
       "title": "Carga y temperatura",
-      "description": "CPU en el eje izquierdo y temperatura del paquete a la derecha.",
+      "description": "Uso de CPU en el eje izquierdo. En el derecho, temperatura media y máxima de la CPU global por intervalo, como mínimo 15 s.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -1853,8 +2223,15 @@
         },
         {
           "refId": "B",
-          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
-          "legendFormat": "Paquete",
+          "expr": "avg_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Media",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "max_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Pico",
           "instant": false,
           "range": true
         }
@@ -1890,13 +2267,52 @@
                   "mode": "fixed",
                   "fixedColor": "blue"
                 }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 10
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Paquete"
+              "options": "Media"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "unit",
+                "value": "celsius"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pico"
             },
             "properties": [
               {
@@ -1905,6 +2321,14 @@
                   "mode": "fixed",
                   "fixedColor": "purple"
                 }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
               },
               {
                 "id": "unit",
@@ -1934,10 +2358,11 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 12,
-        "y": 43,
+        "y": 51,
         "w": 12,
         "h": 8
-      }
+      },
+      "interval": "15s"
     }
   ],
   "templating": {

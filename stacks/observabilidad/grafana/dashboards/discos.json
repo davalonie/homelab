@@ -813,7 +813,7 @@
     {
       "id": 12,
       "title": "Temperatura del NVMe",
-      "description": "Umbrales del sensor compuesto.",
+      "description": "La media y el pico se calculan sobre las muestras de cada intervalo, como mínimo 15 s. Las líneas discontinuas indican los límites de este sensor según el kernel.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -822,20 +822,27 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
-          "legendFormat": "Medición",
+          "expr": "avg_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Media",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "node_hwmon_temp_max_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
-          "legendFormat": "Máximo",
+          "expr": "max_over_time(node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}[$__interval])",
+          "legendFormat": "Pico",
           "instant": false,
           "range": true
         },
         {
           "refId": "C",
+          "expr": "node_hwmon_temp_max_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
+          "legendFormat": "Alto",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
           "expr": "node_hwmon_temp_crit_celsius{job=\"node\",host=\"proxmox\",chip=~\"nvme_.+\",sensor=~\"temp1\"}",
           "legendFormat": "Crítico",
           "instant": false,
@@ -860,7 +867,120 @@
           },
           "noValue": "Datos insuficientes"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Media"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0B939B"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 14
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pico"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Alto"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Crítico"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    5,
+                    5
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "tooltip": {
@@ -881,7 +1001,8 @@
         "y": 27,
         "w": 12,
         "h": 8
-      }
+      },
+      "interval": "15s"
     },
     {
       "id": 31,

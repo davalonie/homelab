@@ -105,7 +105,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"} / 1024^3)",
+          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"})",
           "legendFormat": "RAM actual",
           "instant": true,
           "range": false
@@ -113,13 +113,13 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "color": {
             "mode": "fixed",
             "fixedColor": "#0B939B"
           },
           "noValue": "Datos insuficientes",
-          "decimals": 3,
+          "decimals": 1,
           "mappings": [
             {
               "type": "special",
@@ -172,7 +172,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(max_over_time(container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"}[$__range])) / 1024^3",
+          "expr": "max(max_over_time(container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"}[$__range]))",
           "legendFormat": "Pico de RAM",
           "instant": true,
           "range": false
@@ -180,13 +180,13 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "color": {
             "mode": "fixed",
             "fixedColor": "purple"
           },
           "noValue": "Datos insuficientes",
-          "decimals": 3,
+          "decimals": 1,
           "mappings": [
             {
               "type": "special",
@@ -314,7 +314,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"} / 1024^3)",
+          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"})",
           "legendFormat": "RAM",
           "instant": false,
           "range": true
@@ -322,7 +322,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -336,7 +336,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "decimals": 1
         },
         "overrides": [
           {
@@ -389,14 +390,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"} / 1024^3)",
+          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"})",
           "legendFormat": "Actual",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"} offset 1h / 1024^3)",
+          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"${contenedor:regex}\"} offset 1h)",
           "legendFormat": "Hace una hora",
           "instant": false,
           "range": true
@@ -404,7 +405,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -418,7 +419,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "decimals": 1
         },
         "overrides": [
           {

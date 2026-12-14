@@ -596,8 +596,8 @@
     },
     {
       "id": 8,
-      "title": "CPU · paquete",
-      "description": "Lectura de hwmon. El estado térmico compara esta medida con los límites del kernel.",
+      "title": "CPU global",
+      "description": "Sensor del procesador completo. El estado térmico compara esta temperatura con los límites del kernel.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -607,7 +607,7 @@
         {
           "refId": "A",
           "expr": "node_hwmon_temp_celsius{job=\"node\",host=\"proxmox\",chip=~\"platform_coretemp_.+\",sensor=~\"temp1\"}",
-          "legendFormat": "CPU · paquete",
+          "legendFormat": "CPU global",
           "instant": true,
           "range": false
         }
@@ -914,7 +914,7 @@
     {
       "id": 12,
       "title": "CPU + DRAM",
-      "description": "Potencia reciente del paquete y la DRAM. No incluye todo el equipo.",
+      "description": "Potencia reciente de la CPU global y la DRAM. No incluye todo el equipo.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -1378,7 +1378,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(5, sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\"} / 1024^3))",
+          "expr": "topk(5, sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\"}))",
           "legendFormat": "{{name}}",
           "instant": true,
           "range": false
@@ -1386,13 +1386,13 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "color": {
             "mode": "fixed",
             "fixedColor": "#0B939B"
           },
           "noValue": "Datos insuficientes",
-          "decimals": 2,
+          "decimals": 1,
           "min": 0,
           "links": [
             {

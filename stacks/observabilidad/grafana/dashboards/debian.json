@@ -199,7 +199,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count(sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"} / 1024^3))",
+          "expr": "count(sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"}))",
           "legendFormat": "Docker · visibles",
           "instant": true,
           "range": false
@@ -405,7 +405,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(5, sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"} / 1024^3))",
+          "expr": "topk(5, sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\"}))",
           "legendFormat": "{{name}}",
           "instant": true,
           "range": false
@@ -413,13 +413,13 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "color": {
             "mode": "fixed",
             "fixedColor": "#0B939B"
           },
           "noValue": "Datos insuficientes",
-          "decimals": 2,
+          "decimals": 1,
           "min": 0,
           "links": [
             {
@@ -542,7 +542,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\",name=~\"${contenedor:regex}\"} / 1024^3)",
+          "expr": "sum by (instance,name) (container_memory_working_set_bytes{job=\"cadvisor\",name!=\"\",instance=\"${servidor}\",name=~\"(${proyecto:regex})-.+\",name=~\"${contenedor:regex}\"})",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true
@@ -550,7 +550,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -570,7 +570,8 @@
               "title": "Analizar contenedor",
               "url": "/d/homelab-contenedor/vista?from=${__from}&to=${__to}&var-servidor=${__field.labels.instance}&var-contenedor=${__field.labels.name}"
             }
-          ]
+          ],
+          "decimals": 1
         },
         "overrides": []
       },
@@ -699,7 +700,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: GiB",
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -713,28 +714,29 @@
           "color": {
             "mode": "palette-classic"
           },
-          "noValue": "Datos insuficientes"
+          "noValue": "Datos insuficientes",
+          "decimals": 1
         },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "(node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}) / 1024^3",
+          "expr": "(node_memory_MemTotal_bytes{job=\"node\",host=\"debian\"} - node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"})",
           "legendFormat": "En uso",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"} / 1024^3",
+          "expr": "node_memory_MemAvailable_bytes{job=\"node\",host=\"debian\"}",
           "legendFormat": "Disponible",
           "instant": false,
           "range": true
         },
         {
           "refId": "C",
-          "expr": "node_memory_Cached_bytes{job=\"node\",host=\"debian\"} / 1024^3",
+          "expr": "node_memory_Cached_bytes{job=\"node\",host=\"debian\"}",
           "legendFormat": "Caché de páginas",
           "instant": false,
           "range": true

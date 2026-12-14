@@ -28,8 +28,10 @@ const sizes=[[1366,768],[1920,1080],[2560,1440],[390,844]];
    const file=OUT+'/'+name+'-'+width;
    fs.mkdirSync(OUT,{recursive:true});
    const target=base+url+'?from='+encodeURIComponent(process.env.FROM||'now-6h')+'&to=now&theme='+(process.env.THEME||'dark')+'&kiosk'+(process.env.ARGS||'');
+   const start=Date.now();
    await page.goto(target,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('[data-panelid], [data-testid^="data-testid Panel header"]',{timeout:30000});
+   const initialMs=Date.now()-start;
    await page.waitForTimeout(1400);
    const report=async()=>page.evaluate(()=>({
     text:document.body.innerText.slice(0,12000),
@@ -53,7 +55,7 @@ const sizes=[[1366,768],[1920,1080],[2560,1440],[390,844]];
     const next=await report(); next.clipped.forEach(x=>clipped.add(x)); texts.add(next.text);
     if(process.env.EXTRA)await page.screenshot({path:process.env.EXTRA+'/'+name+'-'+width+'-'+j+'.png'});
    }
-   console.log(JSON.stringify({name,width,errors:[...errors],clipped:[...clipped],scroll:first.scroll,texts:[...texts]}));
+   console.log(JSON.stringify({name,width,initialMs,errors:[...errors],clipped:[...clipped],scroll:first.scroll,texts:[...texts]}));
    const locale=[...errors].some(e=>e==='404 '+base+'/public/plugins/prometheus/locales/es-ES/prometheus.json');
    const remaining=[...errors].filter(e=>!(locale && (e==='404 '+base+'/public/plugins/prometheus/locales/es-ES/prometheus.json'||e==='Failed to load resource: the server responded with a status of 404 (Not Found)')));
    if(remaining.length||clipped.size)process.exitCode=1;
