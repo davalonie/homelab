@@ -164,13 +164,17 @@ def generar(fin, escenario):
 
             servicios(valor, contador, t, s, ciclo, pulso, carga, caida)
             sql = 'job="mssql",instance="sql.example.org:9399"'
-            valor("up", sql, int(not caida))
-            if not caida:
-                valor("homelab_mssql_user_sessions", sql, 5 + int(ciclo * 10))
-                valor("homelab_mssql_requests", sql, 2 + int(actividad * 11))
-                valor("homelab_mssql_blocked_requests", sql, int(carga or 9000 <= edad < 9600))
-                valor("homelab_mssql_long_requests", sql, int(pulso > .75 or carga))
-                valor("homelab_mssql_uptime_seconds", sql, 21 * DIA - edad)
+            # El exportador puede responder HTTP 200 con cero o nueve métricas.
+            fallo_sql = escenario == "caida"
+            if not (fallo_sql and 60 * 60 < edad <= 75 * 60):
+                valor("up", sql, int(not caida))
+            if not (fallo_sql and (edad <= 30 * 60 or 60 * 60 < edad <= 75 * 60)):
+                if not (fallo_sql and edad <= 45 * 60):
+                    valor("homelab_mssql_user_sessions", sql, 5 + int(ciclo * 10))
+                    valor("homelab_mssql_requests", sql, 2 + int(actividad * 11))
+                    valor("homelab_mssql_blocked_requests", sql, int(carga or 9000 <= edad < 9600))
+                    valor("homelab_mssql_long_requests", sql, int(pulso > .75 or carga))
+                    valor("homelab_mssql_uptime_seconds", sql, 21 * DIA - edad)
                 valor("homelab_mssql_connections", sql, 4 + int(ciclo * 9))
                 valor("homelab_mssql_tempdb_used_bytes", sql, (0.25 + .22 * ciclo + .6 * pulso) * GIB)
                 valor("homelab_mssql_data_bytes", sql, (7 + (8 * HORA - edad) // 7200 * .25) * GIB)

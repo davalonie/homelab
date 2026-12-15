@@ -1,7 +1,7 @@
 {
   "uid": "homelab-sql",
-  "title": "10 · SQL Server",
-  "description": "Actividad global y E/S de la base elegida en SQL Exporter. Requiere dos procedimientos de agregación.",
+  "title": "10 · Bases de datos",
+  "description": "SQL Server de uso propio. Actividad global y E/S de la base elegida en SQL Exporter. Las bases internas de las aplicaciones quedan fuera de esta vista.",
   "schemaVersion": 39,
   "timezone": "browser",
   "refresh": "1m",
@@ -15,7 +15,7 @@
   "panels": [
     {
       "id": 20,
-      "title": "Instancia · actividad de usuarios",
+      "title": "SQL Server · Actividad",
       "type": "row",
       "collapsed": false,
       "panels": [],
@@ -29,7 +29,7 @@
     {
       "id": 1,
       "title": "Recogida",
-      "description": "Resultado del scrape de SQL Exporter. Contrasta el tiempo activo para comprobar la respuesta del motor.",
+      "description": "Completa cuando llegan los 14 indicadores. Parcial si falta alguno. Sin métricas si responde el exportador sin datos SQL. Fallida si Prometheus no puede recoger la respuesta. Ningún fallo confirma por sí solo que el motor se haya detenido.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -38,7 +38,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"mssql\"}",
+          "expr": "up{job=\"mssql\"} * on(job,instance) (1 + (count by (job, instance) ({job=\"mssql\", __name__=~\"homelab_mssql_(user_sessions|requests|blocked_requests|long_requests|uptime_seconds|connections|data_bytes|tempdb_used_bytes|log_bytes|log_used_bytes|reads_total|writes_total|read_stall_seconds_total|write_stall_seconds_total)\"} >= 0) or on(job,instance) (0 * up{job=\"mssql\"}))) - 1",
           "legendFormat": "Recogida",
           "instant": true,
           "range": false
@@ -51,21 +51,38 @@
             "mode": "fixed",
             "fixedColor": "text"
           },
-          "noValue": "Datos insuficientes",
+          "noValue": "Sin fuente",
           "decimals": 0,
           "mappings": [
             {
               "type": "value",
               "options": {
-                "0": {
+                "-1": {
                   "text": "Fallida",
                   "color": "red",
                   "index": 0
                 },
-                "1": {
-                  "text": "Activa",
-                  "color": "blue",
+                "0": {
+                  "text": "Sin métricas",
+                  "color": "orange",
                   "index": 1
+                },
+                "14": {
+                  "text": "Completa",
+                  "color": "green",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1,
+                "to": 13,
+                "result": {
+                  "text": "Parcial",
+                  "color": "yellow",
+                  "index": 3
                 }
               }
             },
@@ -74,7 +91,7 @@
               "options": {
                 "match": "null",
                 "result": {
-                  "text": "Datos insuficientes",
+                  "text": "Sin fuente",
                   "color": "gray"
                 }
               }
@@ -664,7 +681,7 @@
     },
     {
       "id": 21,
-      "title": "Base · archivos y registro",
+      "title": "SQL Server · Datos y registro",
       "type": "row",
       "collapsed": false,
       "panels": [],
@@ -955,14 +972,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(homelab_mssql_reads_total{job=\"mssql\"}[5m]) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "expr": "rate(homelab_mssql_reads_total{job=\"mssql\"}[5m]) and on(job,instance) (up{job=\"mssql\"} == 1) and on(job,instance) homelab_mssql_reads_total{job=\"mssql\"}",
           "legendFormat": "Lecturas",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(homelab_mssql_writes_total{job=\"mssql\"}[5m]) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "expr": "rate(homelab_mssql_writes_total{job=\"mssql\"}[5m]) and on(job,instance) (up{job=\"mssql\"} == 1) and on(job,instance) homelab_mssql_writes_total{job=\"mssql\"}",
           "legendFormat": "Escrituras",
           "instant": false,
           "range": true
@@ -1053,14 +1070,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1000 * rate(homelab_mssql_read_stall_seconds_total{job=\"mssql\"}[5m]) / (rate(homelab_mssql_reads_total{job=\"mssql\"}[5m]) > 0) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "expr": "1000 * rate(homelab_mssql_read_stall_seconds_total{job=\"mssql\"}[5m]) / (rate(homelab_mssql_reads_total{job=\"mssql\"}[5m]) > 0) and on(job,instance) (up{job=\"mssql\"} == 1) and on(job,instance) homelab_mssql_read_stall_seconds_total{job=\"mssql\"} and on(job,instance) homelab_mssql_reads_total{job=\"mssql\"}",
           "legendFormat": "Lectura",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "1000 * rate(homelab_mssql_write_stall_seconds_total{job=\"mssql\"}[5m]) / (rate(homelab_mssql_writes_total{job=\"mssql\"}[5m]) > 0) and on(job,instance) (up{job=\"mssql\"} == 1)",
+          "expr": "1000 * rate(homelab_mssql_write_stall_seconds_total{job=\"mssql\"}[5m]) / (rate(homelab_mssql_writes_total{job=\"mssql\"}[5m]) > 0) and on(job,instance) (up{job=\"mssql\"} == 1) and on(job,instance) homelab_mssql_write_stall_seconds_total{job=\"mssql\"} and on(job,instance) homelab_mssql_writes_total{job=\"mssql\"}",
           "legendFormat": "Escritura",
           "instant": false,
           "range": true
@@ -1315,7 +1332,7 @@
     },
     {
       "id": 22,
-      "title": "Instancia · diagnóstico",
+      "title": "SQL Server · Diagnóstico",
       "type": "row",
       "collapsed": false,
       "panels": [],
@@ -1329,7 +1346,7 @@
     {
       "id": 7,
       "title": "Recogida de SQL Exporter",
-      "description": "Validar además la continuidad del tiempo activo.",
+      "description": "Completa cuando llegan los 14 indicadores. Parcial si falta alguno. Sin métricas si responde el exportador sin datos SQL. Fallida si Prometheus no puede recoger la respuesta. Ningún fallo confirma por sí solo que el motor se haya detenido.",
       "type": "state-timeline",
       "datasource": {
         "type": "prometheus",
@@ -1338,8 +1355,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"mssql\"}",
-          "legendFormat": "Exportador",
+          "expr": "up{job=\"mssql\"} * on(job,instance) (1 + (count by (job, instance) ({job=\"mssql\", __name__=~\"homelab_mssql_(user_sessions|requests|blocked_requests|long_requests|uptime_seconds|connections|data_bytes|tempdb_used_bytes|log_bytes|log_used_bytes|reads_total|writes_total|read_stall_seconds_total|write_stall_seconds_total)\"} >= 0) or on(job,instance) (0 * up{job=\"mssql\"}))) - 1",
+          "legendFormat": "Recogida",
           "instant": false,
           "range": true
         }
@@ -1355,15 +1372,42 @@
             {
               "type": "value",
               "options": {
-                "0": {
-                  "text": "Caído",
+                "-1": {
+                  "text": "Fallida",
                   "color": "red",
                   "index": 0
                 },
-                "1": {
-                  "text": "Activo",
-                  "color": "green",
+                "0": {
+                  "text": "Sin métricas",
+                  "color": "orange",
                   "index": 1
+                },
+                "14": {
+                  "text": "Completa",
+                  "color": "green",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1,
+                "to": 13,
+                "result": {
+                  "text": "Parcial",
+                  "color": "yellow",
+                  "index": 3
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sin fuente",
+                  "color": "gray"
                 }
               }
             }
@@ -1372,13 +1416,14 @@
             "fillOpacity": 70,
             "lineWidth": 0,
             "spanNulls": false
-          }
+          },
+          "noValue": "Sin fuente"
         },
         "overrides": []
       },
       "options": {
         "mergeValues": true,
-        "showValue": "auto",
+        "showValue": "never",
         "rowHeight": 0.8,
         "alignValue": "center",
         "tooltip": {
@@ -1572,6 +1617,15 @@
       "asDropdown": true,
       "includeVars": false,
       "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Docker Compose",
+      "url": "/d/homelab-motores/vista",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "dashboard"
     },
     {
       "type": "link",

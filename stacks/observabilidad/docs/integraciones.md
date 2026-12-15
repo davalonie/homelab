@@ -93,20 +93,34 @@ Comprueba desde la red de monitorización que el acceso directo al puerto privad
 
 ## C · SQL Server 2025
 
-El monitor TCP de 1433 no comprueba una consulta. La propuesta [SQL Exporter 0.25.0](https://github.com/burningalchemist/sql_exporter/tree/0.25.0) ejecuta dos procedimientos por recogida, cada minuto, con una sola conexión y límite de 5 s. Su [configuración](../propuestas/sql-exporter.yaml) define 14 indicadores sin etiquetas de aplicación para el [dashboard de SQL Server](../opcionales/sql.json). Se han probado la carga de configuración y el fallo de conexión local. SQLFluff 4.6.0 aceptó ambos cuerpos T-SQL y tres pruebas SQLite verificaron las proyecciones y las uniones con filas sintéticas. SQLite sustituye `@@SPID`, `COUNT_BIG`, la referencia a TempDB y la función de E/S por equivalentes de prueba y omite la comprobación de permisos. El motor y la firma aún deben probarse en una instancia de ensayo autorizada.
+La sonda TCP de 1433 comprueba la conexión. La vista [10 · Bases de datos](../opcionales/sql.json) añade actividad global de SQL Server y E/S de la base de uso propio. Mantiene el UID `homelab-sql`. Las bases internas de aplicaciones quedan fuera de esta vista.
 
-En el clon local, desde `stacks/observabilidad`, puedes repetir las comprobaciones sin conectarte al servidor. El último comando requiere SQLFluff.
+**Estado del piloto.** Se validaron los 14 agregados en SQL Server Developer 2025 y se repitió el [ensayo transaccional](../propuestas/ensayo_mssql.py) en la base real. La sesión de prueba usó un login deshabilitado mediante `EXECUTE AS LOGIN`, dos módulos firmados y un permiso del certificado en `master`. Se cotejaron actividad, espacio y contadores con lecturas administrativas anterior y posterior. Se comprobó el rango de uso del registro y TempDB. La transacción se revirtió y una segunda conexión confirmó la retirada de todos los objetos del ensayo. No se instaló un exportador ni se publicó el panel.
+
+**Prueba aislada.** El [laboratorio](../tests/sqlserver.py) utiliza la imagen fijada en el Compose de SQL Server, credenciales efímeras y una instancia sin red exterior. Comprueba el rechazo sin firma, la lectura restringida, dos peticiones largas, un bloqueo y su recuperación. El exportador se conecta solo por loopback. La excepción de validación del certificado del laboratorio no debe trasladarse al DSN de red. Para repetir, revisa y acepta la licencia Developer, ten la imagen en Docker local y proporciona el binario ejecutable de [SQL Exporter 0.25.0](https://github.com/burningalchemist/sql_exporter/releases/tag/0.25.0) tras cotejar su archivo comprimido con la suma publicada. Ejecuta desde `stacks/observabilidad`.
 
 ```bash
 python3 -B propuestas/test_mssql.py
 sql_exporter -config.check -config.file=propuestas/sql-exporter.yaml
-sqlfluff parse --dialect tsql propuestas/mssql.sql
-sqlfluff parse --dialect tsql propuestas/mssql-recursos.sql
+python3 -B tests/sqlserver.py "$(command -v sql_exporter)"
+OPCIONALES=1 ESCENARIO=caida bash tests/laboratorio.sh python3 -B tests/sql_estados.py
 ```
 
-1. En el LXC de SQL Server, prepara **en la base que se quiere medir** los procedimientos `dbo.ResumenObservabilidad` y `dbo.RecursosObservabilidad` con los cuerpos de [actividad](../propuestas/mssql.sql) y [recursos](../propuestas/mssql-recursos.sql). Configura esa misma base en el DSN privado, sustituyendo el ejemplo `monitor`. Los archivos solo contienen consultas. El administrador debe [firmar ambos módulos](https://learn.microsoft.com/en-us/sql/relational-databases/tutorial-signing-stored-procedures-with-a-certificate) y asociar la parte pública del certificado en `master` a un login de certificado con `VIEW SERVER PERFORMANCE STATE`. Restringe al usuario del exportador a conexión y ejecución de estos dos procedimientos. Comprueba el acceso del módulo firmado a TempDB sin conceder al lector visibilidad general de las DMV. Repite la firma después de cada cambio.
+**Diagnóstico en Grafana.** En laboratorio el exportador siguió respondiendo HTTP 200 al retirar una firma o el permiso del certificado. El [trabajo de Prometheus](../propuestas/mssql.yaml) conserva únicamente los 14 indicadores previstos. La vista cuenta los valores válidos por destino. Las tasas de E/S requieren que los contadores sigan presentes en el instante consultado.
+
+| Recogida | Interpretación |
+| --- | --- |
+| Completa | Llegan los 14 indicadores. Cero peticiones es un valor válido. |
+| Parcial | Llegan de 1 a 13. Al perder la firma de actividad se conservaron los nueve indicadores de recursos. |
+| Sin métricas | La respuesta fue válida pero faltan todos los indicadores SQL. Revisa consultas y permisos. |
+| Fallida | Prometheus no pudo completar la recogida. Contrasta la sonda de 09 y el estado del contenedor en 04. |
+| Sin fuente | Falta la serie de recogida. Revisa el destino y el periodo seleccionado. |
+
+**Activación pendiente.** La [plantilla](../propuestas/sql-exporter.yaml) limita a una conexión y 5 s las dos consultas de cada minuto. Para centralizar el exportador hay que validar el nombre y la cadena TLS del motor desde el LXC de observabilidad. Mientras falte esa validación, mantener el piloto aislado. No exponer el puerto del exportador. El presupuesto de 14 indicadores y cinco series automáticas a 60 s equivale a unos 2,35–4,70 MiB de muestras en 90 días a 1–2 bytes por muestra, antes de índices. Revisar la compactación y la retención antes de activar la fuente. Estos son los pasos para una instalación autorizada.
+
+1. En SQL Server, prepara **en la base que se quiere medir** los procedimientos `dbo.ResumenObservabilidad` y `dbo.RecursosObservabilidad` con los cuerpos de [actividad](../propuestas/mssql.sql) y [recursos](../propuestas/mssql-recursos.sql). Configura esa misma base en el DSN privado, sustituyendo el ejemplo `monitor`. Los archivos solo contienen consultas. El administrador debe [firmar ambos módulos](https://learn.microsoft.com/en-us/sql/relational-databases/tutorial-signing-stored-procedures-with-a-certificate) y asociar la parte pública del certificado en `master` a un login de certificado con `VIEW SERVER PERFORMANCE STATE`. Restringe al usuario del exportador a conexión y ejecución de estos dos procedimientos. Comprueba el acceso del módulo firmado a TempDB sin conceder al lector visibilidad general de las DMV. Repite la firma después de cada cambio.
 2. Verifica desde una segunda sesión controlada que la primera aparece en los totales y que el usuario de monitorización no puede leer texto de otras sesiones. La consulta debe fallar si pierde la visibilidad necesaria. Excluye la propia sesión, cuenta [sesiones de usuario](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-exec-sessions-transact-sql), [solicitudes en curso](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-exec-requests-transact-sql), solicitudes con bloqueador positivo, las que llevan ≥5 s y [segundos desde el arranque](https://learn.microsoft.com/en-us/sql/relational-databases/system-dynamic-management-views/sys-dm-os-sys-info-transact-sql). Puede omitir episodios breves entre muestras. La duración incluye esperas.
-3. En el LXC, con el binario verificado y desde `stacks/observabilidad`, prepara la copia privada. Configura el DSN mediante el gestor de secretos o editando el fichero local con modo 0600 para el usuario dedicado. Respeta el nombre TLS, la CA y la codificación de URL. No uses `sa` ni credenciales en argumentos.
+3. En el LXC de observabilidad, con el binario verificado y desde `stacks/observabilidad`, prepara la copia privada. Configura el DSN mediante el gestor de secretos o editando el fichero local con modo 0600 para el usuario dedicado. Respeta el nombre TLS, la CA y la codificación de URL. No uses `sa` ni credenciales en argumentos.
 
 ```bash
 install -d -m 700 secrets
@@ -114,13 +128,13 @@ test -e secrets/sql-exporter.yaml || install -m 600 propuestas/sql-exporter.yaml
 sql_exporter -config.check -config.file=secrets/sql-exporter.yaml
 ```
 
-4. Arranca en primer plano solo para comprobar desde el propio LXC. Sustituye la escucha local por una interfaz restringida al monitor únicamente tras preparar el aislamiento. Gestiona el proceso con un servicio sin privilegios. Integra [mssql.yaml](../propuestas/mssql.yaml) según la secuencia inicial. Para deshacer, para el proceso y retira la autorización específica.
+4. Arranca en primer plano solo para comprobar desde el propio LXC. Para la recogida periódica usa una red privada compartida con Prometheus, sin puertos publicados. Gestiona el proceso con un servicio sin privilegios. Integra [mssql.yaml](../propuestas/mssql.yaml) según la secuencia inicial. Para deshacer, para el proceso y retira la autorización específica.
 
 ```bash
 sql_exporter -config.file=secrets/sql-exporter.yaml -web.listen-address=127.0.0.1:9399
 ```
 
-En otra consola del mismo LXC deben aparecer 14 líneas sin etiquetas de cliente. Comprueba las unidades y cada familia antes de activar la vista. Al actualizar, revalida el contrato y contrasta de nuevo tras tres ciclos. Para revertir, sigue la secuencia inicial y revoca únicamente los permisos concedidos en este piloto.
+En otra consola del mismo LXC, durante la prueba en loopback, deben aparecer 14 líneas sin etiquetas de cliente. Comprueba las unidades y cada familia antes de activar la vista. Al actualizar, revalida el contrato y contrasta de nuevo tras tres ciclos. Para revertir, sigue la secuencia inicial y revoca únicamente los permisos concedidos en este piloto.
 
 ```bash
 curl -fsS http://127.0.0.1:9399/metrics | grep '^homelab_mssql_'
@@ -261,7 +275,7 @@ En una fase autorizada, monta el fichero de reglas en Prometheus en lectura y a�
 | Opción | Coste inicial y criterio para seguir |
 | --- | --- |
 | Métricas nativas B | Sin proceso adicional de exportación. Empieza por 60 s y ≤100 series nuevas por origen. La alternativa directa de RD Panel propone 9 familias cada 30 s. La instalación actual consulta cada minuto y el agente conserva muestras cada 15 s. Cada 100 series a 60 s generan 144 000 muestras/día, además de las series de scrape. Mide el coste de producir y filtrar antes de añadir histogramas. |
-| Exportadores SQL, PostgreSQL, MongoDB, Redis/Valkey | Presupuesto provisional por proceso de 64–128 MiB y 0,1 vCPU media, con scrape cada 60–120 s. Mide también la carga inducida en la base. SQL Exporter usó unos 39,5 MiB de RSS local durante una conexión rechazada. Ese caso devolvió HTTP 500 sin indicadores SQL. No mide una instancia en uso. |
+| Exportadores SQL, PostgreSQL, MongoDB, Redis/Valkey | Presupuesto provisional por proceso de 64–128 MiB y 0,1 vCPU media, con scrape cada 60–120 s. Mide también la carga inducida en la base. SQL Exporter usó unos 39,5 MiB de RSS local durante una conexión rechazada. Ese caso devolvió HTTP 500 sin indicadores SQL. En el ensayo con consultas correctas se observaron unos 44 MiB de RSS. Falta medir el consumo sostenido. |
 | Lectores API y copias | Para lectores de aplicaciones, reserva inicial de 32–64 MiB por proceso y hasta 5 s de ejecución cada minuto. El adaptador de copias termina tras cada informe. Ajusta frecuencia y límites tras medir. |
 | Alloy y Loki | En dos pruebas sintéticas locales, la RSS instantánea osciló entre 217,7 y 222,3 MiB en Alloy y entre 126,6 y 128,8 MiB en Loki. No se midió carga sostenida. Presupuesta por separado al menos 1 GiB de RAM y hasta 1 vCPU para el piloto. A 2 eventos/s y 200 B por evento, 72 h suponen unos 99 MiB brutos por emisor, antes de compresión, índice, WAL y compactación. Reserva un disco independiente y mide un ciclo completo. |
 

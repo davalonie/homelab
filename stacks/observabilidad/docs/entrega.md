@@ -29,8 +29,8 @@ Grafana mantiene los 13 UID anteriores y añade **04 · Docker**. El UID de Debi
 
 El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Hay 14 vistas en producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
 
-1. Volver a medir el crecimiento de bloques tras compactar y al completar la primera semana con cinco motores. El inventario de imágenes es una instantánea. Queda por automatizar el seguimiento de cambios y la lista de componentes por imagen.
-2. [SQL Server y bases de datos](integraciones.md) requieren permisos específicos, comprobación de carga y validación del motor real. La sintaxis y los resultados de laboratorio no garantizan los permisos de producción.
+1. Volver a medir el crecimiento de bloques tras compactar y al completar la primera semana con cinco motores. El seguimiento automático de versiones y vulnerabilidades queda aplazado hasta completar la observabilidad.
+2. El [ensayo de SQL Server](integraciones.md#c--sql-server-2025) validó los 14 agregados en el motor real y se revirtió. Antes de publicar 10 quedan por validar el transporte, la carga continuada y el presupuesto de retención.
 3. [Aplicaciones e identidad](aplicaciones.md) se incorporan servicio a servicio. Después se evalúa el piloto de registros y la deduplicación de avisos.
 4. Se propone **01 · Homelab** como inicio en Preferencias de Grafana. Elegir primero si se aplicará al usuario o a la organización. La preferencia permanece intacta hasta una decisión expresa.
 

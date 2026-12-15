@@ -311,7 +311,7 @@ Las plantillas siguientes usan Prometheus. La vista adicional [Archivo energéti
 
 `homelab_app_clients`, `homelab_app_dns_blocked`, `homelab_app_dns_queries`, `homelab_app_download_bytes_per_second`, `homelab_app_http_4xx_total`, `homelab_app_http_5xx_total`, `homelab_app_inbound_bytes_total`, `homelab_app_jobs_active`, `homelab_app_jobs_failed`, `homelab_app_jobs_waiting`, `homelab_app_library_album`, `homelab_app_login_events`, `homelab_app_login_failed_events`, `homelab_app_outbound_bytes_total`, `homelab_app_pending_requests`, `homelab_app_playing_sessions`, `homelab_app_queue_items`, `homelab_app_queued_tasks`, `homelab_app_read_success`, `homelab_app_read_timestamp_seconds`, `homelab_app_sessions`, `homelab_app_transcoding_sessions`, `homelab_app_upload_bytes_per_second`, `homelab_app_used_memory_bytes`, `up`.
 
-### [10 · SQL Server](../opcionales/sql.json)
+### [10 · Bases de datos](../opcionales/sql.json)
 
 25 consultas · solo tiempo.
 
