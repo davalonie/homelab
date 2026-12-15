@@ -2,7 +2,7 @@
 
 ## Unidades de red y tráfico de invitados
 
-El lote de red está probado en laboratorio y pendiente de publicación. Para repetir la comprobación ejecuta `CENTRO_DOCKER=1 KUMA=1 bash tests/laboratorio.sh python3 -B tests/red.py` desde el directorio de observabilidad. La prueba contrasta las tasas de cada invitado con ambos contadores de Proxmox y comprueba la disposición de 06. Verifica además la conversión de bytes a bits en las vistas de red y que el disco siga en bytes por segundo. En la comprobación de solo lectura con Prometheus se encontraron ocho invitados con tráfico en ambos sentidos.
+El 15 de diciembre de 2026 se publicaron los cambios de red en 02, 03, 03b, 04, 04b, 04c y 06. Se validaron las 14 vistas cargadas y el contenido de los archivos sin reiniciar servicios. En 06, las dos gráficas usan el mismo conjunto de ocho invitados y el estado de las interfaces ocupa todo el ancho. Para repetir la comprobación ejecuta `CENTRO_DOCKER=1 KUMA=1 bash tests/laboratorio.sh python3 -B tests/red.py` desde el directorio de observabilidad. La prueba contrasta las tasas de cada invitado con ambos contadores de Proxmox y comprueba la disposición de 06. Verifica además la conversión de bytes a bits en las vistas de red y que el disco siga en bytes por segundo. Antes y después de la recarga se cotejó cada tasa modificada con la lectura en bytes multiplicada por ocho en el mismo instante.
 
 ## Resultados
 
