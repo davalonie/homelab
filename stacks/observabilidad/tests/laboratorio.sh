@@ -33,6 +33,10 @@ fi
 printf 'global:\n  scrape_interval: 15s\nscrape_configs: []\n' > "$tmp/prom.yml"
 python3 tests/muestras.py --fin "$fin" --escenario "${ESCENARIO:-normal}" > "$tmp/datos.om"
 docker run --rm --network none --user "$(id -u):$(id -g)" -v "$tmp:/lab" --entrypoint /bin/promtool "$prom" tsdb create-blocks-from openmetrics --max-block-duration=8d /lab/datos.om /lab/tsdb >/dev/null
+# Grafana usa otro UID. Abrir solo las plantillas en la carpeta temporal privada,
+# también cuando la sesión utiliza umask 077 para las muestras y las capturas.
+chmod 755 "$tmp/dash"
+chmod 644 "$tmp/dash/"*.json
 red=$(docker network create "$nombre")
 p=$(docker run -d --network "$nombre" --network-alias prometheus --user "$(id -u):$(id -g)" -v "$tmp/tsdb:/prometheus" -v "$tmp/prom.yml:/prom.yml:ro" "$prom" --config.file=/prom.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=15d)
 g=$(docker run -d --network "$nombre" -p 127.0.0.1::3000 \
@@ -46,6 +50,7 @@ g=$(docker run -d --network "$nombre" -p 127.0.0.1::3000 \
 export URL="http://$(docker port "$g" 3000/tcp)" FIN="$fin"
 for n in {1..90}; do
   if curl -sf "$URL/api/dashboards/uid/homelab-energia" >/dev/null; then break; fi
+  [[ $(docker inspect --format '{{.State.Running}}' "$g") == true ]] || { echo "Grafana se detuvo durante la carga" >&2; exit 1; }
   sleep 1
 done
 curl -fsS "$URL/api/health"

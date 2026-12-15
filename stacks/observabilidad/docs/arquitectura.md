@@ -9,7 +9,7 @@
 | 03 | Invitado | LXC o VM seleccionado | Activa |
 | 03b | VM Debian | Sistema operativo, CPU, memoria, discos y red de la VM | En laboratorio |
 | 04 | Docker | Inventario de todos los motores, consumo y versiones de imágenes | En laboratorio |
-| 04b | Docker Compose | Motor, proyecto, servicio y salud de las réplicas | Activa en la VM y los LXC de observabilidad, Authentik y RustDesk |
+| 04b | Docker Compose | Motor, proyecto, servicio y salud de las réplicas | Activa en la VM y los LXC de observabilidad, Authentik, RustDesk y SQL Server |
 | 04c | Contenedor | Detalle individual y cambios de imagen | Activa en la VM, pendiente en LXC |
 | 05 | Energía y temperatura | RAPL, estimaciones, costes y sensores | Activa |
 | 05b | Archivo energético | Cierres UTC y comparativas a largo plazo | Activa |

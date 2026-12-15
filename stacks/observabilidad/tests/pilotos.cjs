@@ -42,6 +42,17 @@ assert(Number.isInteger(Number(FIN)));
       console.log('Selección comprobada', motor, proyecto, servicio);
     }
     if (process.env.FASE_DOCKER === '1' && process.env.ESCENARIO !== 'caida') {
+      // Cambiar de motor desde la interfaz también debe renovar proyecto y servicio.
+      await page.getByRole('combobox').first().click();
+      const opciones = page.getByRole('option');
+      await opciones.first().waitFor();
+      assert.deepEqual((await opciones.allTextContents()).sort(),
+        ['aplicaciones','datos','identidad','metricas','remoto']);
+      await page.getByRole('option',{name:'datos',exact:true}).click();
+      for (const texto of ['Inventario · datos','Réplica · desarrollo / motor','Activo']) {
+        await page.getByText(texto,{exact:true}).first().waitFor();
+      }
+      console.log('Selector de cinco motores y cambio de proyecto y servicio correctos');
       const params = new URLSearchParams({
         from:String((FIN-21600)*1000), to:String(FIN*1000), 'var-motor':'datos'
       });

@@ -28,7 +28,7 @@ Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar l
 
 ## Centro de control
 
-Grafana reúne **13 vistas verificadas**. Las ocho principales cubren el resumen, Proxmox, los invitados, Docker, la energía, la red y el almacenamiento. Las cinco adicionales permiten revisar la disponibilidad, el archivo energético, RustDesk y RD Panel, Docker Compose en la VM y la salud del NVMe.
+Grafana reúne **13 vistas verificadas**. Las ocho principales cubren el resumen, Proxmox, los invitados, Docker, la energía, la red y el almacenamiento. Las cinco adicionales permiten revisar la disponibilidad, el archivo energético, RustDesk y RD Panel, Docker Compose en la VM y cuatro LXC, y la salud del NVMe.
 
 La [galería de Grafana](stacks/observabilidad/docs/galeria.md) muestra capturas con datos sintéticos. El [archivo diario de energía](stacks/observabilidad/docs/archivo.md) conserva hasta cinco años de cierres en UTC.
 

@@ -10,15 +10,25 @@ Se agregó el motor del LXC central a **04b · Docker Compose** mediante su sele
 
 La primera revisión dio unos 10,4 MiB de memoria proporcional (PSS) para la instancia privada de Node Exporter, un máximo transitorio de unos 21 MiB para el lector y unos 0,13 segundos de CPU por ronda. Son observaciones iniciales. Se comprobaron los seis destinos, la misma imagen y volumen, el inicio del histórico RAPL y 15 segundos entre lecturas durante el cambio. El agente general siguió sin publicar las series nuevas.
 
-En una reproducción local del JSON activo con muestras reales se contrastaron el inventario, las sondas y el diagnóstico. Solo aparecen tasas tras dos lecturas. El LXC no facilita E/S individual ni cuotas explícitas en los contenedores observados. El panel activo de disco indica «Datos insuficientes». El [generador de la siguiente entrega](../propuestas/fase_docker.py) muestra «Sin E/S atribuible». La ampliación a otros dos motores se detalla a continuación.
+En una reproducción local del JSON activo con muestras reales se contrastaron el inventario, las sondas y el diagnóstico. Solo aparecen tasas tras dos lecturas. El LXC no facilita E/S individual ni cuotas explícitas en los contenedores observados. El panel activo de disco indica «Datos insuficientes». El [generador de la siguiente entrega](../propuestas/fase_docker.py) muestra «Sin E/S atribuible». La ampliación a otros tres motores se detalla a continuación.
 
 ## Lectura de otros LXC desde Proxmox
 
-**04b · Docker Compose** recibió los motores de Authentik y RustDesk sin cambios en su JSON. En el piloto del 15 de diciembre hubo 48 y 44 series nuevas respectivamente. Junto al lector central son 151 series de Docker, una de textfile y cinco automáticas. Se observaron 152 muestras tras el filtrado, con límite de 256. La VM conserva su trabajo anterior. SQL Server sigue fuera del canal.
+**04b · Docker Compose** incorporó Authentik, RustDesk y SQL Server sin cambiar su JSON. El canal privado de los cuatro LXC comparte una recogida cada 60 segundos. El 15 de diciembre se observaron 178 muestras filtradas de un máximo de 256. La VM conserva su recogida independiente.
 
-El [lector](puente.py) usa dos llamadas locales a `pct exec` como administrador del hipervisor. La primera ejecuta el código del host por la entrada estándar del Python del invitado. El invitado recibe las claves de su catálogo. Solo devuelve índices, estados, huellas, marcas temporales y cifras de uso y límites. Las réplicas sin alias solo aportan recuentos. El host valida la estructura y los nombres de métricas, calcula incrementos y construye etiquetas a partir del catálogo privado. La segunda llamada ejecuta un programa fijo en el LXC central y le entrega las métricas por la entrada estándar. Sustituye atómicamente un archivo por motor con permisos `root:prometheus 0640`. La cuenta de Prometheus carece de acceso a Docker. Los dos LXC de aplicaciones quedan sin agentes nuevos y sin puertos de métricas.
+| Origen | Series Docker | Activos | Detenidos |
+| --- | ---: | ---: | ---: |
+| Observabilidad | 59 | 4 | 0 |
+| Authentik | 48 | 3 | 0 |
+| RustDesk | 44 | 1 | 3 |
+| SQL Server | 26 | 1 | 1 |
+| Total de los LXC | 177 | 9 | 4 |
 
-Cada [servicio](homelab-docker-lxc@.service) tiene un límite de 192 MiB y 45 s. Un bloqueo común serializa el trabajo de los dos lectores. El [temporizador](homelab-docker-lxc@.timer) lo inicia cada minuto. En las primeras rondas se registraron picos transitorios de 135–136 MiB por unidad y unos 1,6 s de CPU por lectura en el host, equivalentes entre ambas a cerca del 5 % de un núcleo. Medir de nuevo con carga normal. Las lecturas mediante `pct` explican que el coste supere al del lector local. La memoria máxima de cada unidad no representa una reserva permanente.
+La muestra adicional indica si hubo errores de lectura de textfile. Prometheus genera además cinco series propias de recogida. La ampliación de SQL Server aporta unos 3,37 millones de muestras en 90 días, entre 3,2 y 6,4 MiB a 1–2 bytes por muestra, antes de índices y WAL. El lector se limita a Docker. La sonda TCP de Kuma y la ausencia de una comprobación interna de salud en el contenedor son señales independientes.
+
+El [lector](puente.py) usa dos llamadas locales a `pct exec` como administrador del hipervisor. La primera ejecuta el código del host por la entrada estándar del Python del invitado. El invitado recibe las claves de su catálogo. Solo devuelve índices, estados, huellas, marcas temporales y cifras de uso y límites. Las réplicas sin alias solo aportan recuentos. El host valida la estructura y los nombres de métricas, calcula incrementos y construye etiquetas a partir del catálogo privado. La segunda llamada ejecuta un programa fijo en el LXC central y le entrega las métricas por la entrada estándar. Sustituye atómicamente un archivo por motor con permisos `root:prometheus 0640`. La cuenta de Prometheus carece de acceso a Docker. Los tres LXC de aplicaciones quedan sin agentes nuevos y sin puertos de métricas.
+
+Cada [servicio](homelab-docker-lxc@.service) tiene un límite de 192 MiB y 45 s. Un bloqueo común serializa el trabajo de los tres lectores. El [temporizador](homelab-docker-lxc@.timer) lo inicia cada minuto. En las primeras rondas con los tres lectores se registraron picos transitorios de 135–136 MiB por unidad. Cada lectura consumió entre 1,50 y 1,63 s de CPU en el host. Juntas equivalen aproximadamente al 8 % de un núcleo a intervalos de 60 s. Medir de nuevo con carga normal. Las lecturas mediante `pct` explican que el coste supere al del lector local. La memoria máxima de cada unidad no representa una reserva permanente.
 
 ### Preparar y comprobar una fuente
 

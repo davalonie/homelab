@@ -186,11 +186,11 @@ def check(name, spec, live, docker_local=False, motor=None, reserva=False):
             if len(rows) > 1 and not (name == 'motores' and panel['id'] == 16):
                 raise ValueError('Series duplicadas en '+ref)
             if not live:
-                # Mantener las series disponibles. Desplazar solo el reloj del indicador
-                # evita falsos positivos por la desaparición natural de muestras antiguas.
+                # La última lectura real puede ser anterior al final de la reproducción.
+                # Desplazar solo el reloj del indicador hasta la edad de prueba.
                 age_panel = (name, panel['id']) in {('motores',21),('nvme',12)}
                 for elapsed in (max_age-1, max_age):
-                    shifted = query(expr.replace('time()', f'(time()+{elapsed})'))
+                    shifted = query(expr.replace('time()', f'(time()+{elapsed}-{age})'))
                     boundaries += 1
                     if age_panel:
                         if len(shifted) != 1 or float(shifted[0]['value'][1]) != elapsed:

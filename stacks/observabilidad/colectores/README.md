@@ -1,6 +1,6 @@
 # Lectores de Docker, NVMe y RD Panel
 
-**Activos en la instalación revisada** para Docker en la VM y en los [LXC de observabilidad, Authentik y RustDesk](local.md), SMART del NVMe y [RD Panel en Proxmox](#rd-panel-mediante-el-agente-de-proxmox). Las instalaciones nuevas deben elegir los lectores de forma individual. Ningún fichero de esta carpeta se activa con Compose. Publicar cada vista únicamente después de verificar sus fuentes en el host correspondiente. Los históricos del lector empiezan con su instalación. La vista Debian conserva cAdvisor, sus series y su selector por prefijo.
+**Activos en la instalación revisada** para Docker en la VM y en los [LXC de observabilidad, Authentik, RustDesk y SQL Server](local.md), SMART del NVMe y [RD Panel en Proxmox](#rd-panel-mediante-el-agente-de-proxmox). Las instalaciones nuevas deben elegir los lectores de forma individual. Ningún fichero de esta carpeta se activa con Compose. Publicar cada vista únicamente después de verificar sus fuentes en el host correspondiente. Los históricos del lector empiezan con su instalación. La vista Debian conserva cAdvisor, sus series y su selector por prefijo.
 
 | Vista | Finalidad y selección | Capturas del laboratorio |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ namei -l /var/lib/prometheus/node-exporter
 curl -fsS http://127.0.0.1:9100/metrics | grep '^node_textfile_scrape_error '
 ```
 
-El diagnóstico en lectura de los LXC encontró CPU, memoria y red, sin E/S atribuible de forma inequívoca. No exportar ceros en su lugar. El LXC de observabilidad dispone de agente general. Para recoger únicamente Docker en el mismo LXC se ha activado un [piloto privado por socket Unix](local.md). El [lector de Proxmox](local.md#lectura-de-otros-lxc-desde-proxmox) entrega por el mismo canal los datos de Authentik y RustDesk. Tras la [migración de SQL Server](../../sqlserver/README.md), su contenedor activo se identifica por proyecto, servicio y número de réplica. El anterior sigue detenido y sin etiquetas Compose. La prueba puntual de lectura se hizo sin publicar métricas.
+El diagnóstico en lectura de los LXC encontró CPU, memoria y red, sin E/S atribuible de forma inequívoca. No exportar ceros en su lugar. El LXC de observabilidad dispone de agente general. Para recoger únicamente Docker en el mismo LXC se ha activado un [piloto privado por socket Unix](local.md). El [lector de Proxmox](local.md#lectura-de-otros-lxc-desde-proxmox) entrega por el mismo canal los datos de Docker de Authentik, RustDesk y SQL Server. Tras la [migración de SQL Server](../../sqlserver/README.md), su contenedor activo se identifica por proyecto, servicio y número de réplica. El anterior sigue detenido y sin etiquetas Compose. Se incluye en los totales y en «Sin catálogo». El lector no se conecta a las bases de datos.
 
 ### Alternativa de red sin desplegar
 
