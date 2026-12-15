@@ -23,7 +23,7 @@ if [[ ${LECTORES:-0} == 1 || ${FASE_DOCKER:-0} == 1 ]]; then cp opcionales/{moto
 if [[ ${KUMA:-0} == 1 ]]; then python3 -B propuestas/activar_kuma.py --salida "$tmp/dash"; fi
 if [[ ${HISTORICO:-0} == 1 ]]; then python3 -B tests/vista.py > "$tmp/dash/historico.json"; fi
 if [[ ${RDPANEL:-0} == 1 ]]; then python3 -B colectores/vista_rdpanel.py > "$tmp/dash/rustdesk.json"; fi
-if [[ ${FASE_DOCKER:-0} == 1 ]]; then python3 -B propuestas/fase_docker.py "$tmp/dash" aplicaciones identidad metricas remoto datos --contraste tests/imagenes.example.csv; fi
+if [[ ${FASE_DOCKER:-0} == 1 ]]; then python3 -B propuestas/fase_docker.py "$tmp/dash" aplicaciones identidad metricas remoto datos --contraste tests/imagenes.example.csv --invitados tests/invitados.example.json; fi
 if [[ ${ANTES:-0} == 1 ]]; then
   for f in debian hosts energia; do
     git show "11138916cc05837058124a93817ec21bd6bce5bc:stacks/observabilidad/grafana/dashboards/$f.json" > "$tmp/dash/antes-$f.json"

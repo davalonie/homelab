@@ -2,6 +2,7 @@
 
 import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ import contrastar_imagenes as contraste
 import inventario_compose as git
 
 from colectores import imagenes
-from propuestas.fase_docker import BASE, preparar, versiones
+from propuestas.fase_docker import BASE, generar, preparar, versiones
 
 DIGEST = "sha256:" + "b" * 64
 IMAGEN = "sha256:" + "a" * 64
@@ -119,6 +120,31 @@ services:
             salida = io.StringIO()
             contraste.escribir([DECLARADA], [src], salida)
             self.assertIn("'=1+1", salida.getvalue())
+
+    def test_enlaces_privados(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            for origen in (BASE / "grafana/dashboards", BASE / "opcionales"):
+                for archivo in origen.glob("*.json"):
+                    shutil.copy(archivo, carpeta)
+            motores = ["vm", "datos"]
+            for mapa in [{"docker": "vm"}, {"docker": "vm", "sql": "vm"}, {"docker": "vm", "a/b": "datos"}]:
+                with self.assertRaises(ValueError):
+                    generar(carpeta, motores, mapa=mapa)
+                self.assertFalse((carpeta / "docker.json").exists())
+            generar(carpeta, motores, mapa={"docker": "vm", "sql": "datos"})
+            invitado = json.loads((carpeta / "invitado.json").read_text())
+            estado = next(p for p in invitado["panels"] if p["id"] == 1)
+            enlaces = {
+                o["matcher"]["options"]: o["properties"][0]["value"]
+                for o in estado["fieldConfig"]["overrides"]
+            }
+            self.assertEqual(len(enlaces["docker"]), 2)
+            self.assertEqual(len(enlaces["sql"]), 1)
+            self.assertTrue(enlaces["sql"][0]["url"].endswith("var-motor=datos"))
+            self.assertNotIn("links", estado["fieldConfig"]["defaults"])
+            with self.assertRaises(ValueError):
+                generar(carpeta, motores)
 
     def test_separacion(self):
         origen = BASE / "grafana/dashboards"
