@@ -20,6 +20,9 @@ def catalogo():
     texto = ['# Inventario y matriz de conservación','',
              'Referencia Git `'+REV+'`. Los números son los ID de panel de cada UID. '
              'Consulta las expresiones de partida en los desplegables. Los enlaces a los JSON muestran las expresiones nuevas.',
+             '', 'Esta matriz describe las plantillas base. El [generador de la fase Docker](fase-docker.md) '
+             'conserva las consultas del sistema operativo en 03b y traslada las de cAdvisor a 04. '
+             'El UID de Debian se mantiene. El detalle 04c admite también las réplicas de los LXC.',
              '', 'Los originales usaban `homelab-prometheus`, etiqueta `homelab`, enlaces con rango a todos los dashboards de esa etiqueta y un enlace externo a `/disponibilidad`. '
              'Se mantiene la fuente y el acceso a Kuma. El menú **Explorar** agrupa la etiqueta y **Resumen** vuelve al inicio. '
              'Se conserva el intervalo inicial de 6 h. El refresco de página pasa de 30 s a 1 min. La frecuencia de adquisición sigue intacta.',

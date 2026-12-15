@@ -1,15 +1,21 @@
 # Fase 1 · Docker e inventario
 
-**Estado del 15 de diciembre de 2026.** La auditoría de solo lectura cubrió cinco motores. Se probó la separación de vistas en Grafana local. La [galería activa](galeria.md) y el aprovisionamiento siguen con la distribución anterior. Las capturas de esta página son sintéticas.
+**Desplegado el 15 de diciembre de 2026.** Se separaron Debian y Docker en Grafana y se habilitó el detalle de los cinco motores. Las capturas públicas son sintéticas. El inventario real, las correspondencias de invitados, las muestras y las capturas privadas se conservan fuera de Git.
 
-| Vista de laboratorio | Alcance | Capturas por ancho |
+| Vista activa | Alcance | Capturas por ancho |
 | --- | --- | --- |
 | 03b · VM Debian | Conserva `homelab-debian`, los montajes, el cálculo de RAM y el histórico del sistema. Añade MemAvailable en bytes. | [1366](capturas/fase1/debian-1366.png) · [1920](capturas/fase1/debian-1920.png) · [2560](capturas/fase1/debian-2560.png) · [390](capturas/fase1/debian-390.png) |
 | 04 · Docker | Nuevo UID `homelab-docker`. Inventario global, detalle por motor, CPU y RAM por réplica y sección de cAdvisor en Debian. | [1366](capturas/fase1/docker-1366.png) · [1920](capturas/fase1/docker-1920.png) · [2560](capturas/fase1/docker-2560.png) · [390](capturas/fase1/docker-390.png) |
-| 04b · Docker Compose | Desde las barras se llega al motor o servicio. El selector activo incluye Debian, observabilidad, Authentik, RustDesk y SQL Server. | [Barras en móvil](capturas/fase1/motores-390.png) |
-| 04c · Contenedor | Conserva el detalle de cAdvisor en Debian. El enlace de vuelta apunta a 04 con el contenedor y el periodo. | Pendiente ampliar el detalle individual a LXC. |
+| 04b · Docker Compose | Desde las barras se llega al motor o servicio. El selector activo incluye Debian, observabilidad, Authentik, RustDesk y SQL Server. | [1366](capturas/fase1/motores-1366.png) · [1920](capturas/fase1/motores-1920.png) · [2560](capturas/fase1/motores-2560.png) · [390](capturas/fase1/motores-390.png) |
+| 04c · Contenedor | Muestra la réplica elegida o el histórico de cAdvisor en Debian. Pulsa Estado para regresar con el mismo periodo. | [1366](capturas/fase1/contenedor-1366.png) · [1920](capturas/fase1/contenedor-1920.png) · [2560](capturas/fase1/contenedor-2560.png) · [390](capturas/fase1/contenedor-390.png) |
 
 [![Inventario global y detalle de Docker en Grafana](capturas/fase1/docker-1920.png)](capturas/fase1/docker-1920.png)
+
+## Navegación
+
+- En **03 · Invitado**, pulsa **Estado**. En la VM el menú ofrece Debian y Docker Compose. En un LXC con lector abre directamente su motor en 04b. Un invitado sin correspondencia carece de enlace en ese indicador.
+- En **04 · Docker** pulsa una barra de motor para abrir 04b o una de CPU o RAM para elegir entre el proyecto y la réplica. En **04b**, el botón **Contenedor** abre 04c.
+- En **04c** el selector admite `motor/proyecto/servicio` o un nombre simple de cAdvisor. La primera opción muestra el estado del proceso. La segunda indica «Visible» cuando cAdvisor aporta memoria. La cronología inferior mide la recogida de esa fuente. Una réplica detenida puede tener pico histórico y carecer de consumo actual.
 
 ## Cómo interpretar las cifras
 
@@ -33,6 +39,21 @@ python3 -B stacks/observabilidad/tests/contrastar_imagenes.py \
 
 El contraste compara proyecto y servicio, y exige una referencia de repositorio y digest coincidente. En contenedores independientes busca una única imagen coincidente. Esto no acredita una instalación con Compose. Una diferencia entre el índice multiplataforma y el manifiesto local puede requerir comprobación manual. En compilaciones locales hay que verificar la imagen final por separado. La etiqueta OCI puede describir la distribución base. El inventario aún no identifica todos los paquetes internos ni evalúa vulnerabilidades.
 
+## Generar las siete vistas
+
+Desde `stacks/observabilidad`, prepara un directorio vacío y privado. Parte de las plantillas base y añade Kuma antes de generar la navegación. El ejemplo usa [invitados ficticios](../tests/invitados.example.json). Para el lote privado sustituye los alias, el mapa y el CSV por los del mismo corte verificado. El mapa asocia el nombre exacto de Proxmox a un alias por motor. La plantilla identifica la VM con el nombre `docker`.
+
+```bash
+umask 077
+lote=$(mktemp -d)
+cp grafana/dashboards/*.json opcionales/motores.json "$lote/"
+python3 -B propuestas/activar_kuma.py --salida "$lote"
+python3 -B propuestas/fase_docker.py "$lote" aplicaciones identidad metricas remoto datos \
+  --invitados tests/invitados.example.json --contraste tests/imagenes.example.csv
+```
+
+Solo forman parte de esta actualización `resumen.json`, `invitado.json`, `debian.json`, `docker.json`, `motores.json`, `contenedor.json` y `red.json`. En una actualización posterior parte de un lote limpio y guarda también la vista Docker que ya está instalada. No publiques los ejemplos ni sobrescribas el directorio completo.
+
 ## Validación reproducible
 
 Desde `stacks/observabilidad`, con Docker local y [Playwright y Chromium](pruebas.md) disponibles, ejecutar cada prueba en una red desechable. El generador trabaja sobre copias temporales. El laboratorio solo usa el [ejemplo sintético](../tests/imagenes.example.csv). Reservar los JSON generados a partir de CSV reales para una ubicación privada.
@@ -42,8 +63,11 @@ python3 -B tests/test_imagenes.py
 export OUT="$(mktemp -d)" FASE_DOCKER=1 KUMA=1
 bash tests/laboratorio.sh bash -ec '
   python3 -B tests/fase_docker.py
+  python3 -B tests/detalle.py
+  node tests/detalle.cjs
   node tests/pilotos.cjs
-  node tests/visual.cjs homelab-docker homelab-debian
+  node tests/visual.cjs homelab-docker homelab-debian homelab-invitado homelab-motores
+  ARGS="&var-contenedor=datos/desarrollo/motor" node tests/visual.cjs homelab-contenedor
 '
 ESCENARIO=caida W=1366 OUT="$OUT/fallo" bash tests/laboratorio.sh bash -ec '
   python3 -B tests/fase_docker.py
@@ -51,11 +75,11 @@ ESCENARIO=caida W=1366 OUT="$OUT/fallo" bash tests/laboratorio.sh bash -ec '
 '
 ```
 
-Grafana 13.3.2 y Prometheus 3.16.0 devolvieron 13 activos y dos detenidos en el escenario normal. Se probaron selectores, pérdida de fuente, vencimiento, fecha futura, navegación con periodo fijo y los cuatro anchos. Se observó el 404 conocido del recurso de traducción es-ES del complemento Prometheus. Las consultas se completaron sin errores. La prueba privada de la tabla sustituyó solo el contenido de ejemplo en el navegador. El resto de los gráficos de laboratorio representa datos simulados.
+Grafana 13.3.2 y Prometheus 3.16.0 devolvieron 13 activos y dos detenidos en el escenario normal. Se probaron selectores, pérdida de fuente, vencimiento, fecha futura, navegación con periodo fijo y los cuatro anchos. Se observó el 404 conocido del recurso de traducción es-ES del complemento Prometheus. Las consultas se completaron sin errores. Para la comprobación privada se reprodujeron 130 minutos de métricas reales filtradas en un laboratorio aislado. Se revisaron las siete vistas a 390, 1366, 1920 y 2560 píxeles. El primer panel apareció entre 1,13 y 2,28 segundos. Se comprobó el recorrido desde los cinco invitados hasta la réplica y de vuelta a su proyecto, con el mismo periodo. Se contrastaron 29 réplicas activas, cinco detenidas y 20 nombres de cAdvisor. La reserva sin catálogo solo figura en el inventario. Los nombres de cAdvisor representan otra medición de contenedores de la VM y no se suman a Docker.
 
 ## Estado del piloto y pasos para ampliar
 
 1. Se activó el [canal privado por socket Unix](../colectores/local.md) del LXC central a 60 segundos. Prometheus incorporó 59 series del lector, una de textfile y cinco propias de recogida. Se conservaron el volumen y la retención. Las lecturas de energía mantuvieron su cadencia de 15 segundos en el cambio. Comparar durante 24 horas series, memoria, errores, CPU, tráfico y crecimiento de bloques. Confirmar de nuevo la proyección tras compactar.
-2. Primero se incorporaron [dos lectores desde Proxmox](../colectores/local.md#lectura-de-otros-lxc-desde-proxmox). El selector de 04b pasó a cuatro motores. Los tres contenedores detenidos del proyecto anterior de RustDesk permanecen en el inventario. Omitir E/S donde el motor no permita atribuirla. Probar 04b y 04c con las fuentes reales y acordar la navegación desde Invitado. Repetir las capturas y la regresión energética antes de sustituir ningún JSON.
+2. Primero se incorporaron [dos lectores desde Proxmox](../colectores/local.md#lectura-de-otros-lxc-desde-proxmox). El selector de 04b pasó a cuatro motores. Los tres contenedores detenidos del proyecto anterior de RustDesk permanecen en el inventario. Omitir E/S donde el motor no permita atribuirla. El lector conserva los estados aunque falten contadores de E/S.
 3. Se completó la [migración de SQL Server](../../sqlserver/README.md) a Compose. Se comprobaron la restauración aislada con `DBCC CHECKDB`, la copia en frío por SHA-256, la identidad, el volumen y la escucha. El contenedor anterior se conserva detenido y sin reinicio automático. El quinto motor ya aparece en 04b. El lector identifica una réplica activa y cuenta la reserva en «Sin catálogo». Mantenerla visible en los totales y evitar que arranque sobre el volumen en uso.
-4. Mantener el lote anterior fuera de la carpeta que vigila Grafana. Para revertir, restaurar ese lote, retirar únicamente la nueva vista y desactivar solo la recogida añadida. Conservar los volúmenes y los históricos.
+4. Se sustituyeron seis JSON y se añadió Docker sin reinicios. Se cotejaron los 14 UID y el contenido cargado. Se verificaron los totales y el detalle de SQL con Prometheus, los seis destinos y las 18 sondas. Se ensayó la reversión localmente. Para deshacer esta primera separación, restaura las seis vistas de la reserva privada y retira únicamente el nuevo `docker.json`. Verifica los 13 UID originales. Conserva los lectores y los históricos.

@@ -8,6 +8,8 @@ Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético comparte
 
 [Ampliar el diagrama](docs/Arquitectura%20de%20observabilidad.png) · [Arquitectura general del homelab](../../README.md#arquitectura) · [Mapa de paneles](docs/arquitectura.md)
 
+El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 14 vistas activas.
+
 Las flechas moradas siguen el flujo de los datos. Prometheus consulta periódicamente Node Exporter en Proxmox y Debian, cAdvisor en la VM, PVE Exporter y Uptime Kuma. Grafana consulta Prometheus y muestra también el informe histórico que el proceso diario genera a partir de los cierres de energía guardados en SQLite.
 
 Los bloques en **ámbar con borde discontinuo** indican ampliaciones previstas. El [piloto de logs centralizados](docs/centralizacion.md) propone filtrar los eventos en origen y recibirlos en el mismo LXC mediante Caddy, un único Alloy y Loki. La integración de las copias y la lectura SMART del futuro HDD también están pendientes.
@@ -16,13 +18,13 @@ Los bloques en **ámbar con borde discontinuo** indican ampliaciones previstas. 
 
 Empieza en **01 · Homelab**. Comprueba primero la recogida de métricas y el estado de los invitados. Abre Kuma para contrastar la experiencia de los clientes. Pulsa un nombre de Proxmox o una barra de Docker para investigar el recurso sin perder el intervalo. El botón **Explorar** descubre las vistas por etiqueta.
 
-[![Resumen de Grafana con datos sintéticos](docs/capturas/resumen-1366.png)](docs/galeria.md)
+[![Resumen de Grafana con datos sintéticos](docs/capturas/fase1/resumen-1366.png)](docs/galeria.md)
 
 | Guía | Contenido |
 | --- | --- |
 | [Entrega](docs/entrega.md) | Progreso, alcance y lista de archivos. |
 | [Arquitectura de paneles](docs/arquitectura.md) | Distribución acordada de las familias 01 a 14 y alcance de cada servicio. |
-| [Fase 1 · Docker](docs/fase-docker.md) | Inventario privado, vistas de VM y Docker en laboratorio y comprobaciones previas al piloto. |
+| [Fase 1 · Docker](docs/fase-docker.md) | Inventario privado, navegación por motor y detalle de las réplicas en la VM y cuatro LXC. |
 | [Centralización](docs/centralizacion.md) | Qué conservar en cada equipo, piloto de Alloy y límites de memoria. |
 | [Auditoría](docs/auditoria.md) | Inventario público agregado, versiones, límites y presupuesto. |
 | [Galería](docs/galeria.md) | Vistas activas y opcionales, comparación visual y comprobaciones. |
@@ -117,7 +119,7 @@ Espera al menos un minuto para la primera consulta a Proxmox. Deben aparecer dos
 
 - **Energía** muestra la potencia reciente entre dos lecturas del paquete de CPU y la DRAM, su media y los kWh del periodo, energía diaria y coste. Cambia **Tarifa (€/kWh)** usando un punto decimal. El valor inicial es 0.20. La proyección anual usa 8.760 horas y la potencia media de las últimas 168 horas al final del periodo. Prometheus comprueba que las series se remontan al principio de la semana. Los totales y el coste requieren al menos el 95 % de las muestras previstas con el intervalo de 15 segundos. La fila **Estimación** aplica un **Margen del servidor (%)** editable (10 % inicial) a las lecturas de CPU y DRAM para aproximar discos, ventiladores, otros componentes y pérdidas de la fuente. Sus cuatro tarjetas muestran potencia media, energía del periodo, coste del periodo y proyección anual. Con margen 0 se obtienen las cifras de CPU y DRAM. Los huecos, reinicios y vueltas del contador pueden reducir la precisión.
 - **Proxmox** conserva el enlace del dashboard anterior. Incluye CPU y memoria del host, espacio de la raíz y de `local-lvm`, red y una tabla de invitados. Usa el selector para seguir la CPU y la RAM de un LXC o de la VM.
-- **Debian y Docker** muestra la RAM **en uso** (`MemTotal − MemAvailable`), la **disponible** y la caché en curvas independientes. Los rankings muestran los cinco contenedores con mayor uso actual de CPU y memoria. El selector sirve para ver el histórico individual. `1 vCPU` equivale a un núcleo ocupado y la RAM de cAdvisor es el *working set*. Para seleccionar el sistema de archivos de los datos, consulta `findmnt -T /srv/homelab` en Debian.
+- **03b · VM Debian** muestra la RAM **en uso** (`MemTotal − MemAvailable`), la **disponible** y la caché en curvas independientes. En **04 · Docker** los rankings muestran los cinco contenedores con mayor uso actual de CPU y memoria. El selector sirve para ver el histórico individual. `1 vCPU` equivale a un núcleo ocupado y la RAM de cAdvisor es el *working set*. Para seleccionar el sistema de archivos de los datos, consulta `findmnt -T /srv/homelab` en Debian.
 - **Disponibilidad · Kuma** abre los monitores existentes mediante Caddy. Si utilizas otro Caddyfile, puedes incorporar esta línea al principio de `handle @grafana`. El destino reutiliza la variable privada del proxy. [Plantilla Caddy](../../infra/caddy/Caddyfile)
 
 ```caddyfile

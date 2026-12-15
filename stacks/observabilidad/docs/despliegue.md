@@ -2,6 +2,8 @@
 
 **Guía para instalaciones y actualizaciones autorizadas.** Revisa el [estado por fase](entrega.md) y el [archivo de energía](archivo.md) antes de recrear servicios. Si ya hay fuentes opcionales, conserva la configuración privada y regenera el Resumen enriquecido. No sustituyas un Compose ampliado por el de referencia. Para reproducir las comprobaciones sin tocar el servidor usa [el laboratorio](pruebas.md). Estas instrucciones suponen Bash y el despliegue de la guía principal. No es necesario reconstruir la TSDB, modificar la base de Grafana ni reiniciar servicios para reemplazar los JSON del directorio ya montado.
 
+**Instalaciones con 03b y 04 separadas.** Los pasos de plantillas base y Kuma son previos a la [generación del lote de siete vistas](fase-docker.md#generar-las-siete-vistas). Si se publican las plantillas directamente se perderán la navegación y el detalle de los LXC. Genera el lote fuera del directorio vigilado y conserva las demás vistas.
+
 ## 0. Antes de tocar el LXC
 
 En el equipo de revisión, desde la raíz de un clon que contenga la revisión aprobada, prepara una entrega. No actualices directamente un clon que tenga los dashboards montados en Grafana. El [proveedor de ficheros](https://grafana.com/docs/grafana/latest/administration/provisioning/) puede aplicar los cambios mientras se actualiza Git. Guarda los ficheros de despliegue fuera del repositorio. Repite este proceso con cada versión revisada.

@@ -1,16 +1,16 @@
 # Arquitectura acordada para Grafana
 
-**Diseño acordado el 15 de diciembre de 2026.** La [galería](galeria.md) refleja lo desplegado. El mapa incorpora la separación de Debian y Docker acordada para la fase 1. Hasta su despliegue, Grafana mantiene la vista conjunta **04 · Debian y Docker** que aparece en el diagrama.
+**Actualizado el 15 de diciembre de 2026.** La [galería](galeria.md) refleja las 14 vistas activas. El diagrama inicial aún agrupa Debian y Docker.
 
 | Nº | Vista | Alcance | Estado |
 | --- | --- | --- | --- |
 | 01 | Homelab | Resumen, disponibilidad y acceso al detalle | Activa |
 | 02 | Proxmox | Host físico e invitados | Activa |
 | 03 | Invitado | LXC o VM seleccionado | Activa |
-| 03b | VM Debian | Sistema operativo, CPU, memoria, discos y red de la VM | En laboratorio |
-| 04 | Docker | Inventario de todos los motores, consumo y versiones de imágenes | En laboratorio |
+| 03b | VM Debian | Sistema operativo, CPU, memoria, discos y red de la VM | Activa |
+| 04 | Docker | Inventario de todos los motores, consumo y versiones de imágenes | Activa |
 | 04b | Docker Compose | Motor, proyecto, servicio y salud de las réplicas | Activa en la VM y los LXC de observabilidad, Authentik, RustDesk y SQL Server |
-| 04c | Contenedor | Detalle individual y cambios de imagen | Activa en la VM, pendiente en LXC |
+| 04c | Contenedor | Consumo por réplica y comparación horaria | Activa en cinco motores. Cambios de imagen pendientes |
 | 05 | Energía y temperatura | RAPL, estimaciones, costes y sensores | Activa |
 | 05b | Archivo energético | Cierres UTC y comparativas a largo plazo | Activa |
 | 06 | Red | Interfaces, tráfico y conectividad | Activa |
@@ -31,7 +31,7 @@
 
 ## Fase 1 · Docker e inventario de versiones
 
-Desde **03 · Invitado** se podrá abrir **03b · VM Debian** para consultar el sistema operativo o **04b · Docker Compose** para explorar los proyectos del motor seleccionado. **04 · Docker** reunirá la VM y los LXC, incluidos los contenedores independientes. **04c · Contenedor** mostrará el detalle de una réplica. Conservar los UID actuales, el rango temporal y las series históricas de cAdvisor.
+Desde **03 · Invitado**, pulsa **Estado** para abrir las vistas del invitado. La VM permite elegir entre Debian y Docker Compose. Cada LXC con motor abre su proyecto en **04b**. **04 · Docker** reúne los cinco motores. Las barras de consumo abren el proyecto o el detalle **04c**. Los enlaces conservan el periodo. Los nombres simples mantienen el histórico de cAdvisor en la VM.
 
 SQL Server ya usa [Compose](../../sqlserver/README.md) con la misma imagen, licencia, identidad y almacenamiento. La observación del contenedor forma parte de 04. El panel 10 y las consultas internas al motor se abordarán por separado.
 
@@ -52,7 +52,7 @@ Para revisar dependencias internas hará falta una lista de componentes de softw
 
 ## Criterios de navegación y alcance
 
-- Mantener las 13 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
+- Mantener las 14 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
 - **10 es una única vista.** Empezar por SQL Server. Incorporar PostgreSQL, MySQL o MariaDB solo cuando se instalen como servicios que el usuario administra directamente. No crear un 10b para las bases internas. MongoDB de Overleaf, bases de Immich o Authentik y cachés internas quedan fuera del panel 10 y del plan de nuevos exportadores. Su consumo como contenedores sigue visible en 04b.
 - Separar reproducción, gestión y descargas. La reserva 11c es exclusiva de descargas. Si una aplicación solo aporta disponibilidad, mantener su sonda en 09. Mostrar cada indicador funcional después de contrastar su fuente.
 - El 14 recibirá enlaces de las vistas de servicio con la aplicación y el periodo seleccionados. Separar ausencia de fuente, pérdida de eventos y ausencia de errores. Usar Prometheus para recuentos que exijan precisión y Loki para investigar casos.
