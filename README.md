@@ -28,7 +28,7 @@ Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar l
 
 ## Centro de control
 
-Grafana reúne **14 vistas verificadas**. [VM Debian y Docker](stacks/observabilidad/docs/fase-docker.md) tienen vistas independientes. Docker reúne los cinco motores de la VM y cuatro LXC. Desde el inventario se puede abrir un proyecto Compose o una réplica sin perder el periodo. El resto de las vistas cubre Proxmox, invitados, energía, red, almacenamiento, salud del NVMe, disponibilidad y RustDesk con RD Panel.
+Grafana reúne **14 vistas verificadas**. [VM Debian y Docker](stacks/observabilidad/docs/fase-docker.md) tienen vistas independientes. Docker reúne los cinco motores de la VM y cuatro LXC. En **04** puedes comparar contenedores de todos los motores. **04b** muestra juntos los de un proyecto Compose y **04c** permite elegir un contenedor de ese proyecto. Los enlaces conservan el periodo. El resto de las vistas cubre Proxmox, invitados, energía, red, almacenamiento, salud del NVMe, disponibilidad y RustDesk con RD Panel.
 
 La [galería de Grafana](stacks/observabilidad/docs/galeria.md) muestra capturas con datos sintéticos. El [archivo diario de energía](stacks/observabilidad/docs/archivo.md) conserva hasta cinco años de cierres en UTC.
 

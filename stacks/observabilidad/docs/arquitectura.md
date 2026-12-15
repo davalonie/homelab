@@ -9,8 +9,8 @@
 | 03 | Invitado | LXC o VM seleccionado | Activa |
 | 03b | VM Debian | Sistema operativo, CPU, memoria, discos y red de la VM | Activa |
 | 04 | Docker | Inventario de todos los motores, consumo y versiones de imágenes | Activa |
-| 04b | Docker Compose | Motor, proyecto, servicio y salud de las réplicas | Activa en la VM y los LXC de observabilidad, Authentik, RustDesk y SQL Server |
-| 04c | Contenedor | Consumo por réplica y comparación horaria | Activa en cinco motores. Cambios de imagen pendientes |
+| 04b | Docker Compose | Un selector de proyecto y gráficas por contenedor | Activa en la VM y los LXC de observabilidad, Authentik, RustDesk y SQL Server |
+| 04c | Contenedor | Proyecto y contenedor, salud, límites y comparación horaria | Activa en cinco motores. Cambios de imagen pendientes |
 | 05 | Energía y temperatura | RAPL, estimaciones, costes y sensores | Activa |
 | 05b | Archivo energético | Cierres UTC y comparativas a largo plazo | Activa |
 | 06 | Red | Interfaces, tráfico y conectividad | Activa |
@@ -31,7 +31,7 @@
 
 ## Fase 1 · Docker e inventario de versiones
 
-Desde **03 · Invitado**, pulsa **Estado** para abrir las vistas del invitado. La VM permite elegir entre Debian y Docker Compose. Cada LXC con motor abre su proyecto en **04b**. **04 · Docker** reúne los cinco motores. Las barras de consumo abren el proyecto o el detalle **04c**. Los enlaces conservan el periodo. Los nombres simples mantienen el histórico de cAdvisor en la VM.
+Desde **03 · Invitado**, pulsa **Estado**. En la VM puedes abrir Debian o Docker filtrado por la VM. Cada LXC con un único proyecto abre **04b**. En **04 · Docker** la tabla y los históricos reúnen la VM y los LXC. Pulsa una celda de Proyecto para comparar réplicas en **04b** o una de Contenedor para abrir su ficha en **04c**. Los enlaces conservan el periodo. El resumen mantiene un acceso independiente al histórico de cAdvisor.
 
 SQL Server ya usa [Compose](../../sqlserver/README.md) con la misma imagen, licencia, identidad y almacenamiento. La observación del contenedor forma parte de 04. El panel 10 y las consultas internas al motor se abordarán por separado.
 

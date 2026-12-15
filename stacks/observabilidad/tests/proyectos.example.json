@@ -1,0 +1,41 @@
+{
+  "aplicaciones": {
+    "multimedia": [
+      "video",
+      "series"
+    ],
+    "musica": [
+      "audio"
+    ],
+    "fotos": [
+      "web",
+      "datos"
+    ],
+    "editor": [
+      "cache"
+    ]
+  },
+  "metricas": {
+    "observacion": [
+      "series",
+      "paneles",
+      "sondas"
+    ]
+  },
+  "datos": {
+    "desarrollo": [
+      "motor"
+    ]
+  },
+  "identidad": {
+    "acceso": [
+      "directorio",
+      "datos"
+    ]
+  },
+  "remoto": {
+    "escritorio": [
+      "panel"
+    ]
+  }
+}
