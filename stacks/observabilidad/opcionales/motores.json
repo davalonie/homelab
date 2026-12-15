@@ -905,14 +905,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(homelab_docker_receive_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1)",
+          "expr": "8 * (rate(homelab_docker_receive_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1))",
           "legendFormat": "Entrada",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(homelab_docker_transmit_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1)",
+          "expr": "8 * (rate(homelab_docker_transmit_bytes_total{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"}[5m]) and on(motor) (homelab_docker_success{motor=~\"${motor:regex}\"} == 1) and on(motor) (time() - homelab_docker_timestamp_seconds{motor=~\"${motor:regex}\"} < 180) and on(motor,proyecto,servicio) (homelab_docker_stats_success{motor=~\"${motor:regex}\",proyecto=~\"${proyecto:regex}\",servicio=~\"${servicio:regex}\"} == 1))",
           "legendFormat": "Salida",
           "instant": false,
           "range": true
@@ -920,7 +920,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps",
+          "unit": "bps",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",

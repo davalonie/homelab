@@ -1043,21 +1043,21 @@
         {
           "refId": "A",
           "legendFormat": "Descarga",
-          "expr": "homelab_app_download_bytes_per_second{job=\"node\",servicio=\"qbittorrent\"} and ((homelab_app_read_success{job=\"node\",servicio=\"qbittorrent\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "expr": "8 * (homelab_app_download_bytes_per_second{job=\"node\",servicio=\"qbittorrent\"} and ((homelab_app_read_success{job=\"node\",servicio=\"qbittorrent\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1))",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
           "legendFormat": "Subida",
-          "expr": "homelab_app_upload_bytes_per_second{job=\"node\",servicio=\"qbittorrent\"} and ((homelab_app_read_success{job=\"node\",servicio=\"qbittorrent\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "expr": "8 * (homelab_app_upload_bytes_per_second{job=\"node\",servicio=\"qbittorrent\"} and ((homelab_app_read_success{job=\"node\",servicio=\"qbittorrent\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"qbittorrent\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1))",
           "instant": false,
           "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps",
+          "unit": "bps",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
@@ -1142,21 +1142,21 @@
         {
           "refId": "A",
           "legendFormat": "Recibido",
-          "expr": "rate(homelab_app_inbound_bytes_total{job=\"node\",servicio=\"tailscale\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"tailscale\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "expr": "8 * (rate(homelab_app_inbound_bytes_total{job=\"node\",servicio=\"tailscale\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"tailscale\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1))",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
           "legendFormat": "Enviado",
-          "expr": "rate(homelab_app_outbound_bytes_total{job=\"node\",servicio=\"tailscale\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"tailscale\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1)",
+          "expr": "8 * (rate(homelab_app_outbound_bytes_total{job=\"node\",servicio=\"tailscale\"}[5m]) and ((homelab_app_read_success{job=\"node\",servicio=\"tailscale\"} and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} >= 0) and (time() - homelab_app_read_timestamp_seconds{job=\"node\",servicio=\"tailscale\"} <= 180) and on(job,instance) (up{job=\"node\"} == 1)) == 1))",
           "instant": false,
           "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps",
+          "unit": "bps",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",

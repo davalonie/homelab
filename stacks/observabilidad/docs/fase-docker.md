@@ -23,6 +23,7 @@
 - La cabecera suma todos los motores declarados al generar la vista. El selector Motor filtra las barras y la cronología. Si falta un lector, falla, se duplica o su marca de tiempo queda fuera del intervalo de 0 a menos de 180 segundos, la cabecera muestra [Sin total](capturas/fase1/fallo-1366.png). Las barras válidas siguen disponibles.
 - «Detenidos» cuenta el estado Docker `exited`, incluidas tareas finalizadas con éxito. La salud solo cubre contenedores en marcha. Los que carecen de alias cuentan en el inventario y quedan fuera de las clasificaciones por réplica.
 - En Docker se calcula la CPU sobre cinco minutos y se muestra la RAM con caché. cAdvisor usa memoria de trabajo. Para que las cifras sean comparables, 04 usa el mismo lector Docker en la VM y los LXC. En 03b se conserva la ventana adaptativa de CPU de la vista original, que puede variar al cambiar el ancho o intervalo.
+- Las velocidades de red se muestran en bits por segundo. Los lectores emiten bytes y la conversión se aplica una sola vez en PromQL. El caudal de disco permanece en bytes por segundo.
 - La [tabla de imágenes](capturas/fase1/imagenes-1920.png) es una instantánea fechada. En móvil admite desplazamiento horizontal. La edad mide días desde la creación de la imagen. Se actualiza al regenerar la vista con otro CSV y es independiente del periodo y los filtros. Los nombres, las versiones y los identificadores reales se mantienen en el ámbito privado.
 
 ## Reproducir el inventario privado
@@ -39,6 +40,14 @@ python3 -B stacks/observabilidad/tests/contrastar_imagenes.py \
 ```
 
 El contraste compara proyecto y servicio, y exige una referencia de repositorio y digest coincidente. En contenedores independientes busca una única imagen coincidente. Esto no acredita una instalación con Compose. Una diferencia entre el índice multiplataforma y el manifiesto local puede requerir comprobación manual. En compilaciones locales hay que verificar la imagen final por separado. La etiqueta OCI puede describir la distribución base. El inventario aún no identifica todos los paquetes internos ni evalúa vulnerabilidades.
+
+### Actualización automática propuesta
+
+Actualmente se ejecuta la lectura bajo demanda y el generador inserta la tabla como Markdown en 04. La columna «Etiqueta en Git» procede del repositorio. Una coincidencia de digest verifica la imagen esperada. La versión de la aplicación puede requerir otra fuente.
+
+La propuesta es programar una lectura diaria y ofrecer la misma operación tras un despliegue. Los lectores locales entregarían al LXC de observabilidad solo los metadatos de imagen y contenedor necesarios. El LXC contrastaría los cinco inventarios con un manifiesto de Git fechado y asociado a una revisión. Grafana seguiría sin acceso a los sockets de Docker.
+
+Publicar solo lecturas completas y validadas. Si falta un motor, conservar el último conjunto completo, indicar su fecha y marcar el fallo de actualización. Mantener el historial de cambios privado. Comparar el identificador de imagen además de la etiqueta permite detectar sustituciones bajo el mismo nombre. La actualización del inventario no debe descargar imágenes ni recrear contenedores.
 
 ## Comparar dos inventarios
 
@@ -101,6 +110,7 @@ Para verificar las tres vistas actuales en el mismo entorno, añade el segundo p
 export CENTRO_DOCKER=1 KUMA=1 OUT="$(mktemp -d)"
 bash tests/laboratorio.sh bash -ec '
   python3 -B tests/detalle.py
+  python3 -B tests/red.py
   node tests/centro.cjs
   node tests/visual.cjs homelab-docker
   ARGS="&var-proyecto=multimedia&var-contenedor=aplicaciones/multimedia/video" node tests/visual.cjs homelab-motores homelab-contenedor

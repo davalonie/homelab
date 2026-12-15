@@ -1,7 +1,7 @@
 {
   "uid": "homelab-red",
   "title": "06 · Red",
-  "description": "Enlace del host y de Debian, tráfico y errores.",
+  "description": "Tráfico de red en bits por segundo, volumen transferido, errores y estado de las interfaces del nodo y de Debian. Entrada y salida por VM y LXC.",
   "schemaVersion": 39,
   "timezone": "browser",
   "refresh": "1m",
@@ -561,6 +561,124 @@
       }
     },
     {
+      "id": 10,
+      "title": "Invitados · entrada",
+      "description": "Tráfico recibido por cada VM y LXC en bits por segundo. Media de cinco minutos según Proxmox.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "8 * (rate(pve_network_receive_bytes_total{job=\"pve\"}[5m]) * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\"})",
+          "legendFormat": "{{name}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 11,
+      "title": "Invitados · salida",
+      "description": "Tráfico enviado por cada VM y LXC en bits por segundo. Media de cinco minutos según Proxmox.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "homelab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "8 * (rate(pve_network_transmit_bytes_total{job=\"pve\"}[5m]) * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\"})",
+          "legendFormat": "{{name}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "noValue": "Datos insuficientes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        }
+      },
+      "maxDataPoints": 600,
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
       "id": 9,
       "title": "Estado de las interfaces",
       "description": "Un enlace activo no confirma salida a Internet.",
@@ -634,67 +752,8 @@
       "maxDataPoints": 600,
       "gridPos": {
         "x": 0,
-        "y": 20,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "id": 10,
-      "title": "Invitados · entrada",
-      "description": "Medición de PVE por invitado en cinco minutos.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(pve_network_receive_bytes_total{job=\"pve\"}[5m]) * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\"}",
-          "legendFormat": "{{name}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "spanNulls": false,
-            "axisBorderShow": false
-          },
-          "color": {
-            "mode": "palette-classic"
-          },
-          "noValue": "Datos insuficientes"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc",
-          "hideZeros": false
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": []
-        }
-      },
-      "maxDataPoints": 600,
-      "gridPos": {
-        "x": 12,
-        "y": 20,
-        "w": 12,
+        "y": 28,
+        "w": 24,
         "h": 8
       }
     }

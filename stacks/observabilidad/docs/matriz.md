@@ -265,9 +265,9 @@ Las plantillas siguientes usan Prometheus. La vista adicional [Archivo energéti
 
 ### [06 · Red](../grafana/dashboards/red.json)
 
-15 consultas · solo tiempo.
+16 consultas · solo tiempo.
 
-`node_network_receive_bytes_total`, `node_network_receive_drop_total`, `node_network_receive_errs_total`, `node_network_speed_bytes`, `node_network_transmit_bytes_total`, `node_network_transmit_drop_total`, `node_network_transmit_errs_total`, `node_network_up`, `pve_guest_info`, `pve_network_receive_bytes_total`.
+`node_network_receive_bytes_total`, `node_network_receive_drop_total`, `node_network_receive_errs_total`, `node_network_speed_bytes`, `node_network_transmit_bytes_total`, `node_network_transmit_drop_total`, `node_network_transmit_errs_total`, `node_network_up`, `pve_guest_info`, `pve_network_receive_bytes_total`, `pve_network_transmit_bytes_total`.
 
 ### [01 · Homelab](../grafana/dashboards/resumen.json)
 

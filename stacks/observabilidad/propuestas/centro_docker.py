@@ -82,6 +82,10 @@ class Series:
             expr += f" and ({PREFIJO}state{self.filtro} == 1) and ({PREFIJO}stats_success{self.filtro} == 1)"
         return f"({expr} and on(motor) {self.valido})"
 
+    def trafico(self, campo):
+        """Docker expone octetos y la vista de red usa bits por segundo."""
+        return f"8 * ({self.uso(campo)})"
+
     def salud(self):
         return f"(({self.obtener('state')} != 1) * 0 + 4) or on(motor,proyecto,servicio) ({self.obtener('health')} + 0)"
 
@@ -206,7 +210,7 @@ def historico(modelos, s, y, globales):
             id=130 + j,
             title=titulo + " por contenedor",
             gridPos=grid(j % 2 * 12, y + j // 2 * 9, 12, 9),
-            targets=[destino(s.uso(campo), leyenda)],
+            targets=[destino(s.trafico(campo) if modelo == 13 else s.uso(campo), leyenda)],
         )
         p["description"] = ("RAM con caché según Docker." if j == 1 else "Promedio de cinco minutos.") + (
             " Solo cuando es atribuible a la réplica. Los huecos no equivalen a cero."
@@ -428,7 +432,8 @@ def contenedor(d, modelos, s, proyecto):
         p = deepcopy(modelos[13 + i])
         p.update(id=205 + i, gridPos=grid(12 * i, 25, 12, 8))
         for t, campo in zip(p["targets"], campos, strict=True):
-            t["expr"] = replica(s.uso(campo + "_bytes_total"))
+            contador = campo + "_bytes_total"
+            t["expr"] = replica(s.trafico(contador) if i == 0 else s.uso(contador))
         p["description"] = (
             "Promedio de cinco minutos. Solo se muestra la transferencia atribuible al contenedor."
         )

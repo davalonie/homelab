@@ -1,5 +1,9 @@
 # Pruebas y estado de la entrega
 
+## Unidades de red y tráfico de invitados
+
+El lote de red está probado en laboratorio y pendiente de publicación. Para repetir la comprobación ejecuta `CENTRO_DOCKER=1 KUMA=1 bash tests/laboratorio.sh python3 -B tests/red.py` desde el directorio de observabilidad. La prueba contrasta las tasas de cada invitado con ambos contadores de Proxmox y comprueba la disposición de 06. Verifica además la conversión de bytes a bits en las vistas de red y que el disco siga en bytes por segundo. En la comprobación de solo lectura con Prometheus se encontraron ocho invitados con tráfico en ambos sentidos.
+
 ## Resultados
 
 | Comprobación | Resultado |

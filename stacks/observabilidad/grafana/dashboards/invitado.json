@@ -799,14 +799,14 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(pve_network_receive_bytes_total{job=\"pve\"}[5m]) * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"}",
+          "expr": "8 * (rate(pve_network_receive_bytes_total{job=\"pve\"}[5m]) * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"})",
           "legendFormat": "Entrada",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(pve_network_transmit_bytes_total{job=\"pve\"}[5m]) * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"}",
+          "expr": "8 * (rate(pve_network_transmit_bytes_total{job=\"pve\"}[5m]) * on(instance,id) group_left(name,type) pve_guest_info{job=\"pve\",type=~\"lxc|qemu\",template!=\"1\",name=~\"${invitado:regex}\"})",
           "legendFormat": "Salida",
           "instant": false,
           "range": true
@@ -814,7 +814,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps",
+          "unit": "bps",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",
