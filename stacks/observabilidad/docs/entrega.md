@@ -29,7 +29,7 @@ Los ocho dashboards principales siguen en los UID iniciales. Se instalaron los s
 
 El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Se mantienen los trece dashboards de producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
 
-1. Validar la separación de [VM Debian y Docker](fase-docker.md) y el detalle por contenedor de los LXC. El motor de SQL Server sigue sin etiquetas Compose. Mantener el histórico de Debian y evitar puertos nuevos sin autorización.
+1. Validar la separación de [VM Debian y Docker](fase-docker.md) y el detalle por contenedor de los LXC. SQL Server ya tiene etiquetas Compose. Distinguir su réplica activa del contenedor de reversión detenido. Mantener el histórico de Debian y evitar puertos nuevos sin autorización.
 2. [SQL Server y bases de datos](integraciones.md) requieren permisos específicos, comprobación de carga y validación del motor real. La sintaxis y los resultados de laboratorio no garantizan los permisos de producción.
 3. [Aplicaciones e identidad](aplicaciones.md) se incorporan servicio a servicio. Después se evalúa el piloto de registros y la deduplicación de avisos.
 4. Se propone **01 · Homelab** como inicio en Preferencias de Grafana. Elegir primero si se aplicará al usuario o a la organización. La preferencia permanece intacta hasta una decisión expresa.

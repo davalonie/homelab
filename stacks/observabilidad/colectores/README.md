@@ -34,7 +34,7 @@ namei -l /var/lib/prometheus/node-exporter
 curl -fsS http://127.0.0.1:9100/metrics | grep '^node_textfile_scrape_error '
 ```
 
-El diagnóstico en lectura de los LXC encontró CPU, memoria y red, sin E/S atribuible de forma inequívoca. No exportar ceros en su lugar. El motor de SQL Server carece de etiquetas Compose. Antes de activar el detalle hace falta un mecanismo de asociación explícito, sin deducirlo de nombres arbitrarios. El LXC de observabilidad dispone de agente general. Para recoger únicamente Docker en el mismo LXC se ha activado un [piloto privado por socket Unix](local.md). El [lector de Proxmox](local.md#lectura-de-otros-lxc-desde-proxmox) entrega por el mismo canal los datos de Authentik y RustDesk. SQL Server queda pendiente de su migración y de autorización independiente.
+El diagnóstico en lectura de los LXC encontró CPU, memoria y red, sin E/S atribuible de forma inequívoca. No exportar ceros en su lugar. El LXC de observabilidad dispone de agente general. Para recoger únicamente Docker en el mismo LXC se ha activado un [piloto privado por socket Unix](local.md). El [lector de Proxmox](local.md#lectura-de-otros-lxc-desde-proxmox) entrega por el mismo canal los datos de Authentik y RustDesk. Tras la [migración de SQL Server](../../sqlserver/README.md), su contenedor activo se identifica por proyecto, servicio y número de réplica. El anterior sigue detenido y sin etiquetas Compose. La prueba puntual de lectura se hizo sin publicar métricas.
 
 ### Alternativa de red sin desplegar
 

@@ -33,7 +33,7 @@
 
 Desde **03 · Invitado** se podrá abrir **03b · VM Debian** para consultar el sistema operativo o **04b · Docker Compose** para explorar los proyectos del motor seleccionado. **04 · Docker** reunirá la VM y los LXC, incluidos los contenedores independientes. **04c · Contenedor** mostrará el detalle de una réplica. Conservar los UID actuales, el rango temporal y las series históricas de cAdvisor.
 
-La migración de SQL Server a [Compose](../../sqlserver/README.md) entra en la fase 1. Primero comprobar el despliegue, la imagen y la persistencia reales, ensayar la restauración y preparar la reversión. El cambio en producción requiere autorización y una ventana de interrupción. Mantener la versión del motor durante la migración. El panel 10 se abordará por separado.
+SQL Server ya usa [Compose](../../sqlserver/README.md) con la misma imagen, licencia, identidad y almacenamiento. La observación del contenedor forma parte de 04. El panel 10 y las consultas internas al motor se abordarán por separado.
 
 ### Lista de imágenes declaradas
 
