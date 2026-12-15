@@ -1,0 +1,12 @@
+[Unit]
+Description=Canal Unix privado de métricas Docker para Prometheus
+
+[Socket]
+ListenStream=/var/lib/homelab-docker-private/canal/metrics.sock
+SocketGroup=nogroup
+SocketMode=0660
+DirectoryMode=0700
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

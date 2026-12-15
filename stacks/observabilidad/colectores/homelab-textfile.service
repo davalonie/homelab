@@ -1,0 +1,20 @@
+[Unit]
+Description=Node Exporter privado para el lector Docker del LXC central
+Requires=homelab-textfile.socket
+After=homelab-textfile.socket
+
+[Service]
+User=prometheus
+Group=prometheus
+ExecStart=/usr/bin/prometheus-node-exporter --web.systemd-socket --collector.disable-defaults --collector.textfile --collector.textfile.directory=/var/lib/homelab-docker-textfile --web.disable-exporter-metrics
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=48M
+Environment=GOMAXPROCS=1

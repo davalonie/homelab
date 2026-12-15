@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 03b · VM Debian | Conserva `homelab-debian`, los montajes, el cálculo de RAM y el histórico del sistema. Añade MemAvailable en bytes. | [1366](capturas/fase1/debian-1366.png) · [1920](capturas/fase1/debian-1920.png) · [2560](capturas/fase1/debian-2560.png) · [390](capturas/fase1/debian-390.png) |
 | 04 · Docker | Nuevo UID `homelab-docker`. Inventario global, detalle por motor, CPU y RAM por réplica y sección de cAdvisor en Debian. | [1366](capturas/fase1/docker-1366.png) · [1920](capturas/fase1/docker-1920.png) · [2560](capturas/fase1/docker-2560.png) · [390](capturas/fase1/docker-390.png) |
-| 04b · Docker Compose | Desde las barras se llega al motor o servicio. La fuente real cubre Debian. El piloto simula los LXC. | [Barras en móvil](capturas/fase1/motores-390.png) |
+| 04b · Docker Compose | Desde las barras se llega al motor o servicio. El selector activo ya incluye Debian y el LXC central. Los demás LXC se simulan en el laboratorio. | [Barras en móvil](capturas/fase1/motores-390.png) |
 | 04c · Contenedor | Conserva el detalle de cAdvisor en Debian. El enlace de vuelta apunta a 04 con el contenedor y el periodo. | Pendiente ampliar el detalle individual a LXC. |
 
 [![Inventario global y detalle de Docker en Grafana](capturas/fase1/docker-1920.png)](capturas/fase1/docker-1920.png)
@@ -53,9 +53,9 @@ ESCENARIO=caida W=1366 OUT="$OUT/fallo" bash tests/laboratorio.sh bash -ec '
 
 Grafana 13.3.2 y Prometheus 3.16.0 devolvieron 13 activos y dos detenidos en el escenario normal. Se probaron selectores, pérdida de fuente, vencimiento, fecha futura, navegación con periodo fijo y los cuatro anchos. Se observó el 404 conocido del recurso de traducción es-ES del complemento Prometheus. Las consultas se completaron sin errores. La prueba privada de la tabla sustituyó solo el contenido de ejemplo en el navegador. El resto de los gráficos de laboratorio representa datos simulados.
 
-## Antes de desplegar
+## Estado del piloto y pasos para ampliar
 
-1. Autorizar un primer lector de LXC, comprobar la ruta efectiva del colector textfile y restringir la recogida a las métricas Docker necesarias. Empezar cada 60 segundos. Comparar durante 24 horas series, memoria, errores, CPU, tráfico y crecimiento de bloques. Confirmar de nuevo la proyección tras compactar.
+1. Se activó el [canal privado por socket Unix](../colectores/local.md) del LXC central a 60 segundos. Prometheus incorporó 59 series del lector, una de textfile y cinco propias de recogida. Se conservaron el volumen y la retención. Las lecturas de energía mantuvieron su cadencia de 15 segundos en el cambio. Comparar durante 24 horas series, memoria, errores, CPU, tráfico y crecimiento de bloques. Confirmar de nuevo la proyección tras compactar.
 2. Contrastar cada motor con Docker y sus alias. Omitir E/S donde el motor no permita atribuirla. Probar 04b y 04c con las fuentes reales y acordar la navegación desde Invitado. Repetir las capturas y la regresión energética antes de sustituir ningún JSON.
 3. Preparar la [migración de SQL Server](../../sqlserver/README.md) por separado. Verificar versión, imagen, volumen externo, clientes y dirección de escucha. Ensayar una restauración aislada y la reversión. Pedir autorización para la interrupción. Evitar que dos procesos escriban en el mismo volumen.
 4. Mantener el lote anterior fuera de la carpeta que vigila Grafana. Para revertir, restaurar ese lote, retirar únicamente la nueva vista y desactivar solo la recogida añadida. Conservar los volúmenes y los históricos.

@@ -1,6 +1,6 @@
 # Lectores de Docker, NVMe y RD Panel
 
-**Activos en la instalación revisada** para Docker en la VM, SMART del NVMe y [RD Panel en Proxmox](#rd-panel-mediante-el-agente-de-proxmox). Las instalaciones nuevas deben elegir los lectores de forma individual. Ningún fichero de esta carpeta se activa con Compose. Publicar cada vista únicamente después de verificar sus fuentes en el host correspondiente. Los históricos del lector empiezan con su instalación. La vista Debian conserva cAdvisor, sus series y su selector por prefijo.
+**Activos en la instalación revisada** para Docker en la VM y en el [piloto del LXC central](local.md), SMART del NVMe y [RD Panel en Proxmox](#rd-panel-mediante-el-agente-de-proxmox). Las instalaciones nuevas deben elegir los lectores de forma individual. Ningún fichero de esta carpeta se activa con Compose. Publicar cada vista únicamente después de verificar sus fuentes en el host correspondiente. Los históricos del lector empiezan con su instalación. La vista Debian conserva cAdvisor, sus series y su selector por prefijo.
 
 | Vista | Finalidad y selección | Capturas del laboratorio |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ namei -l /var/lib/prometheus/node-exporter
 curl -fsS http://127.0.0.1:9100/metrics | grep '^node_textfile_scrape_error '
 ```
 
-El diagnóstico en lectura de los LXC encontró CPU, memoria y red, sin E/S atribuible de forma inequívoca. No exportar ceros en su lugar. El motor de SQL Server carece de etiquetas Compose. Antes de activar el detalle hace falta un mecanismo de asociación explícito, sin deducirlo de nombres arbitrarios. El LXC de observabilidad ya tiene agente pero Prometheus no lo sondea. Verificar el acceso y filtrar las familias antes de añadir un destino. Los otros tres carecen de agente. El trabajo propuesto de 60 s requiere autorización separada y volver a estimar la retención.
+El diagnóstico en lectura de los LXC encontró CPU, memoria y red, sin E/S atribuible de forma inequívoca. No exportar ceros en su lugar. El motor de SQL Server carece de etiquetas Compose. Antes de activar el detalle hace falta un mecanismo de asociación explícito, sin deducirlo de nombres arbitrarios. El LXC de observabilidad dispone de agente general. Para recoger únicamente Docker en el mismo LXC se ha activado un [piloto privado por socket Unix](local.md). Los otros tres carecen de agente. El trabajo propuesto de 60 s requiere autorización separada y volver a estimar la retención.
 
 En cada **LXC sin agente**, usar una instancia mínima de Node Exporter restringida a textfile. Obtener un binario verificado para Debian y una cuenta de sistema sin sesión con grupo prometheus. Evitar que la instalación arranque un servicio predeterminado en todas las interfaces. Preparar previamente una dirección privada dedicada, acceso de red limitado a Prometheus y certificados privados con SAN del servidor y una CA de cliente exclusiva para Prometheus. La cuenta del agente solo debe poder leer el fichero de métricas y sus propios certificados. Sin acceso al grupo docker. El siguiente comando de comprobación se ejecuta en primer plano como prueba antes de persistir las mismas opciones en la unidad del nuevo agente.
 

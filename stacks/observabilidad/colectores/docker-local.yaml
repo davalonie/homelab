@@ -1,0 +1,13 @@
+# Solo para Prometheus en el mismo LXC. Montar la carpeta del socket en lectura.
+- job_name: docker-local
+  scrape_interval: 60s
+  scrape_timeout: 5s
+  sample_limit: 256
+  static_configs:
+    - targets: ["docker-local"]
+      labels:
+        __unix_socket__: /run/docker-metrics/metrics.sock
+  metric_relabel_configs:
+    - source_labels: [__name__]
+      regex: "homelab_docker_.*|node_textfile_scrape_error"
+      action: keep

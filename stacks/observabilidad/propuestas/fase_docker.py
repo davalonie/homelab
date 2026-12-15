@@ -304,6 +304,14 @@ def generar(carpeta, motores, contraste=None):
                 if link.get("url") == "/d/homelab-debian/vista":
                     link["title"] = "VM Debian"
             d["links"].insert(2, enlace("Docker", "docker"))
+        if nombre == "motores":
+            disco = next(p for p in d["panels"] if p["id"] == 14)
+            disco["fieldConfig"]["defaults"]["noValue"] = "Sin E/S atribuible"
+            disco["description"] = (
+                "Media de cinco minutos. Requiere dos lecturas del mismo contenedor activo y "
+                "una única capa de E/S identificable. En algunos LXC Docker omite estos datos. "
+                "Comprueba la recogida en Diagnóstico."
+            )
         if nombre == "resumen":
             for p in d["panels"]:
                 if p["title"] == "Docker · visibles":

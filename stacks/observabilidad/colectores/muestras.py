@@ -33,8 +33,12 @@ def emitir(t, edad, escenario, valor):
             ('remoto', 'escritorio', ['panel']),
             ('datos', 'desarrollo', ['motor']),
         ):
-            motores.append((motor, f'job="motores-lxc",instance="{motor}.example.org:9100"',
-                            [(proyecto, servicio) for servicio in servicios]))
+            etiquetas = f'job="motores-lxc",instance="{motor}.example.org:9100"'
+            if motor == "metricas":
+                etiquetas = 'job="docker-local",instance="docker-local"'
+                valor("up", etiquetas, 1)
+                valor("node_textfile_scrape_error", etiquetas, 0)
+            motores.append((motor, etiquetas, [(proyecto, servicio) for servicio in servicios]))
     for j, (motor, origen, servicios) in enumerate(motores):
         base = f'{origen},motor="{motor}"'
         fallo = caida and motor == "identidad"

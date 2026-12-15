@@ -26,7 +26,9 @@ def dashboard(name):
     return json.loads((root/'opcionales'/(name+'.json')).read_text())
 
 
-def check(name, spec, live):
+def check(name, spec, live, docker_local=False):
+    if docker_local and name != "motores":
+        raise ValueError("El canal local solo admite el lector Docker")
     host, source, max_age = PILOTS[name]
     if spec['uid'] != 'homelab-'+name:
         raise ValueError('UID incorrecto')
@@ -59,7 +61,9 @@ def check(name, spec, live):
         return float(result['value'][1])
 
     sel = '{job="node",host="'+host+'"}'
-    if unique('up'+sel) != 1 or not 0 <= unique('time()-timestamp(up'+sel+')') <= 45:
+    if docker_local:
+        sel = '{job="docker-local"}'
+    if unique('up'+sel) != 1 or not 0 <= unique('time()-timestamp(up'+sel+')') <= (90 if docker_local else 45):
         raise ValueError('Falta una recogida reciente del agente')
     if live and unique('node_textfile_scrape_error'+sel) != 0:
         raise ValueError('Fallo al leer textfile')
@@ -174,13 +178,14 @@ def check(name, spec, live):
     print(name, len(series),'series, edad',int(age),'s,',queries,'consultas. Vacíos',empty)
     if boundaries:
         print('Comprobaciones del límite de antigüedad', boundaries)
-    if set(empty) != (optional if live else set()):
+    if set(empty) != (optional if live or docker_local else set()):
         raise ValueError('La cobertura de los paneles difiere de las series disponibles')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vista', choices=PILOTS)
+    parser.add_argument('--docker-local', action='store_true', help='Verificar la recogida privada del LXC central')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--exportar',action='store_true')
     group.add_argument('--stdin',action='store_true',help='Lote revisado para Prometheus local')
@@ -189,4 +194,4 @@ if __name__ == '__main__':
     if args.exportar:
         print(json.dumps(model))
     else:
-        check(args.vista, model, args.stdin)
+        check(args.vista, model, args.stdin, args.docker_local)
