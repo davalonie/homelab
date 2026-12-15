@@ -26,7 +26,20 @@ def dashboard(name):
     return json.loads((root/'opcionales'/(name+'.json')).read_text())
 
 
-def check(name, spec, live, docker_local=False, motor=None):
+def validar_reserva(estados, sin_catalogo, replicas, reserva):
+    # Mismo orden que ESTADOS en el lector. Comprobar también estados no activos.
+    if sin_catalogo != int(reserva):
+        raise ValueError('Revisar el catálogo de réplicas')
+    if any(v not in range(len(estados)) for v in replicas):
+        raise ValueError('Estado de réplica inválido')
+    for i, total in enumerate(estados):
+        if total != replicas.count(i) + int(i == 0 and reserva):
+            raise ValueError('El contenedor sin catálogo debe estar detenido o hay estados discordantes')
+
+
+def check(name, spec, live, docker_local=False, motor=None, reserva=False):
+    if reserva and not (docker_local and motor):
+        raise ValueError('Seleccionar expresamente el motor con la reserva comprobada')
     if motor is not None and (not docker_local or not re.fullmatch('[a-z][a-z0-9_-]{0,31}', motor)):
         raise ValueError('Se requiere un alias válido y el canal Docker local')
     if docker_local and name != "motores":
@@ -94,19 +107,23 @@ def check(name, spec, live, docker_local=False, motor=None):
         def count(s):
             return unique(prefix+s+sel)
         total = count('containers')
-        if total != sum(count(k) for k in ('running','exited','paused','created','restarting','dead','removing')):
+        estados = [count(k) for k in ('exited','running','paused','restarting','created','dead','removing')]
+        if total != sum(estados):
             raise ValueError('Revisar recuento de estados')
         if count('running') != sum(count(k) for k in ('healthy','unhealthy','starting','unchecked')):
             raise ValueError('Revisar recuento de salud')
         replicas = query(prefix+'state'+sel)
-        if len(replicas)+count('unmapped') != total or (live and count('unmapped')):
+        sin_catalogo = count('unmapped')
+        if len(replicas)+sin_catalogo != total:
             raise ValueError('Revisar el catálogo de réplicas')
+        if live or reserva:
+            validar_reserva(estados, sin_catalogo, [float(r['value'][1]) for r in replicas], reserva)
         for s in series:
             if any(not re.fullmatch('[a-z][a-z0-9_-]{0,31}', s['metric'][k])
                    for k in ('motor','proyecto','servicio') if k in s['metric']):
                 raise ValueError('Alias no válido')
         active_rows = [r for r in replicas if float(r['value'][1]) == 1]
-        if not active_rows or not 0 <= count('running') - len(active_rows) <= count('unmapped'):
+        if not active_rows or not 0 <= estados[1] - len(active_rows) <= sin_catalogo:
             raise ValueError('Inventario de réplicas activas incompleto')
         stats = query(prefix+'stats_success'+sel)
         def by_replica(rows):
@@ -135,7 +152,7 @@ def check(name, spec, live, docker_local=False, motor=None):
                        and (ref not in ('11B','12B') or float(s['value'][1]) > 0)
                        for s in series):
                 optional.add(ref)
-        print('Contenedores',int(total),'activos',int(count('running')),'proyectos',
+        print('Contenedores',int(total),'activos',int(estados[1]),'sin catálogo',int(sin_catalogo),'proyectos',
               len({r['metric']['proyecto'] for r in replicas}))
     elif name == 'rustdesk':
         if unique('rdpanel_hbbs_up'+sel) != 1 or unique('rdpanel_hbbr_usage_up'+sel) != 1:
@@ -192,6 +209,8 @@ if __name__ == '__main__':
     parser.add_argument('vista', choices=PILOTS)
     parser.add_argument('--docker-local', action='store_true', help='Verificar la recogida privada del LXC central')
     parser.add_argument("--motor", help="Alias del lector del canal privado (por defecto central en vivo)")
+    parser.add_argument("--reserva-detenida", action="store_true",
+                        help="Exigir exactamente un contenedor sin catálogo en estado exited, verificado por el operador")
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--exportar',action='store_true')
     group.add_argument('--stdin',action='store_true',help='Lote revisado para Prometheus local')
@@ -200,4 +219,4 @@ if __name__ == '__main__':
     if args.exportar:
         print(json.dumps(model))
     else:
-        check(args.vista, model, args.stdin, args.docker_local, args.motor)
+        check(args.vista, model, args.stdin, args.docker_local, args.motor, args.reserva_detenida)

@@ -39,6 +39,12 @@ Requiere autorización para operar en Proxmox y en el LXC de destino. Confirmar 
 4. Si el origen falla o el presupuesto se supera, se publica solo la fecha y el fallo de ese motor. El estado acumulado se conserva. Si falla la entrega, comprobar la edad del último archivo. A los 180 s se ocultan los datos antiguos. Vigilar también la unidad y el trabajo completo, ya que el canal es compartido.
 5. Para retirar esa fuente, ejecutar `systemctl disable --now homelab-docker-lxc@${motor}.timer`, esperar a que finalice su servicio y trasladar únicamente `/var/lib/homelab-docker-textfile/homelab_lxc_identidad.prom` del destino a una reserva privada fuera del directorio. Conservar su estado y catálogo en privado. Verificar en la ronda siguiente la desaparición de las series actuales y la salud de los demás motores. Retirar las plantillas comunes y recargar systemd solo al retirar la última fuente del puente. Mantener intactos el socket, el lector central y el histórico.
 
+### Comprobación de una reserva detenida
+
+La [migración a Compose](../../sqlserver/README.md) conserva el contenedor original para la vuelta atrás. Cuenta en «Detenidos» y en «Sin catálogo». No tiene etiquetas de Compose. La única réplica que ofrece detalle es la activa. Antes de validar las métricas, comprobar en Docker que el original coincide con el ID reservado, está en estado `exited` con salida cero, tiene desactivado el reinicio y existe un único escritor del volumen.
+
+En la comprobación de ese motor, añadir `--reserva-detenida` junto a `--docker-local --motor "$motor"` en [pilotos.py](../tests/pilotos.py). Se exige exactamente un contenedor sin catálogo en estado `exited` y coincidencia de los siete recuentos de estado con las réplicas identificadas y la reserva. El lector conserva los totales y no exporta el ID. Estas métricas por sí solas no permiten acreditar la identidad del contenedor detenido. En los demás motores mantener la verificación estricta por defecto. Retirar la opción si se retira la reserva en otra intervención autorizada.
+
 ## Ensayo aislado
 
 Desde `stacks/observabilidad`, con Docker local y el binario de Node Exporter 1.9 disponible, ejecutar las siguientes pruebas. Si el binario está fuera del PATH, definir `NODE_EXPORTER` con su ruta absoluta. Preparar [Playwright y Chromium](../docs/pruebas.md) para el ensayo de Grafana.
