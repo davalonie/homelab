@@ -27,6 +27,11 @@ def emitir(t, edad, escenario, valor):
     ]
     fase = os.environ.get("FASE_DOCKER") == "1"
     if fase:
+        canal = 'job="docker-local",instance="docker-local"'
+        valor("up", canal, 1)
+        valor("node_textfile_scrape_error", canal, 0)
+        nombre, _, replicas = motores[1]
+        motores[1] = (nombre, canal, replicas)
         motores[0][2].extend([("fotos", "web"), ("fotos", "datos"), ("editor", "cache")])
         for motor, proyecto, servicios in (
             ('metricas', 'observacion', ['paneles', 'series', 'sondas']),
@@ -34,10 +39,8 @@ def emitir(t, edad, escenario, valor):
             ('datos', 'desarrollo', ['motor']),
         ):
             etiquetas = f'job="motores-lxc",instance="{motor}.example.org:9100"'
-            if motor == "metricas":
-                etiquetas = 'job="docker-local",instance="docker-local"'
-                valor("up", etiquetas, 1)
-                valor("node_textfile_scrape_error", etiquetas, 0)
+            if motor in ("metricas", "remoto"):
+                etiquetas = canal
             motores.append((motor, etiquetas, [(proyecto, servicio) for servicio in servicios]))
     for j, (motor, origen, servicios) in enumerate(motores):
         base = f'{origen},motor="{motor}"'

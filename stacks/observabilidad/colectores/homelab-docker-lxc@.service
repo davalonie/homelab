@@ -1,0 +1,13 @@
+[Unit]
+Description=Lectura filtrada de Docker en LXC para %i
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/observabilidad/docker-lxc/puente.py %i
+StateDirectory=homelab-docker-lxc
+StateDirectoryMode=0700
+TimeoutStartSec=45s
+UMask=0077
+Nice=10
+MemoryMax=192M

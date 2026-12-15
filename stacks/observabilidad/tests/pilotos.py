@@ -26,7 +26,9 @@ def dashboard(name):
     return json.loads((root/'opcionales'/(name+'.json')).read_text())
 
 
-def check(name, spec, live, docker_local=False):
+def check(name, spec, live, docker_local=False, motor=None):
+    if motor is not None and (not docker_local or not re.fullmatch('[a-z][a-z0-9_-]{0,31}', motor)):
+        raise ValueError('Se requiere un alias válido y el canal Docker local')
     if docker_local and name != "motores":
         raise ValueError("El canal local solo admite el lector Docker")
     host, source, max_age = PILOTS[name]
@@ -67,6 +69,9 @@ def check(name, spec, live, docker_local=False):
         raise ValueError('Falta una recogida reciente del agente')
     if live and unique('node_textfile_scrape_error'+sel) != 0:
         raise ValueError('Fallo al leer textfile')
+    if docker_local:
+        motor = motor or ('central' if live else 'metricas')
+        sel = sel[:-1] + ',motor="' + motor + '"}'
     prefix = 'homelab_'+source+'_'
     age = unique('time()-'+prefix+'timestamp_seconds'+sel)
     if not 0 <= age < max_age or unique(prefix+'success'+sel) != 1:
@@ -186,6 +191,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vista', choices=PILOTS)
     parser.add_argument('--docker-local', action='store_true', help='Verificar la recogida privada del LXC central')
+    parser.add_argument("--motor", help="Alias del lector del canal privado (por defecto central en vivo)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--exportar',action='store_true')
     group.add_argument('--stdin',action='store_true',help='Lote revisado para Prometheus local')
@@ -194,4 +200,4 @@ if __name__ == '__main__':
     if args.exportar:
         print(json.dumps(model))
     else:
-        check(args.vista, model, args.stdin, args.docker_local)
+        check(args.vista, model, args.stdin, args.docker_local, args.motor)

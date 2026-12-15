@@ -151,7 +151,37 @@ def ciclo(antes, identidad, inicio, reinicios):
     }
 
 
-def docker(config, estado, salida):
+def capturar(claves, remoto=False):
+    """Proyectar la lectura en origen. Los índices remiten al catálogo de confianza."""
+    indices = {k: i for i, k in enumerate(claves)}
+    espacios = set()
+    muestras = []
+    for fila in inventario():
+        (identidad, status, inicio, reinicios, salud, nano, cuota, periodo, memoria,
+         red, espacio, proyecto, servicio, numero_replica, temporal) = fila
+        indice = indices.get(f"{proyecto}/{servicio}/{numero_replica}")
+        if str(temporal).lower() == "true" or not all((proyecto, servicio, numero_replica)):
+            indice = None
+        if indice is None:
+            muestras.append([None, status, salud])
+            continue
+        datos = {}
+        if status == "running":
+            propia = espacio and espacio not in espacios and red not in ("host", "none") and not red.startswith("container:")
+            if propia:
+                espacios.add(espacio)
+            try:
+                datos = consumo(estadisticas(identidad), propia)
+            except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError):
+                datos = {}
+        if remoto:
+            identidad = hashlib.sha256(identidad.encode()).hexdigest()
+        muestras.append([indice, status, salud, identidad, inicio, reinicios, nano,
+                         cuota, periodo, memoria, datos])
+    return muestras
+
+
+def docker(config, estado, salida, muestras=None):
     catalogo = {}
     for clave, par in config["catalogo"].items():
         proyecto, servicio = map(alias, par)
@@ -160,22 +190,23 @@ def docker(config, estado, salida):
         raise ValueError("catálogo ambiguo")
     previo = json.loads(estado.read_text()) if estado.exists() else {}
     siguiente = {k: v for k, v in previo.items() if k in catalogo.values()}
-    filas = inventario()
-    estados = Counter(fila[1] for fila in filas)
-    sondas = Counter(fila[4] for fila in filas if fila[1] == "running")
+    if muestras is None:
+        muestras = capturar(catalogo)
+    estados = Counter(fila[1] for fila in muestras)
+    sondas = Counter(fila[2] for fila in muestras if fila[1] == "running")
     if estados.keys() - set(ESTADOS) or sondas.keys() - SALUD.keys():
         raise ValueError("estado desconocido")
     for estado_motor in ESTADOS:
         salida.agregar(estado_motor, estados[estado_motor])
     for salud in SALUD:
         salida.agregar(salud or "unchecked", sondas[salud])
-    vistos, espacios = set(), set()
-    for fila in filas:
-        (identidad, status, inicio, reinicios, salud, nano, cuota, periodo, memoria,
-         red, espacio, proyecto, servicio, numero_replica, temporal) = fila
-        etiquetas = catalogo.get(f"{proyecto}/{servicio}/{numero_replica}")
-        if not etiquetas or str(temporal).lower() == "true" or not all((proyecto, servicio, numero_replica)):
+    vistos = set()
+    etiquetas_por_indice = list(catalogo.values())
+    for fila in muestras:
+        if fila[0] is None:
             continue
+        (indice, status, salud, identidad, inicio, reinicios, nano, cuota, periodo, memoria, datos) = fila
+        etiquetas = etiquetas_por_indice[indice]
         if etiquetas in vistos:
             raise ValueError("réplica ambigua")
         vistos.add(etiquetas)
@@ -191,13 +222,6 @@ def docker(config, estado, salida):
         if status != "running":
             actual["ultimos"] = {}
             continue
-        propia = espacio and espacio not in espacios and red not in ("host", "none") and not red.startswith("container:")
-        if propia:
-            espacios.add(espacio)
-        try:
-            datos = consumo(estadisticas(identidad), propia)
-        except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError):
-            datos = {}
         salida.agregar("stats_success", int(bool(datos)), etiquetas)
         anteriores = actual["ultimos"]
         actual["ultimos"] = {}
@@ -211,8 +235,8 @@ def docker(config, estado, salida):
                 if nombre == "cpu_seconds_total":
                     valor /= 1e9
             salida.agregar(nombre, valor, etiquetas)
-    salida.agregar("containers", len(filas))
-    salida.agregar("unmapped", len(filas) - len(vistos))
+    salida.agregar("containers", len(muestras))
+    salida.agregar("unmapped", len(muestras) - len(vistos))
     guardar(estado, json.dumps(siguiente), 0o600)
 
 

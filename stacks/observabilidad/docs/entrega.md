@@ -1,4 +1,4 @@
-# Estado de observabilidad · 14 de diciembre de 2026
+# Estado de observabilidad · 15 de diciembre de 2026
 
 ## Disponible en Grafana
 
@@ -11,7 +11,7 @@ Los ocho dashboards principales siguen en los UID iniciales. Se instalaron los s
 | Invitados | Escalado IEC, memoria disponible de Debian y comparación global independiente. Ensayo de doce invitados y selección de un proxy de 44,4 MiB. | El ranking abarca todos los invitados con CPU disponible. Los huecos no se muestran como uso cero. |
 | Disponibilidad | La aplicación y Prometheus coincidieron por alias. Se descartó la URL obsoleta de un monitor sin perder el destino actual. Diez recogidas correctas seguidas al verificar la fuente. | Grafana comienza en la primera lectura. Las mediciones anteriores permanecen en Kuma. Una sonda en pausa puede dejar de aparecer. La franja gris indica falta de datos, no confirma una pausa. |
 | RustDesk | Nueve señales contrastadas con RD Panel 0.30.0 y dos señales del lector. | La lectura desde Proxmox mantiene el acceso administrativo restringido. No recoge identidades. El relay informa de las sesiones observadas, no de todo el tráfico histórico. |
-| Docker Compose | El inventario, las sondas y los estados de la VM coinciden con el motor. Se verificaron réplicas activas con y sin cuotas y una finalizada. | El historial empieza al instalar el lector. Los LXC siguen fuera de esta vista. La red compartida o ambigua se omite. |
+| Docker Compose | Se contrastaron inventario, sondas y estados de la VM y tres LXC. Entre los cuatro suman 28 contenedores activos y cinco detenidos. | El historial empieza al instalar el lector. El disco de los LXC carece de E/S atribuible por réplica. La red compartida o ambigua se omite. |
 | Salud NVMe | Siete medidas del controlador contrastadas con SMART y dos señales de recogida. | Se lee cada 15 minutos. El desgaste es una estimación del controlador. La ocupación de los sistemas de archivos se consulta en Almacenamiento. |
 
 ## Protección y recursos
@@ -22,13 +22,14 @@ Los ocho dashboards principales siguen en los UID iniciales. Se instalaron los s
 - El archivo privado se cierra a las 00:10 UTC. Se ejecutó el cierre inicial y se verificó la programación. Comprueba el siguiente cierre automático con la [guía del archivo](archivo.md). La prueba de cinco años con tarifas y el informe ocuparon en conjunto menos de 1 MiB.
 - La activación añadió 341 series en la comprobación final. Se midieron 11 de RD Panel, 285 de Docker y 9 de NVMe. El agente aporta otras 36 por archivos y unidades de systemd. En ambos equipos el agente se consulta cada 15 s. Con 1–2 bytes por muestra, se estiman 169–337 MiB adicionales en 90 días sin índices. A 31,30 MiB/día de bloques previos, el escenario superior con nueve días para compactación, 0,35 GiB de escritura y margen para Kuma ronda 3,76 GiB. La ampliación aún no se refleja en un ciclo de bloques completo. Medir de nuevo a los siete días y antes de añadir más fuentes.
 - Los lectores se ejecutan por rondas. En dos arranques de RD Panel, systemd registró 0,77–0,79 s de CPU y un pico de 132 MiB en Proxmox. La lectura de Docker sin escritura consumió unos 0,13 s de CPU y SMART unos 0,06 s incluyendo procesos hijos. Se midieron máximos RSS del intérprete y del mayor proceso hijo de 21 y 38 MiB para Docker y de 21 y 21 MiB para SMART. Las cifras de procesos no equivalen a memoria simultánea ni incluyen el coste de los demonios externos.
+- El [canal privado de Docker](../colectores/local.md) añadió 157 series en total a 60 s, incluidas las automáticas. Estimación de 19–39 MiB de muestras comprimidas adicionales en 90 días, antes de índices. Verificar tras la compactación.
 - [Presupuesto y pruebas de Loki, Alloy, bases y aplicaciones](integraciones.md). No se habilitaron notificaciones ni se cambiaron políticas de copia. El informe de Loki corresponde a un piloto aislado.
 
 ## Próximas fases
 
 El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Se mantienen los trece dashboards de producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
 
-1. [Docker en los LXC](../colectores/README.md) requiere transporte privado, presupuesto y autorización por motor. Las pruebas de lectura detectaron un motor sin etiquetas Compose y ausencia de E/S atribuible en todos los LXC. Mantener el histórico de Debian y evitar puertos nuevos sin autorización.
+1. Validar la separación de [VM Debian y Docker](fase-docker.md) y el detalle por contenedor de los LXC. El motor de SQL Server sigue sin etiquetas Compose. Mantener el histórico de Debian y evitar puertos nuevos sin autorización.
 2. [SQL Server y bases de datos](integraciones.md) requieren permisos específicos, comprobación de carga y validación del motor real. La sintaxis y los resultados de laboratorio no garantizan los permisos de producción.
 3. [Aplicaciones e identidad](aplicaciones.md) se incorporan servicio a servicio. Después se evalúa el piloto de registros y la deduplicación de avisos.
 4. Se propone **01 · Homelab** como inicio en Preferencias de Grafana. Elegir primero si se aplicará al usuario o a la organización. La preferencia permanece intacta hasta una decisión expresa.

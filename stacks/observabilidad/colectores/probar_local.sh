@@ -14,7 +14,17 @@ limpiar() {
 trap limpiar EXIT
 mkdir "$tmp"/{socket,textfile}
 chmod 0711 "$tmp/socket"
-printf 'homelab_docker_success{motor="demo"} 1\nignorar 42\n' > "$tmp/textfile/demo.prom"
+for motor in demo identidad remoto; do
+  cat > "$tmp/textfile/$motor.prom" <<EOF
+# HELP homelab_docker_success success (docker).
+# TYPE homelab_docker_success gauge
+homelab_docker_success{motor="$motor"} 1
+# HELP homelab_docker_restarts_total restarts total (docker).
+# TYPE homelab_docker_restarts_total counter
+homelab_docker_restarts_total{motor="$motor",proyecto="demo",servicio="web"} 2
+EOF
+done
+echo 'ignorar 42' >> "$tmp/textfile/demo.prom"
 python3 -IB - "$tmp" <<'PY' > "$tmp/registro" 2>&1 &
 import os, socket, sys
 s = socket.socket(socket.AF_UNIX)
@@ -35,7 +45,7 @@ for i in {1..50}; do
   sleep .1
 done
 curl -sm 5 -f --unix-socket "$tmp/socket/metrics.sock" http://localhost/metrics > "$tmp/metrics" || { cat "$tmp/registro"; exit 1; }
-grep -q '^homelab_docker_success' "$tmp/metrics"
+grep -q '^node_textfile_scrape_error 0$' "$tmp/metrics"
 grep -q '^ignorar ' "$tmp/metrics"
 ! grep -q '^node_cpu_' "$tmp/metrics" || exit 1
 { echo 'scrape_configs:'; sed 's/^/  /;s/scrape_interval: 60s/scrape_interval: 6s/' docker-local.yaml; } > "$tmp/prom.yml"
@@ -48,7 +58,8 @@ docker run --network none --rm --user "65534:$(id -g)" -v "$tmp/socket:/run/dock
   trap "kill $pid || true" EXIT
   for i in $(seq 1 16); do
     if promtool query instant http://127.0.0.1:9090 "homelab_docker_success{job=\"docker-local\"} == 1" 2>/dev/null |grep -q demo; then
-      promtool query instant http://127.0.0.1:9090 "scrape_samples_post_metric_relabeling == 2" |grep docker-local
+      promtool query instant http://127.0.0.1:9090 "scrape_samples_post_metric_relabeling == 7" |grep docker-local
+      promtool query instant http://127.0.0.1:9090 "sum(homelab_docker_restarts_total) == 6" |grep -F "{} => 6"
       exit 0
     fi
     sleep 1

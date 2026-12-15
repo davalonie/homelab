@@ -17,7 +17,11 @@ assert(Number.isInteger(Number(FIN)));
     for (const [motor, proyecto, servicio] of [
       ['aplicaciones','multimedia','video'],
       ['aplicaciones','musica','audio'],
-      ['identidad','acceso','directorio']
+      ['identidad','acceso','directorio'],
+      ...(process.env.FASE_DOCKER === '1' ? [
+        ['metricas','observacion','paneles'],
+        ['remoto','escritorio','panel']
+      ] : [])
     ]) {
       const params = new URLSearchParams({
         from:String((FIN-21600)*1000), to:String(FIN*1000),

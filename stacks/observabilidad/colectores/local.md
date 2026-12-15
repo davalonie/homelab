@@ -1,6 +1,6 @@
 # Piloto de Docker en el LXC central
 
-La lectura del motor local se puede aislar del Node Exporter general del LXC. El lector de Docker escribe un archivo privado por minuto. Una segunda instancia del binario instalado de Node Exporter recibe conexiones en un socket Unix de systemd y solo lee ese archivo. Prometheus monta en lectura la carpeta del canal y consulta el trabajo `docker-local` cada minuto. El socket del motor Docker queda fuera de ambos procesos de métricas.
+La lectura del motor local se puede aislar del Node Exporter general del LXC. El lector de Docker escribe un archivo privado por minuto. Una segunda instancia del binario instalado de Node Exporter recibe conexiones en un socket Unix de systemd y solo lee los archivos de la carpeta privada. Prometheus monta en lectura la carpeta del canal y consulta el trabajo `docker-local` cada minuto. El socket del motor Docker queda fuera de ambos procesos de métricas.
 
 La opción [`__unix_socket__` de Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#relabel_config) se ha probado con la imagen fijada en Compose, junto con [textfile de Node Exporter](https://github.com/prometheus/node_exporter#textfile-collector) y la activación por descriptor de systemd. La entrada de red del agente general permanece intacta. El nuevo servicio tiene un límite de 48 MiB. El lector se ejecuta por rondas y conserva los contadores en un directorio diferente.
 
@@ -10,7 +10,34 @@ Se agregó el motor del LXC central a **04b · Docker Compose** mediante su sele
 
 La primera revisión dio unos 10,4 MiB de memoria proporcional (PSS) para la instancia privada de Node Exporter, un máximo transitorio de unos 21 MiB para el lector y unos 0,13 segundos de CPU por ronda. Son observaciones iniciales. Se comprobaron los seis destinos, la misma imagen y volumen, el inicio del histórico RAPL y 15 segundos entre lecturas durante el cambio. El agente general siguió sin publicar las series nuevas.
 
-En una reproducción local del JSON activo con muestras reales se contrastaron el inventario, las sondas y el diagnóstico. Solo aparecen tasas tras dos lecturas. El LXC no facilita E/S individual ni cuotas explícitas en los contenedores observados. El panel activo de disco indica «Datos insuficientes». El [generador de la siguiente entrega](../propuestas/fase_docker.py) muestra «Sin E/S atribuible». Los demás motores LXC siguen pendientes.
+En una reproducción local del JSON activo con muestras reales se contrastaron el inventario, las sondas y el diagnóstico. Solo aparecen tasas tras dos lecturas. El LXC no facilita E/S individual ni cuotas explícitas en los contenedores observados. El panel activo de disco indica «Datos insuficientes». El [generador de la siguiente entrega](../propuestas/fase_docker.py) muestra «Sin E/S atribuible». La ampliación a otros dos motores se detalla a continuación.
+
+## Lectura de otros LXC desde Proxmox
+
+**04b · Docker Compose** recibió los motores de Authentik y RustDesk sin cambios en su JSON. En el piloto del 15 de diciembre hubo 48 y 44 series nuevas respectivamente. Junto al lector central son 151 series de Docker, una de textfile y cinco automáticas. Se observaron 152 muestras tras el filtrado, con límite de 256. La VM conserva su trabajo anterior. SQL Server sigue fuera del canal.
+
+El [lector](puente.py) usa dos llamadas locales a `pct exec` como administrador del hipervisor. La primera ejecuta el código del host por la entrada estándar del Python del invitado. El invitado recibe las claves de su catálogo. Solo devuelve índices, estados, huellas, marcas temporales y cifras de uso y límites. Las réplicas sin alias solo aportan recuentos. El host valida la estructura y los nombres de métricas, calcula incrementos y construye etiquetas a partir del catálogo privado. La segunda llamada ejecuta un programa fijo en el LXC central y le entrega las métricas por la entrada estándar. Sustituye atómicamente un archivo por motor con permisos `root:prometheus 0640`. La cuenta de Prometheus carece de acceso a Docker. Los dos LXC de aplicaciones quedan sin agentes nuevos y sin puertos de métricas.
+
+Cada [servicio](homelab-docker-lxc@.service) tiene un límite de 192 MiB y 45 s. Un bloqueo común serializa el trabajo de los dos lectores. El [temporizador](homelab-docker-lxc@.timer) lo inicia cada minuto. En las primeras rondas se registraron picos transitorios de 135–136 MiB por unidad y unos 1,6 s de CPU por lectura en el host, equivalentes entre ambas a cerca del 5 % de un núcleo. Medir de nuevo con carga normal. Las lecturas mediante `pct` explican que el coste supere al del lector local. La memoria máxima de cada unidad no representa una reserva permanente.
+
+### Preparar y comprobar una fuente
+
+Requiere autorización para operar en Proxmox y en el LXC de destino. Confirmar que el canal privado ya está activo. Verificar los dos identificadores del inventario y los tres intérpretes Python antes de instalar. Usar alias únicos, sin compartirlos con el motor central ni con la VM. Reservar hasta 64 series por fuente adicional al dimensionar el [límite del trabajo](docker-local.yaml). Este ejemplo es ficticio.
+
+```json
+{
+  "origen": 501,
+  "destino": 502,
+  "motor": "identidad",
+  "catalogo": {"acceso/web/1": ["acceso", "servidor"]}
+}
+```
+
+1. Comprobar que no hay rutas previas en conflicto y conservar una reserva privada. Instalar `puente.py` y `recolectar.py` juntos en `/usr/local/lib/observabilidad/docker-lxc/`. Dejar el catálogo privado como `/etc/homelab-docker-lxc/identidad.json`. Directorios de root en modo 0700 y ficheros en 0600. Mantener el estado que administra systemd en `/var/lib/homelab-docker-lxc/`.
+2. Validar las unidades con `systemd-analyze verify` e instalar las dos plantillas en `/etc/systemd/system/` en modo 0644. Ejecutar `systemctl daemon-reload` una vez. Para probar sin publicar, ejecutar `python3 -IB /usr/local/lib/observabilidad/docker-lxc/puente.py identidad --comprobar`. Contrastar el inventario con el motor. El ensayo usa un estado desechable.
+3. Definir `motor=identidad` y ejecutar `systemctl start homelab-docker-lxc@${motor}.service`. Comprobar desde el LXC central que el archivo nuevo aparece en el socket, el lector publica éxito y el indicador de error de textfile sigue en cero. Activar `systemctl enable --now homelab-docker-lxc@${motor}.timer`. Tras dos ciclos, verificar en el destino con `python3 -IB tests/pilotos.py motores --docker-local --motor identidad --stdin < opcionales/motores.json`. Repetir para los motores previos. Comprobar los selectores y las tasas en Grafana.
+4. Si el origen falla o el presupuesto se supera, se publica solo la fecha y el fallo de ese motor. El estado acumulado se conserva. Si falla la entrega, comprobar la edad del último archivo. A los 180 s se ocultan los datos antiguos. Vigilar también la unidad y el trabajo completo, ya que el canal es compartido.
+5. Para retirar esa fuente, ejecutar `systemctl disable --now homelab-docker-lxc@${motor}.timer`, esperar a que finalice su servicio y trasladar únicamente `/var/lib/homelab-docker-textfile/homelab_lxc_identidad.prom` del destino a una reserva privada fuera del directorio. Conservar su estado y catálogo en privado. Verificar en la ronda siguiente la desaparición de las series actuales y la salud de los demás motores. Retirar las plantillas comunes y recargar systemd solo al retirar la última fuente del puente. Mantener intactos el socket, el lector central y el histórico.
 
 ## Ensayo aislado
 
@@ -22,14 +49,16 @@ colectores/probar_local.sh
 export OUT="$(mktemp -d)"
 FASE_DOCKER=1 KUMA=1 bash tests/laboratorio.sh bash -ec '
   python3 -B tests/fase_docker.py
-  python3 -B tests/pilotos.py motores --docker-local
+  for motor in metricas identidad remoto; do
+    python3 -B tests/pilotos.py motores --docker-local --motor "$motor"
+  done
   python3 -B tests/pilotos.py motores
   node tests/pilotos.cjs
   ARGS="&var-motor=metricas&var-proyecto=observacion&var-servicio=paneles" node tests/visual.cjs homelab-motores
 '
 ```
 
-El ensayo del canal usa una carpeta privada, un descriptor heredado y un Prometheus aislado sin red. Acorta el intervalo a seis segundos. Deben entrar el indicador Docker y el error de textfile, y descartarse la serie de control. Grafana usa datos sintéticos. Se esperan dos series ausentes en el panel 14 del motor central porque la muestra del LXC omite la E/S de disco. La VM conserva las dos.
+El ensayo del canal usa una carpeta privada, un descriptor heredado y un Prometheus aislado sin red. Acorta el intervalo a seis segundos. Deben entrar tres indicadores de éxito, tres contadores y un indicador de error de textfile. Se descarta la serie de control. Grafana usa datos sintéticos. Se esperan dos series ausentes en el panel 14 del motor central porque la muestra del LXC omite la E/S de disco. La VM conserva las dos.
 
 ## Preparación de la primera instalación
 
@@ -88,6 +117,6 @@ mv -T "$cambio" compose.yaml
 docker compose up -d --wait --wait-timeout 90 --no-deps --force-recreate --pull never prometheus
 ```
 
-Verificar el volumen, los destinos anteriores y `up{job="docker-local"}`, la fecha inicial de RAPL, la retención activa, las sondas de Kuma y la ausencia de duplicados por motor. Tras dos recogidas válidas ejecutar `python3 -IB tests/pilotos.py motores --docker-local --stdin < opcionales/motores.json` desde una copia privada de las pruebas en el LXC. Verificar el selector de motor en Grafana. Comparar CPU, memoria, errores y bloques a las 24 horas y tras compactación antes de ampliar.
+Verificar el volumen, los destinos anteriores y `up{job="docker-local"}`, la fecha inicial de RAPL, la retención activa, las sondas de Kuma y la ausencia de duplicados por motor. Tras dos recogidas válidas ejecutar `python3 -IB tests/pilotos.py motores --docker-local --stdin < opcionales/motores.json` desde una copia privada de las pruebas en el LXC. Verificar el selector de motor en Grafana. Comparar CPU, memoria, errores y bloques a las 24 horas y tras compactación para revisar la proyección de retención.
 
 Si falla la activación o la comprobación, restituir `$reserva/anterior.yaml` por sustitución atómica y repetir la misma orden de Compose para Prometheus. Verificar los destinos originales. Deshabilitar y detener el temporizador y el socket nuevos, esperar al final del lector y detener el servicio privado. Retirar a la reserva solo las cuatro unidades creadas, recargar systemd y guardar el catálogo, el estado y la última muestra en privado. Mantener el agente compartido, los volúmenes y los históricos.
