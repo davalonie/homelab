@@ -22,6 +22,7 @@ Empieza en **01 · Homelab**. Comprueba primero la recogida de métricas y el es
 | --- | --- |
 | [Entrega](docs/entrega.md) | Progreso, alcance y lista de archivos. |
 | [Arquitectura de paneles](docs/arquitectura.md) | Distribución acordada de las familias 01 a 14 y alcance de cada servicio. |
+| [Fase 1 · Docker](docs/fase-docker.md) | Inventario privado, vistas de VM y Docker en laboratorio y comprobaciones previas al piloto. |
 | [Centralización](docs/centralizacion.md) | Qué conservar en cada equipo, piloto de Alloy y límites de memoria. |
 | [Auditoría](docs/auditoria.md) | Inventario público agregado, versiones, límites y presupuesto. |
 | [Galería](docs/galeria.md) | Vistas activas y opcionales, comparación visual y comprobaciones. |
