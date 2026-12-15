@@ -1,6 +1,16 @@
 # Observabilidad
 
-Uptime Kuma comprueba la disponibilidad de los servicios. Prometheus recoge métricas y Grafana las presenta en paneles. Puedes añadir cAdvisor para contenedores y PVE Exporter para Proxmox. Para una instalación nueva empieza por [preparar los servicios](#preparar-los-servicios).
+Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético comparten un LXC. Para una instalación nueva empieza por [preparar los servicios](#preparar-los-servicios).
+
+## Arquitectura de observabilidad
+
+[![Flujo de métricas desde Proxmox, Debian y las aplicaciones hasta el LXC de observabilidad y los paneles de Grafana](docs/Arquitectura%20de%20observabilidad.png)](docs/Arquitectura%20de%20observabilidad.png)
+
+[Ampliar el diagrama](docs/Arquitectura%20de%20observabilidad.png) · [Arquitectura general del homelab](../../README.md#arquitectura) · [Mapa de paneles](docs/arquitectura.md)
+
+Las flechas moradas siguen el flujo de los datos. Prometheus consulta periódicamente Node Exporter en Proxmox y Debian, cAdvisor en la VM, PVE Exporter y Uptime Kuma. Grafana consulta Prometheus y muestra también el informe histórico que el proceso diario genera a partir de los cierres de energía guardados en SQLite.
+
+Los bloques en **ámbar con borde discontinuo** indican ampliaciones previstas. El [piloto de logs centralizados](docs/centralizacion.md) propone filtrar los eventos en origen y recibirlos en el mismo LXC mediante Caddy, un único Alloy y Loki. La integración de las copias y la lectura SMART del futuro HDD también están pendientes.
 
 ## Centro de control
 

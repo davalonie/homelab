@@ -1,12 +1,14 @@
 # Homelab
 
-Proxmox permite separar los servicios de acceso e identidad en contenedores LXC y alojar las aplicaciones en una máquina virtual Debian con Docker Compose. Tailscale proporciona acceso privado, Pi-hole resuelve los nombres, Caddy termina HTTPS y Authentik gestiona el inicio de sesión de las aplicaciones compatibles.
+Proxmox VE aloja siete contenedores LXC y una máquina virtual Debian con Docker Compose. Tailscale proporciona acceso privado, Pi-hole resuelve los nombres internos, Caddy gestiona HTTPS y Authentik centraliza el inicio de sesión de las aplicaciones compatibles.
 
 ## Arquitectura
 
-![Diagrama del homelab con el acceso remoto, los servicios y el almacenamiento](Homelab%20completo.png)
+[![Arquitectura del homelab con los siete LXC, la VM Debian, el almacenamiento y las copias previstas](Homelab%20completo.png)](Homelab%20completo.png)
 
-El diagrama muestra el diseño original. La guía de música ya utiliza Requiem en lugar de Armonía. La tabla incluye también RD Panel y SQL Server, incorporados después de crear el mapa.
+[Ampliar el diagrama](Homelab%20completo.png) · [Arquitectura de observabilidad](stacks/observabilidad/README.md#arquitectura-de-observabilidad) · [Diagrama original](docs/arquitectura-original.png)
+
+Los bloques en **ámbar con borde discontinuo** indican ampliaciones previstas. El plan de copias contempla un HDD local y, como posible destino externo, Amazon S3 para fotos, configuraciones y otros datos críticos. La copia externa excluiría las películas, series y música recuperables. Queda por elegir entre Restic y Kopia.
 
 ## Servicios
 
@@ -26,7 +28,9 @@ Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar l
 
 ## Centro de control
 
-Los [ocho dashboards principales](stacks/observabilidad/docs/galeria.md) conectan el resumen con el nodo físico, los invitados, los contenedores, la red, el almacenamiento y la energía. Se han verificado trece vistas en total, incluidas Disponibilidad, Archivo energético, RD Panel, Docker Compose en la VM y Salud NVMe. La galería usa datos sintéticos. El [archivo diario de energía](stacks/observabilidad/docs/archivo.md) permite conservar cierres UTC durante cinco años. La [guía de despliegue](stacks/observabilidad/docs/despliegue.md) separa las vistas básicas de las integraciones con Kuma, RustDesk, SQL Server, motores Docker, NVMe y aplicaciones. Consulta el [estado de las pruebas](stacks/observabilidad/docs/entrega.md).
+Grafana reúne **13 vistas verificadas**. Las ocho principales cubren el resumen, Proxmox, los invitados, Docker, la energía, la red y el almacenamiento. Las cinco adicionales permiten revisar la disponibilidad, el archivo energético, RustDesk y RD Panel, Docker Compose en la VM y la salud del NVMe.
+
+La [galería de Grafana](stacks/observabilidad/docs/galeria.md) muestra capturas con datos sintéticos. El [archivo diario de energía](stacks/observabilidad/docs/archivo.md) conserva hasta cinco años de cierres en UTC.
 
 [Entrega](stacks/observabilidad/docs/entrega.md) · [Auditoría](stacks/observabilidad/docs/auditoria.md) · [Conservación de paneles](stacks/observabilidad/docs/matriz.md) · [Pruebas](stacks/observabilidad/docs/pruebas.md) · [Despliegue por fases y reversión](stacks/observabilidad/docs/despliegue.md)
 
