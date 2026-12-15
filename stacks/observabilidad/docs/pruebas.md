@@ -19,7 +19,7 @@ El 15 de diciembre de 2026 se publicaron los cambios de red en 02, 03, 03b, 04, 
 | Navegación | Clic en dos nombres de Proxmox, uno LXC y otro VM, y en una barra Docker. Se comprobaron UID, rango, servidor y contenedor, grupo, selección múltiple, tarifa, margen, URL de Hoy y apertura de Explorar. Los enlaces entre Resumen y Disponibilidad conservaron el intervalo. Una franja de estado abrió el servicio seleccionado. |
 | Kuma | Se comprobó el filtro con dos destinos para el mismo identificador. Se evaluaron dos cronologías de 18 sondas y 361 puntos por sonda, sin duplicados. Las pruebas diferencian cuatro estados de Kuma, error de recogida y ausencia de muestra. La disponibilidad en Grafana comienza con la integración. |
 | Lectores activos | [RD Panel, Docker en Debian y cuatro LXC y SMART](../colectores/README.md). Tras la [separación de Debian y Docker](fase-docker.md), los 14 UID y las definiciones de Grafana coinciden con los ficheros desplegados. Se verificaron los seis destinos y el canal privado de Docker. |
-| Fuentes opcionales | [SQL Server](integraciones.md#c--sql-server-2025) con 14 métricas en Developer, ensayo reversible en la instancia real y vistas con datos sintéticos. [Entradas de aplicaciones](aplicaciones.md) probadas con motores locales de PostgreSQL, MongoDB, Redis, Valkey, Caddy y Navidrome. Queda por medir la carga continuada y comprobar los permisos de las aplicaciones. |
+| Fuentes opcionales | [SQL Server](integraciones.md#c--sql-server-2025) con 14 métricas en Developer, ensayo reversible y activación verificada a través del canal privado. [Entradas de aplicaciones](aplicaciones.md) probadas con motores locales de PostgreSQL, MongoDB, Redis, Valkey, Caddy y Navidrome. Queda por medir la carga continuada y comprobar los permisos de las aplicaciones. |
 | Alertas y registros | Ocho reglas y 32 evaluaciones de promtool. El [piloto de Loki y Alloy](integraciones.md) verificó el enlace a Explore, el filtro y la retención de 72 h con compactación acelerada. Se eliminó físicamente el bloque de 96 h y se conservó el de 1 h. No se enviaron notificaciones. |
 
 El lote real reutiliza expresiones idénticas. Cada consulta GET distinta tiene un límite de 5 s y se deja una pausa de 90 ms. Se evaluaron 15 min, 1 h, 6 h, 24 h, 7 y 14 días. Para 6 h se usó `query_range` en series con paso de cinco minutos y siete puntos diarios más el extremo inicial en el gráfico diario. Para el resto se comprobó el punto final interpolando el rango y los pasos. La prueba del pico térmico usa otras ventanas y pasos. Todas las incidencias se simularon fuera del homelab.
@@ -161,3 +161,15 @@ El segundo proceso evalúa exclusivamente el lote de confianza recibido por la e
 - Confirmar el siguiente cierre UTC, la procedencia de las tarifas y el crecimiento de bloques. Vigilar el margen de los 90 días tras incorporar cada fuente.
 - Autorizar y probar [una integración cada vez](despliegue.md). Revisar alcance, acceso mínimo, cardinalidad y consumo real antes de habilitar sus paneles.
 - Validar restricciones de acceso a Loki, retención y datos descartados en el entorno de destino. Las reglas y los canales de aviso requieren activación explícita.
+
+## SQL Server mediante el canal privado
+
+El ensayo de alta, lectura y retirada en la misma imagen Developer rechazó una retirada con identidad ajena. En producción, tres marcas consecutivas distintas con 14 indicadores y sin etiquetas de aplicación, seis destinos sanos y cero errores de textfile. El canal pasó de 160 a 175 muestras de 256. Se verificaron los 15 UID y las 25 consultas de 10. Cuando la tasa de operaciones fue cero, las dos esperas medias quedaron vacías. La vista se renderizó en cuatro anchos con datos sintéticos.
+
+```bash
+python3 -B tests/test_sql_canal.py
+SQL_LOCAL=1 OPCIONALES=1 ESCENARIO=caida bash tests/laboratorio.sh python3 -B tests/sql_estados.py
+SQL_LOCAL=1 OPCIONALES=1 KUMA=1 bash tests/laboratorio.sh node tests/visual.cjs homelab-sql
+```
+
+El [ensayo de motor](integraciones.md#c--sql-server-2025) utiliza datos ficticios. El escenario de caída comprueba también una marca antigua con valores aún presentes.

@@ -1,6 +1,6 @@
 # Arquitectura acordada para Grafana
 
-**Actualizado el 15 de diciembre de 2026.** La [galería](galeria.md) refleja las 14 vistas activas. El diagrama inicial aún agrupa Debian y Docker.
+**Actualizado el 15 de diciembre de 2026.** La [galería](galeria.md) refleja las 15 vistas activas. El diagrama inicial aún agrupa Debian y Docker.
 
 | Nº | Vista | Alcance | Estado |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@
 | 07b | Salud NVMe | SMART, reserva, temperatura y desgaste | Activa |
 | 08 | RustDesk y RD Panel | Presencia y relay agregados | Activa |
 | 09 | Disponibilidad | Sondas de Uptime Kuma | Activa |
-| 10 | Bases de datos | SQL Server y futuros motores de uso propio | Vista en laboratorio. Ensayo SQL real revertido |
+| 10 | Bases de datos | SQL Server y futuros motores de uso propio | Activa en SQL Server |
 | 11 | Multimedia | Jellyfin, Navidrome, Requiem y Aurral | Prevista |
 | 11b | Gestión multimedia | Seerr, Radarr, Sonarr, Prowlarr y Bazarr | Prevista |
 | 11c | Descargas | qBittorrent y FlareSolverr si hay señales útiles | Prevista |
@@ -33,7 +33,7 @@
 
 Desde **03 · Invitado**, pulsa **Estado**. En la VM puedes abrir Debian o Docker filtrado por la VM. Cada LXC con un único proyecto abre **04b**. En **04 · Docker** la tabla y los históricos reúnen la VM y los LXC. Pulsa una celda de Proyecto para comparar réplicas en **04b** o una de Contenedor para abrir su ficha en **04c**. Los enlaces conservan el periodo. El resumen mantiene un acceso independiente al histórico de cAdvisor.
 
-SQL Server ya usa [Compose](../../sqlserver/README.md) con la misma imagen, licencia, identidad y almacenamiento. La observación del contenedor forma parte de 04. La vista [10 · Bases de datos](integraciones.md#c--sql-server-2025) distingue la actividad de la instancia del uso de ficheros de la base elegida. Los procedimientos se probaron en el motor real en una transacción revertida. La recogida periódica sigue pendiente.
+SQL Server ya usa [Compose](../../sqlserver/README.md) con la misma imagen, licencia, identidad y almacenamiento. La observación del contenedor forma parte de 04. La vista [10 · Bases de datos](integraciones.md#c--sql-server-2025) distingue la actividad de la instancia del uso de ficheros de la base elegida. Tras el ensayo reversible se activó el [lector privado](../colectores/sql.md) con dos procedimientos firmados y una conexión local por minuto.
 
 ### Lista de imágenes declaradas
 
@@ -52,11 +52,11 @@ Para revisar dependencias internas hará falta una lista de componentes de softw
 
 ## Criterios de navegación y alcance
 
-- Mantener las 14 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
+- Mantener las 15 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
 - **10 es una única vista.** Empezar por SQL Server. Incorporar PostgreSQL, MySQL o MariaDB solo cuando se instalen como servicios que el usuario administra directamente. No crear un 10b para las bases internas. MongoDB de Overleaf, bases de Immich o Authentik y cachés internas quedan fuera del panel 10 y del plan de nuevos exportadores. Su consumo como contenedores sigue visible en 04b.
 - Separar reproducción, gestión y descargas. La reserva 11c es exclusiva de descargas. Si una aplicación solo aporta disponibilidad, mantener su sonda en 09. Mostrar cada indicador funcional después de contrastar su fuente.
 - El 14 recibirá enlaces de las vistas de servicio con la aplicación y el periodo seleccionados. Separar ausencia de fuente, pérdida de eventos y ausencia de errores. Usar Prometheus para recuentos que exijan precisión y Loki para investigar casos.
-- La plantilla `sql.json` corresponde a 10. La de servicios aporta ejemplos para varias familias y la de copias queda fuera del alcance. No importar en bloque las opcionales. Reservar 13 para identidad y seguridad. Las copias las gestiona el usuario.
+- La vista 10 se genera con `colectores/vista_sql.py`. El JSON opcional sin transformar requiere SQL Exporter. La de servicios aporta ejemplos para varias familias y la de copias queda fuera del alcance. No importar en bloque las opcionales. Reservar 13 para identidad y seguridad. Las copias las gestiona el usuario.
 
 ## Ubicación de los servicios
 

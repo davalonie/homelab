@@ -1,0 +1,11 @@
+[Unit]
+Description=Lectura de los agregados privados de SQL Server
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/observabilidad/docker-lxc/sql_canal.py
+TimeoutStartSec=40s
+UMask=0077
+Nice=10
+MemoryMax=192M

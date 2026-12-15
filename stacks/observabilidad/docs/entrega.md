@@ -2,10 +2,11 @@
 
 ## Disponible en Grafana
 
-Grafana mantiene los 13 UID anteriores y añade **04 · Docker**. El UID de Debian pasa a **03b · VM Debian**. Se actualizaron seis JSON y se añadió uno. El catálogo cargado coincidió con las 14 definiciones en disco. La actualización conservó la fila de Kuma, el archivo energético, los lectores y los históricos. No hizo falta reiniciar servicios.
+Grafana conserva las 14 vistas anteriores, incluidas **03b · VM Debian** y **04 · Docker**. Añade **10 · Bases de datos**. Se contrastaron las 15 definiciones cargadas con los archivos en disco. Se mantuvieron históricos, UID y servicios en ejecución.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |
+| SQL Server | Se validaron 25 consultas de la [vista 10](../colectores/sql.md) tras tres ciclos. | Actividad de la instancia, TempDB, ficheros, registro y E/S de la base de uso propio. El histórico comienza al activar el lector. |
 | Energía | [Regresión](energia.md) de 14 expresiones en 13 escenarios. Coinciden los 301 pares numéricos y las 47 ausencias. [Archivo diario](archivo.md) contrastado con el corte preservado y el panel de energía. | Los días insuficientes quedan sin kWh. Sin tarifas documentadas no se atribuyen precios históricos. La tarifa y el margen del dashboard interactivo siguen funcionando como hipótesis editables. |
 | Temperatura | CPU global y núcleo 3 conservaron el máximo entre muestras al pasar de 6 h a 7 d y 30 d. | La ventana larga todavía es parcial. El ensayo sintético cubre un periodo completo. |
 | Invitados | Escalado IEC, memoria disponible de Debian y comparación global independiente. Ensayo de doce invitados y selección de un proxy de 44,4 MiB. | El ranking abarca todos los invitados con CPU disponible. Los huecos no se muestran como uso cero. |
@@ -25,12 +26,14 @@ Grafana mantiene los 13 UID anteriores y añade **04 · Docker**. El UID de Debi
 - El [canal privado de Docker](../colectores/local.md) añadió 183 series en total a 60 s, incluidas las automáticas. Estimación de 23–45 MiB de muestras comprimidas adicionales en 90 días, antes de índices. Solo el último bloque de dos horas incluía parte de la primera hora del lector SQL. Revisar la tendencia tras compactar y a las 24 horas. El límite de tamaño podría acortar la retención del detalle.
 - [Presupuesto y pruebas de Loki, Alloy, bases y aplicaciones](integraciones.md). No se habilitaron notificaciones ni se cambiaron políticas de copia. El informe de Loki corresponde a un piloto aislado.
 
+El lector SQL termina entre ciclos. Durante las primeras ejecuciones la unidad de Proxmox alcanzó cerca de 135 MiB de memoria transitoria y 1,5–1,6 s de CPU por minuto. El límite de la unidad es 192 MiB. Estas cifras incluyen el coste de ejecutar `pct`. Falta medir la tendencia a largo plazo. Se mantuvieron el volumen y la retención de Prometheus. La media de los diez últimos bloques al activar la vista fue de 31,59 MiB/día. Los tres últimos, aún cortos, equivalían a 39,79 MiB/día. Con el margen de escritura y compactación anterior el escenario corto llega a 4,20 GiB. La duración efectiva puede ser inferior a 90 días.
+
 ## Próximas fases
 
-El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Hay 14 vistas en producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
+El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Hay 15 vistas en producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
 
 1. Volver a medir el crecimiento de bloques tras compactar y al completar la primera semana con cinco motores. El seguimiento automático de versiones y vulnerabilidades queda aplazado hasta completar la observabilidad.
-2. El [ensayo de SQL Server](integraciones.md#c--sql-server-2025) validó los 14 agregados en el motor real y se revirtió. Antes de publicar 10 quedan por validar el transporte, la carga continuada y el presupuesto de retención.
+2. Revisar la continuidad del [lector de SQL Server](../colectores/sql.md) y el margen del canal privado antes de ampliarlo. Añade 15 series cada 60 s, unos 1,85–3,71 MiB de muestras en 90 días a 1–2 bytes por muestra, antes de índices.
 3. [Aplicaciones e identidad](aplicaciones.md) se incorporan servicio a servicio. Después se evalúa el piloto de registros y la deduplicación de avisos.
 4. Se propone **01 · Homelab** como inicio en Preferencias de Grafana. Elegir primero si se aplicará al usuario o a la organización. La preferencia permanece intacta hasta una decisión expresa.
 

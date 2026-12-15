@@ -25,6 +25,7 @@ DIA = 24 * HORA
 
 def generar(fin, escenario):
     acumulados = defaultdict(float)
+    sql_local = os.getenv("SQL_LOCAL") == "1"
     ampliar_kuma = os.environ.get("KUMA") == "1"
     sondas = ("Jellyfin", "Immich", "SQL Server", "RD Panel")
     if ampliar_kuma:
@@ -32,6 +33,8 @@ def generar(fin, escenario):
                    "Fotos", "Portal", "Radio", "Demo", "Imagen", "Pruebas", "Consola")
 
     def valor(nombre, etiquetas, dato):
+        if sql_local and nombre.startswith("homelab_mssql_"):
+            nombre = nombre.replace("homelab_mssql_", "homelab_docker_mssql_")
         sys.stdout.write(f"{nombre}{{{etiquetas}}} {dato:.6f} {t}\n")
 
     def contador(nombre, etiquetas, tasa, intervalo=15):
@@ -166,9 +169,17 @@ def generar(fin, escenario):
             sql = 'job="mssql",instance="sql.example.org:9399"'
             # El exportador puede responder HTTP 200 con cero o nueve métricas.
             fallo_sql = escenario == "caida"
-            if not (fallo_sql and 60 * 60 < edad <= 75 * 60):
+            sin_sql = fallo_sql and 60 * 60 < edad <= 75 * 60
+            if sql_local:
+                sql = 'job="docker-local",instance="docker-local"'
+                if os.getenv("FASE_DOCKER") != "1":
+                    valor("up", sql, 1)
+                if not sin_sql:
+                    vieja = fallo_sql and 85 * 60 < edad <= 100 * 60
+                    valor("homelab_docker_mssql_timestamp_seconds", sql, 0 if caida else t - (180 if vieja else 10))
+            elif not sin_sql:
                 valor("up", sql, int(not caida))
-            if not (fallo_sql and (edad <= 30 * 60 or 60 * 60 < edad <= 75 * 60)):
+            if not sin_sql and not (fallo_sql and edad <= 30 * 60):
                 if not (fallo_sql and edad <= 45 * 60):
                     valor("homelab_mssql_user_sessions", sql, 5 + int(ciclo * 10))
                     valor("homelab_mssql_requests", sql, 2 + int(actividad * 11))

@@ -8,7 +8,7 @@ Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético comparte
 
 [Ampliar el diagrama](docs/Arquitectura%20de%20observabilidad.png) · [Arquitectura general del homelab](../../README.md#arquitectura) · [Mapa de paneles](docs/arquitectura.md)
 
-El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 14 vistas activas.
+El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 15 vistas activas.
 
 Las flechas moradas siguen el flujo de los datos. Prometheus consulta periódicamente Node Exporter en Proxmox y Debian, cAdvisor en la VM, PVE Exporter y Uptime Kuma. Grafana consulta Prometheus y muestra también el informe histórico que el proceso diario genera a partir de los cierres de energía guardados en SQLite.
 
@@ -16,7 +16,7 @@ Los bloques en **ámbar con borde discontinuo** indican ampliaciones previstas. 
 
 ## Centro de control
 
-Empieza en **01 · Homelab**. Comprueba primero la recogida de métricas y el estado de los invitados. Abre Kuma para contrastar la experiencia de los clientes. Pulsa un nombre de Proxmox o una barra de Docker para investigar el recurso sin perder el intervalo. El botón **Explorar** descubre las vistas por etiqueta.
+Empieza en **01 · Homelab**. Comprueba primero la recogida de métricas y el estado de los invitados. Abre Kuma para contrastar la experiencia de los clientes. Pulsa un nombre de Proxmox o una barra de Docker para investigar el recurso sin perder el intervalo. El botón **Explorar** descubre las vistas por etiqueta. En [10 · Bases de datos](colectores/sql.md) puedes revisar sesiones, bloqueos, espacio, registro y E/S de SQL Server. La lectura privada se renueva cada minuto.
 
 [![Resumen de Grafana con datos sintéticos](docs/capturas/fase1/resumen-1366.png)](docs/galeria.md)
 
@@ -175,7 +175,7 @@ Arranca primero `docker compose up -d --wait uptime-kuma`. En el asistente de Ku
 | RustDesk - Servidor ID | Puerto TCP | Dirección del servidor RustDesk, puerto `21116`. |
 | RustDesk - Relay | Puerto TCP | Dirección del servidor RustDesk, puerto `21117`. |
 
-Las pruebas TCP comprueban que el servicio acepta conexiones. Para [SQL Server](../sqlserver/README.md) no se necesitan credenciales y no se ejecutan consultas. Las dos pruebas de RustDesk no cubren UDP ni una sesión remota completa.
+Las pruebas TCP comprueban que el servicio acepta conexiones. La sonda de Kuma para [SQL Server](../sqlserver/README.md) funciona sin credenciales. La vista 10 utiliza una cuenta distinta y dos procedimientos firmados. Las dos pruebas de RustDesk no cubren UDP ni una sesión remota completa.
 
 Para [RD Panel](../rustdesk/rdpanel/README.md), adapta el nombre de ejemplo. Una respuesta sana contiene `{"db":"ok","status":"ok"}`. Si utilizas un proxy, puedes autorizar únicamente `GET /healthz` desde el origen del monitor. Verifica que las rutas de administración mantengan sus restricciones.
 

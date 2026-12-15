@@ -11,7 +11,10 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1] / "propuestas"
 sys.path.insert(0, str(BASE))
-from ensayo_mssql import ensayo
+sys.path.insert(0, str(BASE.parent / "colectores"))
+from ensayo_mssql import alta, baja, ensayo
+from sql_canal import parse, render
+from sql_local import read
 
 IMAGE = next(
     line.split()[1]
@@ -87,6 +90,17 @@ def test(cid, admin, binary):
     trial = sql(ensayo()).splitlines()
     assert trial[-1] == "Revertido" and [len(row.split("|")) for row in trial[:-1]] == [5, 9]
     print("Ensayo transaccional revertido")
+    suffix = secrets.token_hex(8)
+    credential = "Az9_" + secrets.token_hex(24)
+    assert sql(alta(suffix, credential)).splitlines()[-1] == "Instalado"
+    local = parse(read(cid, suffix, credential))
+    assert len(local) == 14 and local["user_sessions"] == 0 and local["data_bytes"] > 0
+    assert len(render(local, 1).splitlines()) == 30
+    sql(baja(secrets.token_hex(8)), error="51002")
+    assert len(parse(read(cid, suffix, credential))) == 14
+    assert sql(baja(suffix)).splitlines()[-1] == "Retirado"
+    assert sql("SELECT COUNT(*) FROM sys.server_principals WHERE RIGHT(name,16)='" + suffix + "'") == "0"
+    print("Alta, lectura local y retirada comprobadas")
     sql(f"""CREATE TABLE dbo.prueba (id int PRIMARY KEY, n int);
     INSERT dbo.prueba VALUES (1,0);
     CREATE LOGIN lector WITH PASSWORD='{reader}', DEFAULT_DATABASE=monitor;

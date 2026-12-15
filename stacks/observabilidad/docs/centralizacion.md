@@ -1,6 +1,6 @@
 # Centralizar la observabilidad en un LXC
 
-**Evaluación de 15 de diciembre de 2026. Solo laboratorio.** Se recomienda mantener Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético donde están. Para el futuro panel 14, probar Loki monolítico, **un Alloy** y una entrada HTTPS privada en el mismo LXC. Mantener el origen de cada señal junto a su servicio. La propuesta [de paneles](arquitectura.md) y esta prueba son independientes del Compose operativo.
+**Evaluación de 15 de diciembre de 2026. El piloto de logs sigue en laboratorio.** Se recomienda mantener Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético donde están. Para el futuro panel 14, probar Loki monolítico, **un Alloy** y una entrada HTTPS privada en el mismo LXC. Mantener el origen de cada señal junto a su servicio. La propuesta [de paneles](arquitectura.md) y esta prueba son independientes del Compose operativo.
 
 ## Qué trasladar y qué conservar
 
@@ -11,7 +11,7 @@
 | cAdvisor y lector de Compose | Conservar ambos en la VM. El primero mantiene las series de CPU y memoria de trabajo de las vistas 04 y 04c. El segundo mide inventario, salud, reinicios y uso con otra cadencia y definiciones. No sumar los dos recuentos. Evitar desplegar cAdvisor por defecto en cada LXC. |
 | Otros motores Docker | Reutilizar el agente ya instalado en observabilidad si se valida su acceso privado. En los demás, estudiar lectores locales con catálogo de alias. Evitar poner un trabajo adicional de Prometheus por cada contenedor. No exponer la API del motor ni montar los sockets en el servidor central. |
 | APIs y métricas de aplicaciones | Consultar desde el centro si ya hay una ruta privada, autorización de lectura acotada y respuesta agregada. Si la respuesta incluye sesiones, identidades o rutas, filtrar en origen. Reutilizar los [adaptadores de aplicaciones](aplicaciones.md) y escalonar los procesos. No crear un contenedor permanente por API. |
-| SQL Server | Evaluar un único SQL Exporter central solo si el canal privado, los permisos y el coste de las consultas lo permiten. Si necesita acceso local, dejarlo junto al motor. Excluir las bases internas de aplicaciones. |
+| SQL Server | El cliente local lee dos módulos firmados cada minuto. El [canal privado](../colectores/sql.md) entrega las cifras a Prometheus sin un exportador permanente. La estimación de SQL Exporter corresponde a la alternativa de laboratorio. |
 | Logs | Una sola cadena de recepción, filtrado e indexación. Los equipos envían códigos limitados. El envío remoto necesita un productor en cada origen o una capacidad nativa equivalente. |
 
 El diagnóstico de solo lectura cubrió el host, la VM y los siete LXC. Todos ejecutan systemd-journald y disponen de Python 3, OpenSSL y curl. No se encontró rsyslog activo, systemd-journal-upload ni Alloy instalado. En los cinco motores Docker había 34 contenedores incluidos los detenidos, 23 con el controlador `local` y 11 con `json-file`. Se consultó el controlador de cada contenedor además del valor predeterminado del motor. No se extrajeron mensajes reales para este ensayo.

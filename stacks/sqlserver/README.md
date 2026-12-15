@@ -1,5 +1,7 @@
 # SQL Server para desarrollo
 
+La vista [10 · Bases de datos](../observabilidad/colectores/sql.md) usa un lector local de agregados con dos procedimientos firmados. El alta es independiente de Compose. La comprobación de disponibilidad de Kuma solo prueba la conexión TCP.
+
 La [plantilla de Compose](compose.yaml) usa SQL Server 2025 Developer. Publica el puerto TCP 1433 en loopback por defecto y utiliza un volumen externo en `/var/opt/mssql`.
 
 ## Instalación

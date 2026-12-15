@@ -17,7 +17,10 @@ def get(path):
 
 panels = {p["id"]: p for p in get("/api/dashboards/uid/homelab-sql")["dashboard"]["panels"]}
 assert get("/api/dashboards/uid/homelab-motores")["dashboard"]["uid"] == "homelab-motores"
-for minutes, state in ((80, 14), (65, None), (50, 14), (35, 9), (20, 0), (5, -1)):
+cases = [(80, 14), (65, None), (50, 14), (35, 9), (20, 0), (5, -1)]
+if os.getenv("SQL_LOCAL") == "1":
+    cases.append((90, -1))  # Datos presentes pero caducados.
+for minutes, state in cases:
     for pid in (1, 7, 3, 11, 15, 16):
         for target in panels[pid]["targets"]:
             params = urlencode({"query": target["expr"], "time": int(os.environ["FIN"]) - minutes * 60})
