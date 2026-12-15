@@ -46,7 +46,7 @@ mkdir -p private
 
 El informe lee las plantillas base `compose.yaml` y `compose.cadvisor.yaml` de `HEAD`. Incluye proyecto, servicio, imagen, etiqueta, digest y las relaciones explícitas de `depends_on`. Omite los overlays y los valores del entorno privado. Distingue la referencia predeterminada de Requiem y la base de compilación de Overleaf. Los cambios en TeX Live pueden afectar a la imagen final aunque se conserve la misma base.
 
-Se completó un [primer contraste privado por motor](fase-docker.md) y una prueba de navegación con cinco orígenes sintéticos. Registrar por separado la imagen en uso, la versión verificable de la aplicación, la fecha de creación de la imagen y la última recreación observada del contenedor. Mantener los identificadores completos en el inventario privado. Evitar etiquetas de Prometheus por paquete o vulnerabilidad.
+Se contrastaron [dos inventarios privados de los cinco motores](fase-docker.md#comparar-dos-inventarios). El comparador local distingue los cambios de imagen, las recreaciones y los arranques observados. Registrar por separado la imagen en uso, la versión verificable de la aplicación, la fecha de creación de la imagen y la última recreación observada del contenedor. Mantener los identificadores completos en el inventario privado. Evitar etiquetas de Prometheus por paquete o vulnerabilidad.
 
 Para revisar dependencias internas hará falta una lista de componentes de software (SBOM) de la imagen final por plataforma. Una etiqueta como `2025-latest` no permite deducir la revisión instalada. Marcar los componentes sin evidencia como pendientes de revisión. La comprobación de actualizaciones queda para otra fase.
 

@@ -39,6 +39,20 @@ python3 -B stacks/observabilidad/tests/contrastar_imagenes.py \
 
 El contraste compara proyecto y servicio, y exige una referencia de repositorio y digest coincidente. En contenedores independientes busca una única imagen coincidente. Esto no acredita una instalación con Compose. Una diferencia entre el índice multiplataforma y el manifiesto local puede requerir comprobación manual. En compilaciones locales hay que verificar la imagen final por separado. La etiqueta OCI puede describir la distribución base. El inventario aún no identifica todos los paquetes internos ni evalúa vulnerabilidades.
 
+## Comparar dos inventarios
+
+Guarda cada lectura en un directorio diferente, con los mismos alias de motor como nombres de archivo. Ejecuta [el comparador](../tests/cambios_imagenes.py) en la raíz del clon. El informe contiene nombres privados. No lo publiques.
+
+```bash
+umask 077
+python3 -B stacks/observabilidad/tests/cambios_imagenes.py \
+  private/lecturas-anteriores private/lecturas-actuales > private/cambios-imagenes.json
+```
+
+El comparador identifica una réplica por motor, proyecto, servicio y número. Comprueba plataforma e ID local de imagen aunque la etiqueta siga siendo la misma. Distingue una recreación con la misma imagen de un nuevo arranque por las fechas de creación e inicio. Para tareas puntuales y contenedores independientes utiliza la fecha exacta de creación dentro del motor. Rechaza claves duplicadas, motores ausentes y capturas desordenadas. Un alta con una imagen ya observada en ese motor puede corresponder a una migración.
+
+El informe describe diferencias entre dos observaciones. Una ausencia no demuestra que se haya borrado un contenedor. Los cambios intermedios que se reviertan antes de la siguiente lectura pueden pasar inadvertidos. El comparador se ejecuta bajo demanda y no actualiza la tabla de 04.
+
 ## Generar las siete vistas
 
 Desde `stacks/observabilidad`, prepara un directorio vacío y privado. Parte de las plantillas base y añade Kuma antes de generar la navegación. El ejemplo usa [invitados ficticios](../tests/invitados.example.json). Para el lote privado sustituye los alias, el mapa y el CSV por los del mismo corte verificado. El mapa asocia el nombre exacto de Proxmox a un alias por motor. La plantilla identifica la VM con el nombre `docker`.

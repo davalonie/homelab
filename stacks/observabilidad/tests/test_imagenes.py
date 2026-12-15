@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import cambios_imagenes as cambios
 import contrastar_imagenes as contraste
 import inventario_compose as git
 
@@ -120,6 +121,53 @@ services:
             salida = io.StringIO()
             contraste.escribir([DECLARADA], [src], salida)
             self.assertIn("'=1+1", salida.getvalue())
+
+    def test_cambios_de_imagen(self):
+        fila = {
+            "proyecto": "prueba",
+            "servicio": "datos",
+            "replica": "1",
+            "puntual": False,
+            "imagen_id": IMAGEN,
+            "referencia": "db:latest",
+            "creado_contenedor": "t1",
+            "plataforma": "linux/amd64",
+            "inicio": "t1",
+            "estado": "running",
+        }
+        antes = {"fecha": "2026-01-01T10:00:00Z", "contenedores": [fila]}
+        despues = {"fecha": "2026-01-02T10:00:00Z", "contenedores": [fila]}
+
+        def comparar(**modificaciones):
+            actual = dict(despues, contenedores=[dict(fila, **modificaciones)])
+            return cambios.comparar(antes, actual)["cambios"]
+
+        self.assertEqual(comparar(), [])
+        self.assertEqual(comparar(inicio="t2")[0]["cambio"], "nuevo arranque observado")
+        self.assertEqual(comparar(creado_contenedor="t2")[0]["cambio"], "recreación con la misma imagen")
+        self.assertEqual(comparar(imagen_id=DIGEST, creado_contenedor="t2")[0]["cambio"], "otra imagen")
+        self.assertEqual(comparar(plataforma="linux/arm64")[0]["cambio"], "otra plataforma")
+        self.assertEqual(comparar(estado="exited")[0]["cambio"], "estado")
+        with self.assertRaises(ValueError):
+            cambios.comparar(despues, antes)
+        with self.assertRaises(ValueError):
+            cambios.indexar({"contenedores": [fila, fila]})
+        independiente = dict(fila, proyecto="", servicio="", replica="")
+        nuevo = dict(fila, creado_contenedor="t2")
+        informe = cambios.comparar(
+            dict(antes, contenedores=[independiente]),
+            dict(despues, contenedores=[dict(independiente, estado="exited"), nuevo]),
+        )
+        self.assertEqual([x["cambio"] for x in informe["cambios"]], ["alta", "estado"])
+        self.assertTrue(informe["cambios"][0]["imagen_observada_antes"])
+        self.assertNotIn(IMAGEN, json.dumps(informe))
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "antes").mkdir()
+            (d / "despues").mkdir()
+            (d / "antes/ejemplo.json").write_text(json.dumps(antes))
+            with self.assertRaises(ValueError):
+                cambios.informe(d / "antes", d / "despues")
 
     def test_enlaces_privados(self):
         with tempfile.TemporaryDirectory() as tmp:
