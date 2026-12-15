@@ -1,5 +1,11 @@
 # Pruebas y estado de la entrega
 
+## Disco de Docker en los LXC
+
+El 16 de diciembre de 2026, antes del despliegue, se contrastaron dos rondas de estadísticas de Docker con los contadores por dispositivo de los nueve contenedores activos de los LXC. Las pruebas de `python3 -B colectores/test_colectores.py -v` simulan LVM sobre una partición, capas con cifras distintas, topología incompleta, ausencia de la fila física y dos discos.
+
+Tras actualizar los [dos lectores](../colectores/local.md#disco-por-contenedor), se evaluaron en Prometheus las consultas de disco de los JSON desplegados en un mismo instante. Se compararon ambas tasas en 04 para 29 contenedores, en 04b para los cuatro proyectos de los LXC y en 04c para cada una de sus nueve réplicas activas. Coincidieron por motor, proyecto y servicio. Las seis fuentes siguieron disponibles. El canal `docker-local` pasó de 175 a 193 muestras de un máximo de 256, sin errores de lectura. Las 18 series nuevas a 60 s representan entre 2,2 y 4,5 MiB en 90 días a 1–2 bytes por muestra, antes de índices y WAL.
+
 ## Unidades de red y tráfico de invitados
 
 El 15 de diciembre de 2026 se publicaron los cambios de red en 02, 03, 03b, 04, 04b, 04c y 06. Se validaron las 14 vistas cargadas y el contenido de los archivos sin reiniciar servicios. En 06, las dos gráficas usan el mismo conjunto de ocho invitados y el estado de las interfaces ocupa todo el ancho. Para repetir la comprobación ejecuta `CENTRO_DOCKER=1 KUMA=1 bash tests/laboratorio.sh python3 -B tests/red.py` desde el directorio de observabilidad. La prueba contrasta las tasas de cada invitado con ambos contadores de Proxmox y comprueba la disposición de 06. Verifica además la conversión de bytes a bits en las vistas de red y que el disco siga en bytes por segundo. Antes y después de la recarga se cotejó cada tasa modificada con la lectura en bytes multiplicada por ocho en el mismo instante.

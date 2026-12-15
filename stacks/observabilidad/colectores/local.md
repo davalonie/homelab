@@ -4,13 +4,21 @@ La lectura del motor local se puede aislar del Node Exporter general del LXC. El
 
 La opción [`__unix_socket__` de Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#relabel_config) se ha probado con la imagen fijada en Compose, junto con [textfile de Node Exporter](https://github.com/prometheus/node_exporter#textfile-collector) y la activación por descriptor de systemd. La entrada de red del agente general permanece intacta. El nuevo servicio tiene un límite de 48 MiB. El lector se ejecuta por rondas y conserva los contadores en un directorio diferente.
 
-## Piloto activo
+## Piloto inicial
 
-Se agregó el motor del LXC central a **04b · Docker Compose** mediante su selector existente. El lector publica 59 series de Docker. Prometheus conserva además el indicador de textfile y cinco series automáticas. A 60 segundos, las 65 series equivalen a unos 8,4 millones de muestras en 90 días. La estimación de 8 a 16 MiB de datos comprimidos a 1–2 bytes por muestra excluye bloques temporales, índices y WAL.
+Se agregó el motor del LXC central a **04b · Docker Compose** mediante su selector existente. El lector publicó inicialmente 59 series de Docker. Prometheus conserva además el indicador de textfile y cinco series automáticas. A 60 segundos, las 65 series equivalen a unos 8,4 millones de muestras en 90 días. La estimación de 8 a 16 MiB de datos comprimidos a 1–2 bytes por muestra excluye bloques temporales, índices y WAL.
 
 La primera revisión dio unos 10,4 MiB de memoria proporcional (PSS) para la instancia privada de Node Exporter, un máximo transitorio de unos 21 MiB para el lector y unos 0,13 segundos de CPU por ronda. Son observaciones iniciales. Se comprobaron los seis destinos, la misma imagen y volumen, el inicio del histórico RAPL y 15 segundos entre lecturas durante el cambio. El agente general siguió sin publicar las series nuevas.
 
-En una reproducción local del JSON activo con muestras reales se contrastaron el inventario, las sondas y el diagnóstico. Solo aparecen tasas tras dos lecturas. El LXC no facilita E/S individual ni cuotas explícitas en los contenedores observados. El panel activo de disco indica «Datos insuficientes». El [generador de la siguiente entrega](../propuestas/fase_docker.py) muestra «Sin E/S atribuible». La ampliación a otros tres motores se detalla a continuación.
+En una reproducción local del JSON activo con muestras reales se contrastaron el inventario, las sondas y el diagnóstico. Solo aparecen tasas tras dos lecturas. Durante el piloto, el lector descartaba la E/S al detectar varias capas de almacenamiento. Tampoco se observaron cuotas explícitas.
+
+## Disco por contenedor
+
+El 16 de diciembre de 2026 se actualizaron los lectores de Proxmox y del LXC central. Docker ya ofrecía los bytes del contenedor en el volumen lógico, el pool, el volumen de datos y el NVMe. En SQL Server sumar las cuatro filas habría cuadruplicado el tráfico observado. El lector [identifica el único disco físico](README.md) y conserva exclusivamente el contador del contenedor en esa capa. La comprobación se ejecuta en cada origen y se mantienen las etiquetas anteriores.
+
+Las vistas 04, 04b y 04c calculan la tasa en B/s sobre cinco minutos. Hacen falta dos muestras. Un valor de cero indica que el contador no avanzó en las muestras disponibles. «Sin E/S atribuible» indica que la consulta carece de datos utilizables. El histórico de los LXC empieza con la corrección. La [vista 10](sql.md) mide por separado la actividad de SQL Server en sus ficheros.
+
+Para revertir el cambio, restaurar la copia previa de cada lector en su propio origen. Conservar el estado y comprobar la siguiente ronda de los cuatro motores. Las series anteriores seguirán disponibles hasta su caducidad.
 
 ## Lectura de otros LXC desde Proxmox
 

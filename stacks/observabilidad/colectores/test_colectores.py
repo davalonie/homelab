@@ -28,6 +28,54 @@ def stats(n):
                 {"major": 8, "minor": 0, "op": "Write", "value": 30*n}]}}
 
 
+class DiscoLVM(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        self.raiz = base / "block"
+        self.raiz.mkdir()
+        self.disco = base / "disco"
+        (self.disco / "device").mkdir(parents=True)
+        (self.disco / "slaves").mkdir()
+        (self.raiz / "8:0").symlink_to(self.disco)
+        particion = self.disco / "particion"
+        particion.mkdir()
+        (particion / "partition").write_text("1")
+        for minor, padre in enumerate((particion, base / "dm0", base / "dm1")):
+            nodo = base / f"dm{minor}"
+            (nodo / "slaves").mkdir(parents=True)
+            (nodo / "slaves" / "origen").symlink_to(padre)
+            (self.raiz / f"253:{minor}").symlink_to(nodo)
+        self.devs = {(253, 0), (253, 1), (253, 2), (8, 0)}
+
+    def test_una_capa_fisica_por_contenedor(self):
+        bruto = stats(8)
+        bruto["blkio_stats"]["io_service_bytes_recursive"] = [
+            {"major": a, "minor": b, "op": op, "value": valor}
+            for a, b in self.devs for op, valor in (("Read", 150), ("Write", 50 if a == 8 else 45))
+        ]
+        elegir = mod.dispositivo_io
+        with patch.object(mod, "dispositivo_io", lambda devs: elegir(devs, self.raiz)):
+            datos = mod.consumo(bruto, False)
+            self.assertEqual(datos["read_bytes_total"], 150)
+            self.assertEqual(datos["written_bytes_total"], 50)
+            (self.raiz / "253:2").unlink()
+            datos = mod.consumo(bruto, False)
+            self.assertNotIn("read_bytes_total", datos)
+            self.assertIn("cpu_seconds_total", datos)
+
+    def test_dos_discos_o_sin_contador_fisico(self):
+        self.assertIsNone(mod.dispositivo_io(self.devs - {(8, 0)}, self.raiz))
+        otro = self.disco.parent / "otro"
+        (otro / "device").mkdir(parents=True)
+        (otro / "slaves").mkdir()
+        (self.raiz / "8:16").symlink_to(otro)
+        self.assertIsNone(mod.dispositivo_io(self.devs | {(8, 16)}, self.raiz))
+        (self.disco.parent / "dm1" / "slaves" / "rama").symlink_to(otro)
+        self.assertIsNone(mod.dispositivo_io(self.devs, self.raiz))
+
+
 class MotorSimulado(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -143,7 +191,9 @@ class Colectores(unittest.TestCase):
         bruto["networks"]["eth1"] = {"rx_bytes": 123}
         bruto["blkio_stats"]["io_service_bytes_recursive"].append(
             {"major": 250, "minor": 2, "op": "Read", "value": 100})
-        self.assertEqual(mod.consumo(bruto, True), {"memory_bytes": 8192, "cpu_seconds_total": 8000000000})
+        elegir = mod.dispositivo_io
+        with patch.object(mod, "dispositivo_io", lambda devs: elegir(devs, self.base)):
+            self.assertEqual(mod.consumo(bruto, True), {"memory_bytes": 8192, "cpu_seconds_total": 8000000000})
 
     @patch.object(mod, "estadisticas", side_effect=OSError)
     @patch.object(mod, "inventario")

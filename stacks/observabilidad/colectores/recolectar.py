@@ -111,6 +111,48 @@ def estadisticas(identidad):
         return json.loads(respuesta.read(1 << 20))
 
 
+def dispositivo_io(dispositivos, raiz=Path("/sys/dev/block")):
+    """Una capa ya es inequívoca. Para varias, exigir una única raíz física medida."""
+    if len(dispositivos) == 1:
+        return next(iter(dispositivos))
+    if not dispositivos or len(dispositivos) > 64:
+        return None
+
+    # LVM thin puede repetir los bytes en el volumen, el pool, los datos y el disco.
+    # No sumar capas ni elegir por tamaño o por coincidencia de contadores.
+    try:
+        nodos = {}
+        for dev in dispositivos:
+            if any(type(n) is not int or n < 0 for n in dev):
+                return None
+            nodos[dev] = (raiz / f"{dev[0]}:{dev[1]}").resolve(strict=True)
+        pendientes = list(nodos.values())
+        vistos, discos = set(), set()
+        while pendientes:
+            nodo = pendientes.pop()
+            if nodo in vistos:
+                continue
+            vistos.add(nodo)
+            if len(vistos) > 128:
+                return None
+            if (nodo / "partition").is_file():
+                pendientes.append(nodo.parent)
+                continue
+            capas = list((nodo / "slaves").iterdir())
+            if capas:
+                pendientes.extend(capa.resolve(strict=True) for capa in capas)
+            elif (nodo / "device").is_dir():
+                discos.add(nodo)
+            else:
+                return None
+        if len(discos) == 1:
+            return next((dev for dev, nodo in nodos.items() if nodo in discos), None)
+    except (OSError, RuntimeError):
+        # Un montaje parcial de sysfs no debe hacer desaparecer CPU, RAM o red.
+        return None
+    return None
+
+
 def consumo(stats, propia):
     datos = {}
     cpu = stats.get("cpu_stats", {}).get("cpu_usage", {})
@@ -119,10 +161,11 @@ def consumo(stats, propia):
     memoria = stats.get("memory_stats", {})
     if "usage" in memoria:
         datos["memory_bytes"] = numero(memoria["usage"])
-    # Una sola capa de dispositivos. Varios pares major/minor son ambiguos en LVM.
     io = stats.get("blkio_stats", {}).get("io_service_bytes_recursive") or []
     activos = [fila for fila in io if fila["op"].lower() in ("read", "write")]
-    if len({(fila["major"], fila["minor"]) for fila in activos}) == 1:
+    dispositivo = dispositivo_io({(fila["major"], fila["minor"]) for fila in activos})
+    if dispositivo is not None:
+        activos = [fila for fila in activos if (fila["major"], fila["minor"]) == dispositivo]
         for op, prefijo in (("read", "read"), ("write", "written")):
             filas = [fila for fila in activos if fila["op"].lower() == op]
             if len(filas) == 1:
