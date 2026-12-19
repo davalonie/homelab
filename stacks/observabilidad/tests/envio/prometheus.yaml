@@ -1,0 +1,12 @@
+# Exclusivo de la prueba sin red. Ventana acelerada y transporte de loopback.
+scrape_configs:
+  - job_name: docker-local
+    scrape_interval: 1s
+    scrape_timeout: 900ms
+    sample_limit: 256
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "homelab_docker_.*|node_textfile_scrape_error|homelab_rdpanel_(success|timestamp_seconds)|rdpanel_.*"
+        action: keep

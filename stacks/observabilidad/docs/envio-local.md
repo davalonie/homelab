@@ -1,0 +1,66 @@
+# Opción 3 · Recogida en origen y envío al LXC central
+
+**Estudio de laboratorio del 19 de diciembre de 2026.** Recomendamos probar primero el motor Docker de Authentik. La configuración de producción sigue intacta. El ahorro eléctrico queda por medir en el mismo servidor con carga comparable.
+
+## Qué se ahorra
+
+Hoy Proxmox entra en tres LXC para leer Docker y vuelve a entrar en observabilidad por cada entrega. El lector interno de SQL requiere otros dos accesos y RD Panel uno más. En total, nueve ejecuciones de `pct exec` por minuto, unas 12 960 al día. El [puente](../colectores/puente.py) ya serializa los tres motores mediante un bloqueo. Varios trabajos consecutivos pueden caer en la misma ventana de energía de 15 s.
+
+Las mediciones de las unidades de [Docker](../colectores/local.md), [SQL y RD Panel](entrega.md) suman aproximadamente 6,8–7,3 segundos de CPU por minuto en Proxmox. Se tomaron por separado. La lectura real del servicio seguirá teniendo un coste en el invitado. El histórico previo al alta del lector interno SQL muestra una asociación entre el trabajo de los tres motores y los picos de CPU y DRAM. Un exceso de 4,19 W durante 15 s de cada minuto equivaldría a unos 1,05 W de media si fuese constante y enteramente atribuible a ese trabajo. Esta referencia no permite predecir el ahorro ni el consumo en el enchufe.
+
+## Arquitectura candidata
+
+```text
+LXC Authentik    Docker               ─┐
+LXC RustDesk     Docker + RD Panel    ─┼─ HTTPS con mTLS → Caddy interno
+LXC SQL Server   Docker + SQL Server  ─┘                    ↓
+                                               receptor sin acceso a Docker
+                                                            ↓
+                                               archivos privados por origen
+                                                            ↓
+                                          Node Exporter local → Prometheus
+```
+
+- Una unidad breve por origen cada minuto. Usar [temporizadores de systemd](https://man7.org/linux/man-pages/man5/systemd.timer.5.html) con segundos de calendario distintos, por ejemplo 05, 25 y 45, y precisión de 1 s. Ajustar los segundos tras comparar los demás temporizadores y la consulta de Prometheus. Medir también las activaciones del procesador. Repartir los picos puede aumentar el consumo medio si interrumpe el reposo.
+- Reutilizar la proyección local de Docker, los dos procedimientos firmados de SQL y las métricas agregadas de RD Panel. Un envío por LXC, sin trasladar contraseñas ni abrir accesos entrantes en los orígenes. Mantener sin cambios la VM, el lector del propio LXC central, SMART, RAPL, cAdvisor y Kuma.
+- En observabilidad, compartir el futuro [Caddy interno de eventos](centralizacion.md) con una ruta específica de métricas. El [certificado de cliente verificado](https://caddyserver.com/docs/caddyfile/directives/tls) determina el origen. El receptor solo debe escuchar detrás del proxy en un canal privado. Resolver etiquetas y destinos a partir de un catálogo central. Separar permisos de métricas y logs. No hacen falta Alloy ni Loki para el envío de métricas.
+- Publicar mediante sustitución atómica de [archivos de texto para Node Exporter](https://github.com/prometheus/node_exporter#textfile-collector) en el canal privado existente. Mantener el scrape de 60 s. El caso real conserva el socket Unix. El laboratorio usa loopback sin red exterior y un scrape de 1 s para probar rápidamente la integración.
+
+## Ensayo reproducible
+
+Desde `stacks/observabilidad`, con Docker local en Linux, OpenSSL, Bash y Python 3, ejecutar en un equipo de pruebas.
+
+```bash
+bash tests/envio/laboratorio.sh
+SIN_CACHE=1 REPOSO=0 bash tests/envio/laboratorio.sh
+```
+
+El [ensayo](../tests/envio/laboratorio.sh) usa imágenes fijadas, certificados efímeros y contenedores desechables sin puertos publicados. El [simulador](../tests/envio/prueba.py) sustituye inventario, estadísticas de Docker y respuestas SQL y RD por ejemplos. Ejecuta los cálculos de los lectores con cinco réplicas, validación, TLS, escritura atómica y lectura mediante Node Exporter. Cada ronda arranca tres intérpretes sucesivos. Se repiten 21 rondas aceleradas, 63 procesos. El coste del cliente se mide con el tiempo de CPU de los hijos. Para Caddy y el receptor se mide el proceso principal. La PSS es la memoria proporcional observada tras la carga.
+
+| Medida | Resultado de referencia |
+| --- | ---: |
+| Tres emisores con caché de módulos, mediana de 20 rondas | 246 ms de CPU por ronda |
+| Tres emisores sin caché de módulos en la imagen de prueba | 850 ms de CPU por ronda |
+| Caddy y receptor, media de 21 rondas | 8,1 y 4,3 ms de CPU por ronda |
+| PSS de Caddy y receptor después de la carga | 48,8 y 27,6 MiB |
+| Mayor RSS de un emisor transitorio | 27,2 MiB |
+| Cuerpos JSON de los tres envíos, sin cabeceras ni TLS | 1 578 bytes por ronda |
+
+Durante un minuto en reposo ninguno de los dos procesos centrales registró un incremento apreciable de CPU con la resolución de 10 ms de la prueba. Esto no implica consumo eléctrico nulo.
+
+La caché de módulos evita repetir la compilación de Python. Cada emisor termina al enviar. El ensayo usa una caché privada temporal. En los LXC habrá que comprobar qué módulos ya están compilados. Las cifras dependen de la imagen, el procesador y la carga. No incluyen las llamadas reales a Docker, SQL ni RD Panel, el coste del enlace de red ni los demás procesos del host. En el LXC de 2 GiB hay que medir el margen conjunto con Grafana y Prometheus. Si se comparte Caddy con logs, contar el proxy una sola vez.
+
+## Compatibilidad y riesgos
+
+- El [filtro actual](../colectores/docker-local.yaml) descarta RD Panel. La [vista 08](../colectores/vista_rdpanel.py) lee el trabajo del host. El [filtro de laboratorio](../tests/envio/prometheus.yaml) admite las señales de RD y se verificaron las 13 consultas de 08 con el nuevo origen y su caducidad tras 151 s. Para migrar, adaptar 08 con un corte temporal que use la serie antigua antes del cambio y la nueva después, sin sumarlas. Verificar los intervalos de cinco minutos que crucen el corte. Guardar la definición previa y el instante de transición.
+- El canal tenía 193 muestras de un máximo de 256. Mover las 11 de RD dejaría unas 204 y margen para 52 con el mismo inventario. Revisar la cifra real antes de ampliar. Verificar la continuidad de las etiquetas y los contadores de 04, 04b, 04c y 10.
+- El ensayo rechaza clientes sin certificado, certificados firmados no autorizados, cambios de identidad por cabecera, rutas ajenas, cuerpos excesivos, campos de otro origen, lecturas antiguas, adelantadas o repetidas y valores SQL inválidos. Comprueba que una petición inválida conserva las últimas métricas. El límite de 16 KiB y la tolerancia de 30 s son valores de prueba.
+- El servidor Python de prueba es monohilo y usa un estado temporal. No instalarlo en producción. Faltan límites por origen, rotación y revocación de certificados, versión del catálogo, estado persistente, escritura restringida, aislamiento de fallos dentro de cada lote y pruebas de reinicio. Si SQL falla, publicar el estado de SQL por separado y conservar una lectura Docker válida. Admitir como máximo una instantánea pendiente por emisor. Los relojes deben estar sincronizados. Ocultar lecturas vencidas a los 150 s en SQL y RD y a los 180 s en Docker.
+- Los permisos de acceso a Docker son elevados. Separar la lectura local privilegiada del envío sin privilegios. El receptor solo debe poder escribir métricas validadas en su directorio. Evitar que el cliente decida etiquetas, nombres de archivo o comandos.
+
+## Piloto propuesto
+
+1. Medir 24 h de referencia con la cadencia actual. Registrar la potencia media y el percentil 95 de CPU y DRAM, energía acumulada, segundos de CPU por unidad, memoria activa del LXC, swap, presión de memoria y fallos de recogida. Comparar después franjas equivalentes de actividad, en particular sin transcodificaciones ni copias. Un medidor en el enchufe permitiría comprobar el equipo completo.
+2. Con autorización, probar solo Authentik en paralelo durante diez rondas. Escribir en un directorio de contraste fuera de Prometheus. Comprobar inventario, estados, tasas y caducidad. Excluir esta duplicación temporal del cálculo de ahorro.
+3. Tras validar, parar el lector anterior de ese motor, esperar a que termine, conservar su estado y migrar los acumulados al receptor. Mantener un solo escritor. Medir otras 24 h y repetir el contraste en orden inverso si hay dudas. Pasar a SQL y finalmente a RustDesk solo si hay ahorro reproducible y se mantiene la calidad.
+4. Si hay pérdida de datos, duplicados o presión de memoria, detener el nuevo envío y esperar a que termine. Recuperar el estado compatible más reciente, reactivar el temporizador original y comprobar las tasas tras dos muestras. Para RD, restaurar también el filtro y la vista correspondientes. Conservar el histórico.

@@ -1,0 +1,28 @@
+{
+	admin off
+	auto_https off
+}
+
+https://:8443 {
+	bind 127.0.0.1
+	tls /tls/servidor.crt /tls/servidor.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /tls/ca.crt
+		}
+	}
+	request_body {
+		max_size 16KiB
+	}
+	@lote {
+		method POST
+		path /metricas
+		header Content-Type application/json
+	}
+	handle @lote {
+		reverse_proxy 127.0.0.1:8511 {
+			header_up X-Huella {tls_client_fingerprint}
+		}
+	}
+	respond 403
+}
