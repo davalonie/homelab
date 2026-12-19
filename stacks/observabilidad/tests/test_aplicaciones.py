@@ -317,8 +317,13 @@ class Aplicaciones(unittest.TestCase):
         indicadores = [p for p in v["panels"] if p["type"] == "stat"]
         self.assertEqual(len(indicadores), 6)
         self.assertIn('categoria="Acceso"', indicadores[1]["targets"][0]["expr"])
-        self.assertIn('mensaje!~"HTTP 401 .*"', v["panels"][-2]["targets"][0]["expr"])
-        self.assertIn('mensaje=~"HTTP 401 .*"', v["panels"][-1]["targets"][0]["expr"])
+        self.assertIn('mensaje=~"HTTP 401 .*"', indicadores[3]["targets"][0]["expr"])
+        for vista in (v, vistas.registro_rd().d):
+            (registro,) = [p for p in vista["panels"] if p["type"] == "logs"]
+            self.assertEqual(registro["options"]["sortOrder"], "Descending")
+            consulta = registro["targets"][0]["expr"].split(" | line_format ")[0]
+            total = vista["panels"][1]["targets"][0]["expr"]
+            self.assertIn("count_over_time(" + consulta + " | keep nivel", total)
         with self.assertRaises(ValueError):
             vistas.registro_rd(True, "https://panel.example/privado")
         self.assertNotIn("rd_actividad", str(vistas.registro_rd().d))
@@ -327,7 +332,7 @@ class Aplicaciones(unittest.TestCase):
         for generar in (vistas.seguridad, vistas.nginx, vistas.registro_rd, vistas.logs):
             vista = generar().d
             registros = [p for p in vista["panels"] if p["type"] == "logs"]
-            self.assertEqual(len(registros), 2 if generar is vistas.registro_rd else 1)
+            self.assertEqual(len(registros), 1)
             for panel in vista["panels"]:
                 for consulta in panel.get("targets", []):
                     expr = consulta["expr"]

@@ -802,7 +802,7 @@ def registro_rd(investigar=False, panel=None):
             + " | keep nivel [${__range_s}s])) or vector(0)"
         )
 
-    ayuda = "Registros en ambos listados, incluidos los HTTP 401. Una misma operación puede generar varias entradas."
+    ayuda = "Registros del periodo seleccionado, incluidos los HTTP 401. Una misma operación puede generar varias entradas."
     v.indicadores(
         ("Eventos", total(""), "short", ayuda),
         (
@@ -821,7 +821,7 @@ def registro_rd(investigar=False, panel=None):
             "HTTP 401 · Nginx",
             total(' | componente="Nginx" | mensaje=~"HTTP 401 .*"'),
             "short",
-            "Respuestas HTTP 401. Incluye consultas sin sesión y envíos de credenciales. Detalle al pie de la vista.",
+            "Respuestas HTTP 401. Incluye consultas sin sesión y envíos de credenciales.",
         ),
         ("Administración", total(' | categoria="Administración"'), "short", ayuda),
         ("Alta o crítica", total(' | nivel=~"alto|critico"'), "short", ayuda),
@@ -832,19 +832,12 @@ def registro_rd(investigar=False, panel=None):
             t.update(datasource=LOKI, queryType="instant")
     lista(
         v,
-        "Actividad · excepto HTTP 401",
-        expr + ' | mensaje!~"HTTP 401 .*"' + formato,
-        12,
-        "Últimas 250 entradas. Despliega una línea para consultar motivo, resultado y origen. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Los usuarios se consultan en RD Panel. Los HTTP 401 se muestran debajo."
+        "Actividad · últimas 250 entradas",
+        expr + formato,
+        15,
+        "Despliega una línea para consultar motivo, resultado y origen. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Los usuarios se consultan en RD Panel."
         if investigar
-        else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes. Los HTTP 401 se muestran debajo.",
-    )
-    lista(
-        v,
-        "Nginx · respuestas HTTP 401",
-        expr + ' | componente="Nginx" | mensaje=~"HTTP 401 .*"' + formato,
-        8,
-        "Últimas 250 respuestas. Una consulta GET puede devolver 401 al cargar el panel sin sesión. Un POST al inicio de sesión puede generar también un rechazo en la auditoría de RD Panel. Para contar los intentos fallidos usa Fallos · RD Panel.",
+        else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes.",
     )
     return v
 
