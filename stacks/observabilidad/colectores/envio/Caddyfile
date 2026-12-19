@@ -1,0 +1,38 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 4s
+			read_body 5s
+			idle 5s
+		}
+	}
+}
+
+https://:8443 {
+	bind {$IP_RECEPTOR}
+	tls /etc/homelab-tls/servidor.crt /etc/homelab-tls/servidor.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/homelab-tls/ca.crt
+		}
+	}
+	request_body {
+		max_size 16KiB
+	}
+	@lote {
+		method POST
+		path /metricas
+		header Content-Type application/json
+		remote_ip {$ORIGENES}
+	}
+	handle @lote {
+		reverse_proxy unix//run/homelab-lotes/entrada.sock {
+			header_up X-Huella {tls_client_fingerprint}
+		}
+	}
+	respond 403
+}

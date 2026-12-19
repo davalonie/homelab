@@ -2,7 +2,7 @@
 
 **Evaluación de 15 de diciembre de 2026. El piloto de logs sigue en laboratorio.** Se recomienda mantener Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético donde están. Para el futuro panel 14, probar Loki monolítico, **un Alloy** y una entrada HTTPS privada en el mismo LXC. Mantener el origen de cada señal junto a su servicio. La propuesta [de paneles](arquitectura.md) y esta prueba son independientes del Compose operativo.
 
-**Estudio del 19 de diciembre.** Se ha ensayado el [envío de métricas desde cada LXC](envio-local.md) para eliminar las nueve llamadas por minuto a `pct exec` de Docker, SQL y RD Panel. La prueba usa datos simulados y la pasarela prevista para los registros. Falta medir el consumo eléctrico en el servidor.
+**Piloto del 19 de diciembre.** Tras el [ensayo](envio-local.md), Authentik y Pi-hole ya [envían métricas al centro](../colectores/envio/README.md) mediante una entrada mTLS independiente del proxy de usuarios. Las llamadas periódicas de los lectores a `pct exec` bajaron de nueve a siete por minuto. SQL y RustDesk conservan el puente anterior. Falta comparar la energía con una jornada equivalente. Alloy y Loki siguen en laboratorio.
 
 ## Qué trasladar y qué conservar
 

@@ -1,11 +1,12 @@
-# Estado de observabilidad · 16 de diciembre de 2026
+# Estado de observabilidad · 19 de diciembre de 2026
 
 ## Disponible en Grafana
 
-Grafana conserva las 14 vistas anteriores, incluidas **03b · VM Debian** y **04 · Docker**. Añade **10 · Bases de datos**. Se contrastaron las 15 definiciones cargadas con los archivos en disco. Se mantuvieron históricos, UID y servicios en ejecución.
+Grafana incorpora **06b · DNS** desde **06 · Red**. Las 16 definiciones cargadas coinciden con los archivos en disco. Solo se recreó Prometheus para ampliar el filtro privado. El intervalo más largo entre lecturas de energía durante el cambio fue de 21,55 s. La primera muestra de CPU y DRAM se mantiene en el 30 de noviembre.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |
+| DNS | Se validaron las 15 consultas de [06b](../colectores/envio/README.md) y el enlace desde Red. | Resúmenes de Pi-hole por minuto. El histórico empieza con la primera recogida. |
 | SQL Server | Se validaron 25 consultas de la [vista 10](../colectores/sql.md) tras tres ciclos. | Actividad de la instancia, TempDB, ficheros, registro y E/S de la base de uso propio. El histórico comienza al activar el lector. |
 | Energía | [Regresión](energia.md) de 14 expresiones en 13 escenarios. Coinciden los 301 pares numéricos y las 47 ausencias. [Archivo diario](archivo.md) contrastado con el corte preservado y el panel de energía. | Los días insuficientes quedan sin kWh. Sin tarifas documentadas no se atribuyen precios históricos. La tarifa y el margen del dashboard interactivo siguen funcionando como hipótesis editables. |
 | Temperatura | CPU global y núcleo 3 conservaron el máximo entre muestras al pasar de 6 h a 7 d y 30 d. | La ventana larga todavía es parcial. El ensayo sintético cubre un periodo completo. |
@@ -14,6 +15,12 @@ Grafana conserva las 14 vistas anteriores, incluidas **03b · VM Debian** y **04
 | RustDesk | Nueve señales contrastadas con RD Panel 0.30.0 y dos señales del lector. | La lectura desde Proxmox mantiene el acceso administrativo restringido. No recoge identidades. El relay informa de las sesiones observadas, no de todo el tráfico histórico. |
 | Docker Compose | Se contrastaron inventario, sondas y estados de la VM y cuatro LXC. Se verificó la [lectura y escritura de los 29 contenedores activos](../colectores/local.md#disco-por-contenedor). Sigue excluida del detalle la [reserva de SQL Server](../colectores/local.md#comprobación-de-una-reserva-detenida). | La E/S de los LXC está disponible desde el 16 de diciembre. Se omiten las mediciones de disco y red que no se pueden atribuir a un contenedor. |
 | Salud NVMe | Siete medidas del controlador contrastadas con SMART y dos señales de recogida. | Se lee cada 15 minutos. El desgaste es una estimación del controlador. La ocupación de los sistemas de archivos se consulta en Almacenamiento. |
+
+## Piloto del 19 de diciembre
+
+Tras diez rondas en paralelo se trasladó la lectura de Docker de Authentik al origen. Se contrastaron las 54 series, los estados y las tasas de sus tres contenedores. El cambio conservó los acumulados. Quedan siete ejecuciones de `pct exec` por minuto en los lectores anteriores. La [referencia energética](envio-local.md) se debe comparar con otro día de carga similar.
+
+Se restauraron en aislamiento 109 461 muestras de cada contador energético. El canal privado pasó de 193 a 204 muestras de 256. Pi-hole añade 11 series a 60 s, unos 1,4–2,8 MiB en 90 días antes de índices. Los tres últimos bloques equivalían a 34,89 MiB/día y el más reciente a 39,68 MiB/día. Con los márgenes de abajo son unos 3,73 y 4,19 GiB respectivamente. Los bloques preceden al cambio. Revisar tras compactar, porque el escenario corto supera el límite.
 
 ## Protección y recursos
 
@@ -30,7 +37,7 @@ El lector SQL termina entre ciclos. Durante las primeras ejecuciones la unidad d
 
 ## Próximas fases
 
-El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Hay 15 vistas en producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
+El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Hay 16 vistas en producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
 
 1. Volver a medir el crecimiento de bloques tras compactar y al completar la primera semana con cinco motores. El seguimiento automático de versiones y vulnerabilidades queda aplazado hasta completar la observabilidad.
 2. Revisar la continuidad del [lector de SQL Server](../colectores/sql.md) y el margen del canal privado antes de ampliarlo. Añade 15 series cada 60 s, unos 1,85–3,71 MiB de muestras en 90 días a 1–2 bytes por muestra, antes de índices.

@@ -4,6 +4,8 @@ La lectura del motor local se puede aislar del Node Exporter general del LXC. El
 
 La opción [`__unix_socket__` de Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#relabel_config) se ha probado con la imagen fijada en Compose, junto con [textfile de Node Exporter](https://github.com/prometheus/node_exporter#textfile-collector) y la activación por descriptor de systemd. La entrada de red del agente general permanece intacta. El nuevo servicio tiene un límite de 48 MiB. El lector se ejecuta por rondas y conserva los contadores en un directorio diferente.
 
+Desde el 19 de diciembre, [Authentik y Pi-hole](envio/README.md) entregan sus métricas al receptor central. El puente de Docker en Proxmox sigue activo para SQL Server y RustDesk. El trabajo privado incluye 204 muestras de 256 con el inventario del piloto.
+
 ## Piloto inicial
 
 Se agregó el motor del LXC central a **04b · Docker Compose** mediante su selector existente. El lector publicó inicialmente 59 series de Docker. Prometheus conserva además el indicador de textfile y cinco series automáticas. A 60 segundos, las 65 series equivalen a unos 8,4 millones de muestras en 90 días. La estimación de 8 a 16 MiB de datos comprimidos a 1–2 bytes por muestra excluye bloques temporales, índices y WAL.

@@ -1,0 +1,9 @@
+[Unit]
+Description=Una instantánea de observabilidad por minuto
+
+[Timer]
+OnCalendar=*-*-* *:*:05
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -166,6 +166,20 @@ def generar(fin, escenario):
                         valor("monitor_cert_is_valid", monitor, 1)
 
             servicios(valor, contador, t, s, ciclo, pulso, carga, caida)
+            if os.getenv("DNS_LOCAL") == "1":
+                canal = 'job="docker-local",instance="docker-local"'
+                if os.getenv("FASE_DOCKER") != "1" and not sql_local:
+                    valor("up", canal, 1)
+                dns = canal + ',servicio="pihole"'
+                valor("homelab_pihole_timestamp_seconds", dns, t - (155 if 900 < edad < 1200 else 5))
+                valor("homelab_pihole_success", dns, int(not caida))
+                for k, v in {
+                    "queries": 80000 + int(ciclo * 9000), "blocked": 10000 + int(750 * pulso),
+                    "cached": 64000 + int(ciclo * 6200), "forwarded": 4500 + int(ciclo * 1200),
+                    "queries_per_second": 0.6 + 6 * actividad, "unique_domains": 12000 + int(ciclo * 900),
+                    "nxdomain": 280 + int(68 * ciclo), "refused": 0, "servfail": int(3 * pulso)
+                }.items():
+                    valor("homelab_pihole_" + k, dns, v)
             sql = 'job="mssql",instance="sql.example.org:9399"'
             # El exportador puede responder HTTP 200 con cero o nueve métricas.
             fallo_sql = escenario == "caida"

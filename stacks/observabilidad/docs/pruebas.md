@@ -1,5 +1,11 @@
 # Pruebas y estado de la entrega
 
+## Piloto de envío y DNS
+
+El 19 de diciembre se compararon diez pares de lecturas de Docker de Authentik. Las 54 series conservaron sus etiquetas y coincidieron los 29 valores de inventario, salud y límites. Las lecturas estaban separadas entre 38 y 41 segundos. La tasa agregada de CPU fue de 0,0380 y 0,0377 vCPU. La escritura difirió en torno al 2 %. La lectura de disco permaneció a cero en ambas fuentes. Tras el cambio, los acumulados conservaron su continuidad y se volvieron a contrastar los paneles de E/S de 04, 04b y 04c en los cinco motores.
+
+El [laboratorio DNS](../colectores/envio/README.md#pruebas-locales) ejecutó 45 consultas por escenario con lecturas válidas, fallidas y caducadas. Se verificaron 06 y 06b con Playwright a 1366, 1920, 2560 y 390 px. El complemento Prometheus devolvió un 404 conocido para su traducción al español. Se revisó además 06b a 1366 px con agregados reales en una reproducción privada. Las 15 consultas de 06b devolvieron datos en producción y se contrastaron los 16 UID y sus definiciones. No se reiniciaron las aplicaciones ni se modificó el servicio DNS.
+
 ## Disco de Docker en los LXC
 
 El 16 de diciembre de 2026, antes del despliegue, se contrastaron dos rondas de estadísticas de Docker con los contadores por dispositivo de los nueve contenedores activos de los LXC. Las pruebas de `python3 -B colectores/test_colectores.py -v` simulan LVM sobre una partición, capas con cifras distintas, topología incompleta, ausencia de la fila física y dos discos.

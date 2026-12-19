@@ -1,14 +1,16 @@
 # Opción 3 · Recogida en origen y envío al LXC central
 
-**Estudio de laboratorio del 19 de diciembre de 2026.** Recomendamos probar primero el motor Docker de Authentik. La configuración de producción sigue intacta. El ahorro eléctrico queda por medir en el mismo servidor con carga comparable.
+**Piloto activo desde el 19 de diciembre de 2026.** El [receptor de producción](../colectores/envio/README.md) procesa Docker de Authentik y el resumen DNS de Pi-hole. El prototipo de laboratorio descrito más abajo sigue separado. Se mantienen los lectores anteriores para SQL y RustDesk. Así se pasa de nueve a siete llamadas de los lectores a `pct exec` por minuto, unas 2 880 menos al día.
+
+Antes del piloto, 5 760 intervalos de 15 s en 24 horas dieron 11,89 W de media y 16,07 W en el percentil 95 de CPU y DRAM con RAPL. Una ejecución del lector anterior de Authentik consumió 1,57 s de CPU frente a 0,14 s del emisor local. El de Pi-hole consumió 0,15 s. Caddy y el receptor ocuparon juntos entre 71 y 74 MiB de memoria proporcional. El coste de los servicios compartidos se mide aparte. Queda comparar otro día completo de carga similar y separar el tiempo del despliegue.
 
 ## Qué se ahorra
 
-Hoy Proxmox entra en tres LXC para leer Docker y vuelve a entrar en observabilidad por cada entrega. El lector interno de SQL requiere otros dos accesos y RD Panel uno más. En total, nueve ejecuciones de `pct exec` por minuto, unas 12 960 al día. El [puente](../colectores/puente.py) ya serializa los tres motores mediante un bloqueo. Varios trabajos consecutivos pueden caer en la misma ventana de energía de 15 s.
+Antes del piloto, Proxmox entraba en tres LXC para leer Docker y volvía a entrar en observabilidad por cada entrega. El lector interno de SQL requería otros dos accesos y RD Panel uno más. En total, nueve ejecuciones de `pct exec` por minuto, unas 12 960 al día. El [puente](../colectores/puente.py) ya serializa los tres motores mediante un bloqueo. Varios trabajos consecutivos pueden caer en la misma ventana de energía de 15 s.
 
 Las mediciones de las unidades de [Docker](../colectores/local.md), [SQL y RD Panel](entrega.md) suman aproximadamente 6,8–7,3 segundos de CPU por minuto en Proxmox. Se tomaron por separado. La lectura real del servicio seguirá teniendo un coste en el invitado. El histórico previo al alta del lector interno SQL muestra una asociación entre el trabajo de los tres motores y los picos de CPU y DRAM. Un exceso de 4,19 W durante 15 s de cada minuto equivaldría a unos 1,05 W de media si fuese constante y enteramente atribuible a ese trabajo. Esta referencia no permite predecir el ahorro ni el consumo en el enchufe.
 
-## Arquitectura candidata
+## Arquitectura ensayada para los demás lectores
 
 ```text
 LXC Authentik    Docker               ─┐
@@ -53,12 +55,12 @@ La caché de módulos evita repetir la compilación de Python. Cada emisor termi
 ## Compatibilidad y riesgos
 
 - El [filtro actual](../colectores/docker-local.yaml) descarta RD Panel. La [vista 08](../colectores/vista_rdpanel.py) lee el trabajo del host. El [filtro de laboratorio](../tests/envio/prometheus.yaml) admite las señales de RD y se verificaron las 13 consultas de 08 con el nuevo origen y su caducidad tras 151 s. Para migrar, adaptar 08 con un corte temporal que use la serie antigua antes del cambio y la nueva después, sin sumarlas. Verificar los intervalos de cinco minutos que crucen el corte. Guardar la definición previa y el instante de transición.
-- El canal tenía 193 muestras de un máximo de 256. Mover las 11 de RD dejaría unas 204 y margen para 52 con el mismo inventario. Revisar la cifra real antes de ampliar. Verificar la continuidad de las etiquetas y los contadores de 04, 04b, 04c y 10.
+- Con Pi-hole el canal tiene 204 muestras de un máximo de 256. Mover las 11 de RD dejaría unas 215 y margen para 41 con el mismo inventario. Revisar la cifra real antes de ampliar. Verificar la continuidad de las etiquetas y los contadores de 04, 04b, 04c y 10.
 - El ensayo rechaza clientes sin certificado, certificados firmados no autorizados, cambios de identidad por cabecera, rutas ajenas, cuerpos excesivos, campos de otro origen, lecturas antiguas, adelantadas o repetidas y valores SQL inválidos. Comprueba que una petición inválida conserva las últimas métricas. El límite de 16 KiB y la tolerancia de 30 s son valores de prueba.
 - El servidor Python de prueba es monohilo y usa un estado temporal. No instalarlo en producción. Faltan límites por origen, rotación y revocación de certificados, versión del catálogo, estado persistente, escritura restringida, aislamiento de fallos dentro de cada lote y pruebas de reinicio. Si SQL falla, publicar el estado de SQL por separado y conservar una lectura Docker válida. Admitir como máximo una instantánea pendiente por emisor. Los relojes deben estar sincronizados. Ocultar lecturas vencidas a los 150 s en SQL y RD y a los 180 s en Docker.
 - Los permisos de acceso a Docker son elevados. Separar la lectura local privilegiada del envío sin privilegios. El receptor solo debe poder escribir métricas validadas en su directorio. Evitar que el cliente decida etiquetas, nombres de archivo o comandos.
 
-## Piloto propuesto
+## Protocolo de comparación
 
 1. Medir 24 h de referencia con la cadencia actual. Registrar la potencia media y el percentil 95 de CPU y DRAM, energía acumulada, segundos de CPU por unidad, memoria activa del LXC, swap, presión de memoria y fallos de recogida. Comparar después franjas equivalentes de actividad, en particular sin transcodificaciones ni copias. Un medidor en el enchufe permitiría comprobar el equipo completo.
 2. Con autorización, probar solo Authentik en paralelo durante diez rondas. Escribir en un directorio de contraste fuera de Prometheus. Comprobar inventario, estados, tasas y caducidad. Excluir esta duplicación temporal del cálculo de ahorro.

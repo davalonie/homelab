@@ -1,0 +1,126 @@
+"""Instantáneas de corta duración. Los certificados y el catálogo se gestionan fuera de Git."""
+
+import hashlib
+import json
+import math
+import os
+import socketserver
+import sys
+import time
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import puente
+
+lector = puente.lector
+LIMITE = 16384
+BASE = Path("/var/lib/homelab-lotes")
+SOCKET = Path("/run/homelab-lotes/entrada.sock")
+DNS = ("total", "blocked", "cached", "forwarded", "unique_domains", "nxdomain", "servfail", "refused")
+
+
+def version(claves):
+    return hashlib.sha256(json.dumps(list(claves), separators=(",", ":")).encode()).hexdigest()
+
+
+def dns(cifras, fecha):
+    salida = lector.Metricas("pihole", 'servicio="pihole"')
+    if cifras is not None:
+        if not isinstance(cifras, dict) or set(cifras) != set(DNS) | {"frequency"}:
+            raise ValueError()
+        total = lector.numero(cifras["total"])
+        for campo in DNS:
+            n = lector.numero(cifras[campo])
+            if n > total or n >= 2**53:
+                raise ValueError()
+            salida.agregar("queries" if campo == "total" else campo, n)
+        freq = cifras["frequency"]
+        if type(freq) not in (int, float) or not 0 <= freq < 1e9 or not math.isfinite(freq):
+            raise ValueError()
+        salida.agregar("queries_per_second", freq)
+    salida.agregar("success", int(cifras is not None))
+    salida.agregar("timestamp_seconds", fecha)
+    return salida.texto()
+
+
+def docker(cifras, fecha, config, estado):
+    motor, claves = lector.alias(config["motor"]), config["catalogo"]
+    salida = lector.Metricas("docker", f'motor="{motor}"')
+    if cifras is not None:
+        if set(cifras) != {"filas", "version"} or cifras["version"] != version(claves):
+            raise ValueError()
+        filas = puente.validar(json.dumps(cifras["filas"]).encode(), claves)
+        for f in filas:
+            if len(f) != (3 if f[0] is None else 11):
+                raise ValueError()
+        series = 15 + sum(6 + (1 + len(f[10]) if f[1] == "running" else 0)
+                          for f in filas if f[0] is not None)
+        if series > puente.MAX_SERIES:
+            raise ValueError()
+        lector.docker(config, estado, salida, filas)
+    salida.agregar("success", int(cifras is not None))
+    salida.agregar("timestamp_seconds", fecha)
+    return salida.texto()
+
+
+def publicar(config, lote, ahora, base=BASE):
+    if not isinstance(lote, dict) or set(lote) != {"v", "t", "datos"} or lote["v"] != 1:
+        raise ValueError()
+    fecha = lote["t"]
+    if type(fecha) is not int or not 0 <= ahora - fecha <= 40:
+        raise ValueError()
+    motor = lector.alias(config["motor"])
+    destino = base / "salida" / (motor + ".prom")
+    if destino.exists():
+        with destino.open() as f:
+            anterior = int(f.readline().removeprefix("# ronda "))
+        if fecha - anterior < 15:
+            raise ValueError()
+    if motor == "pihole":
+        texto = dns(lote["datos"], fecha)
+    else:
+        texto = docker(lote["datos"], fecha, config, base / "estado" / (motor + ".json"))
+    lector.guardar(destino, f"# ronda {fecha}\n" + texto, 0o640)
+
+
+class Receptor(BaseHTTPRequestHandler):
+    timeout = 3
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        # Solo el proxy tiene acceso al socket y sustituye la cabecera recibida.
+        origen = self.server.config.get(self.headers.get("X-Huella"))
+        if origen is None:
+            self.send_error(403)
+            return
+        try:
+            if self.path != "/metricas" or self.headers.get("Transfer-Encoding"):
+                raise ValueError()
+            n = int(self.headers.get("Content-Length", "0"))
+            if not 0 < n <= LIMITE:
+                raise ValueError()
+            raw = self.rfile.read(n)
+            if len(raw) != n:
+                raise ValueError()
+            publicar(origen, json.loads(raw), int(time.time()))
+        except (ValueError, KeyError, TypeError, RecursionError, AttributeError, OverflowError):
+            self.send_error(400)
+            return
+        except OSError:
+            self.send_error(503)
+            return
+        self.send_response(204)
+        self.end_headers()
+
+
+if __name__ == "__main__":
+    config = json.loads(Path("/etc/homelab-lotes/origenes.json").read_bytes())
+    SOCKET.unlink(missing_ok=True)
+    with socketserver.UnixStreamServer(str(SOCKET), Receptor) as servidor:
+        os.chmod(SOCKET, 0o660)
+        servidor.config = config
+        while True:
+            servidor.handle_request()

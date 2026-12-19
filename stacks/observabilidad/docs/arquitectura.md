@@ -1,6 +1,6 @@
 # Arquitectura acordada para Grafana
 
-**Actualizado el 15 de diciembre de 2026.** La [galería](galeria.md) refleja las 15 vistas activas. El diagrama inicial aún agrupa Debian y Docker.
+**Actualizado el 19 de diciembre de 2026.** La [galería](galeria.md) refleja las 16 vistas activas. El diagrama inicial aún agrupa Debian y Docker.
 
 | Nº | Vista | Alcance | Estado |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@
 | 05 | Energía y temperatura | RAPL, estimaciones, costes y sensores | Activa |
 | 05b | Archivo energético | Cierres UTC y comparativas a largo plazo | Activa |
 | 06 | Red | Interfaces, tráfico y conectividad | Activa |
-| 06b | DNS | Pi-hole y resolución | Prevista |
+| 06b | DNS | Pi-hole y resolución | Activa mediante [envío de cifras agregadas](../colectores/envio/README.md) |
 | 06c | Proxy inverso | Caddy, respuestas HTTP, latencia y certificados | Prevista |
 | 06d | VPN | Tailscale, según las señales verificadas | Condicionada |
 | 07 | Almacenamiento | Capacidad, rendimiento y evolución | Activa |
@@ -52,7 +52,7 @@ Para revisar dependencias internas hará falta una lista de componentes de softw
 
 ## Criterios de navegación y alcance
 
-- Mantener las 15 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
+- Mantener las 16 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
 - **10 es una única vista.** Empezar por SQL Server. Incorporar PostgreSQL, MySQL o MariaDB solo cuando se instalen como servicios que el usuario administra directamente. No crear un 10b para las bases internas. MongoDB de Overleaf, bases de Immich o Authentik y cachés internas quedan fuera del panel 10 y del plan de nuevos exportadores. Su consumo como contenedores sigue visible en 04b.
 - Separar reproducción, gestión y descargas. La reserva 11c es exclusiva de descargas. Si una aplicación solo aporta disponibilidad, mantener su sonda en 09. Mostrar cada indicador funcional después de contrastar su fuente.
 - El 14 recibirá enlaces de las vistas de servicio con la aplicación y el periodo seleccionados. Separar ausencia de fuente, pérdida de eventos y ausencia de errores. Usar Prometheus para recuentos que exijan precisión y Loki para investigar casos.

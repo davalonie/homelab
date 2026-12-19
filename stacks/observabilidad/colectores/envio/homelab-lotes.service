@@ -1,0 +1,23 @@
+[Unit]
+Description=Recepción privada de instantáneas de observabilidad
+
+[Service]
+User=homelab-lotes
+Group=homelab-lotes
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/homelab-envio/envio/lotes.py
+RuntimeDirectory=homelab-lotes
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/homelab-lotes
+Restart=on-failure
+RestartSec=5
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

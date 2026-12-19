@@ -9,5 +9,5 @@
         __unix_socket__: /run/docker-metrics/metrics.sock
   metric_relabel_configs:
     - source_labels: [__name__]
-      regex: "homelab_docker_.*|node_textfile_scrape_error"
+      regex: "homelab_docker_.*|node_textfile_scrape_error|homelab_pihole_(success|timestamp_seconds|queries|queries_per_second|blocked|cached|forwarded|unique_domains|nxdomain|servfail|refused)"
       action: keep

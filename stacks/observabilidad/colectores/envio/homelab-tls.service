@@ -1,0 +1,26 @@
+[Unit]
+Description=Entrada privada de métricas con certificado por emisor
+After=network-online.target homelab-lotes.service
+Wants=network-online.target homelab-lotes.service
+
+[Service]
+User=homelab-tls
+Group=homelab-tls
+SupplementaryGroups=homelab-lotes
+EnvironmentFile=/etc/homelab-tls/red
+Environment=GOMAXPROCS=1
+Environment=HOME=/tmp
+ExecStart=/usr/local/lib/homelab-envio/caddy run --config /usr/local/lib/homelab-envio/envio/Caddyfile --adapter caddyfile
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=on-failure
+RestartSec=5
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

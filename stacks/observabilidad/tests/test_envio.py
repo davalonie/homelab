@@ -1,0 +1,123 @@
+"""Contrato entre los emisores y el receptor de instantáneas."""
+
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+STACK = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(STACK / "colectores/envio"))
+import lotes
+import origen
+
+
+class Lotes(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        for sub in ("salida", "estado"):
+            (self.base / sub).mkdir()
+        self.dns = {"motor": "pihole"}
+        self.motor = {"motor": "demo", "catalogo": {"p/s/1": ["grupo", "web"]}}
+        self.fila = [
+            0,
+            "running",
+            "healthy",
+            "a" * 64,
+            "2026-01-01",
+            0,
+            0,
+            -1,
+            0,
+            0,
+            {"read_bytes_total": 100},
+        ]
+        self.datos = {
+            "filas": [self.fila],
+            "version": lotes.version(self.motor["catalogo"]),
+        }
+        self.cifras = dict.fromkeys(lotes.DNS, 0)
+        self.cifras.update(total=12, frequency=0.1)
+
+    def publicar(self, config, datos, t=100, edad=0):
+        lotes.publicar(config, {"v": 1, "t": t, "datos": datos}, t + edad, self.base)
+        return (self.base / "salida" / (config["motor"] + ".prom")).read_text()
+
+    def test_solo_agregados(self):
+        q = {
+            "total": 12,
+            "blocked": 0,
+            "cached": 0,
+            "forwarded": 0,
+            "unique_domains": 0,
+            "frequency": 0.1,
+            "replies": {"NXDOMAIN": 0, "SERVFAIL": 0, "REFUSED": 0},
+            "clients": ["privado"],
+        }
+        datos = origen.resumen({"queries": q, "domains": ["privado"]})
+        self.assertEqual(datos, self.cifras)
+        s = self.publicar(self.dns, datos)
+        filtro = (
+            (STACK / "colectores/docker-local.yaml")
+            .read_text()
+            .split('regex: "')[1]
+            .split('"')[0]
+        )
+        nombres = [l.split("{")[0] for l in s.splitlines() if l.startswith("homelab_")]
+        self.assertEqual(len(set(nombres)), 11)
+        self.assertTrue(all(re.fullmatch(filtro, n) for n in nombres))
+        self.assertFalse(re.fullmatch(filtro, "homelab_pihole_clients"))
+        for extra in (
+            {"dominio": "privado"},
+            {"blocked": 13},
+            {"cached": True},
+            {"total": -1},
+            {"frequency": float("nan")},
+        ):
+            with self.assertRaises(ValueError):
+                self.publicar(self.dns, datos | extra, 160)
+        self.assertEqual((self.base / "salida/pihole.prom").read_text(), s)
+
+    def test_fechas_y_fallo(self):
+        self.publicar(self.dns, self.cifras, edad=40)
+        for t, edad in [(100, 0), (99, 0), (114, 0), (160, -1), (160, 41)]:
+            with self.assertRaises(ValueError):
+                self.publicar(self.dns, self.cifras, t, edad)
+        s = self.publicar(self.dns, None, 160)
+        self.assertIn('homelab_pihole_success{servicio="pihole"} 0', s)
+        self.assertNotIn("queries", s)
+
+    def test_continuidad_y_reinicio(self):
+        self.publicar(self.motor, self.datos)
+        self.fila[-1]["read_bytes_total"] += 10
+        s = self.publicar(self.motor, self.datos, 160)
+        self.assertRegex(s, r"read_bytes_total\{.*\} 10\n")
+        self.fila[4] = "2026-01-02"
+        self.fila[-1]["read_bytes_total"] = 1
+        s = self.publicar(self.motor, self.datos, 220)
+        self.assertRegex(s, r"read_bytes_total\{.*\} 10\n")
+        self.assertRegex(s, r"restarts_total\{.*\} 1\n")
+        self.assertNotIn(self.fila[3], s)
+        previo = (self.base / "estado/demo.json").read_bytes()
+        self.assertTrue(json.loads(previo))
+        self.assertNotIn("read_bytes_total", self.publicar(self.motor, None, 280))
+        self.assertEqual((self.base / "estado/demo.json").read_bytes(), previo)
+
+    def test_catalogo(self):
+        for extra in (
+            {"version": "otra"},
+            {"filas": [self.fila, self.fila]},
+            {"filas": [[1] + self.fila[1:]]},
+            {"filas": [self.fila[:-1] + [{"ruta": 1}]]},
+            {"nombres": []},
+        ):
+            with self.assertRaises(ValueError):
+                self.publicar(self.motor, self.datos | extra)
+        self.assertFalse((self.base / "estado/demo.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
