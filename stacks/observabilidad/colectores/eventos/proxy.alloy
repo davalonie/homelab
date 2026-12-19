@@ -1,6 +1,11 @@
 loki.source.file "proxy" {
 	targets    = [{__path__ = "/eventos/proxy.log", aplicacion = "caddy"}]
 	forward_to = [loki.process.filtro.receiver]
+
+	file_match {
+		enabled     = true
+		sync_period = "10s"
+	}
 }
 
 loki.process "filtro" {
@@ -51,16 +56,31 @@ loki.write "local" {
 loki.source.file "rustdesk" {
 	targets    = [{__path__ = "/eventos/rustdesk.log", aplicacion = "rustdesk"}]
 	forward_to = [loki.process.filtro.receiver]
+
+	file_match {
+		enabled     = true
+		sync_period = "10s"
+	}
 }
 
 loki.source.file "actividad" {
 	targets    = [{__path__ = "/eventos/actividad.log", aplicacion = "rustdesk"}]
 	forward_to = [loki.process.actividad.receiver]
+
+	file_match {
+		enabled     = true
+		sync_period = "10s"
+	}
 }
 
 loki.source.file "investigacion" {
 	targets    = [{__path__ = "/eventos/investigacion.log", aplicacion = "rd_detalle"}]
 	forward_to = [loki.process.actividad.receiver]
+
+	file_match {
+		enabled     = true
+		sync_period = "10s"
+	}
 }
 
 loki.process "actividad" {

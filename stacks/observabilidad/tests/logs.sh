@@ -9,9 +9,9 @@ if [[ ${1:-} != --enlace ]]; then
   alloy=$(realpath -e "${ALLOY:?Ruta del binario Alloy}")
   docker run --network none --read-only --tmpfs /tmp:rw,noexec,size=256m --memory=768m --rm \
     -v "$PWD/tests:/lab/tests:ro" -v "$PWD/propuestas:/lab/propuestas:ro" \
-    -v "$loki:/usr/local/bin/loki:ro" -v "$alloy:/usr/local/bin/alloy:ro" \
+    -v "$PWD/colectores:/lab/colectores:ro" -v "$loki:/usr/local/bin/loki:ro" -v "$alloy:/usr/local/bin/alloy:ro" \
     "$python" \
-    sh -ec 'python3 -B /lab/propuestas/probar_logs.py && python3 -B /lab/tests/retencion_loki.py'
+    sh -ec 'python3 -B /lab/propuestas/probar_logs.py && python3 -B /lab/tests/arranque_eventos.py && python3 -B /lab/tests/retencion_loki.py'
   exit 0
 fi
 

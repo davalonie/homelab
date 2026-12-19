@@ -4,7 +4,7 @@
 
 Las 27 definiciones cargadas coinciden con los archivos en disco. [08d · Registro de actividad](servicios-activos.md) está enlazada desde 08, 08b, 08c y 14. Se comprobaron las 79 consultas de Prometheus de las vistas afectadas, los recuentos y filtros de Loki y las cinco vistas en cuatro anchos de pantalla. El laboratorio verificó el catálogo de 60 tipos de evento. La recogida mantiene la misma frecuencia y las mismas series.
 
-En [08d](servicios-activos.md#detalle-opcional-con-ip-y-país) se activó el detalle de IP, país aproximado y motivo. Se contrastaron los recuentos con y sin filtro de componente y se probaron ambos formatos de evento en Alloy. Los nombres se consultan en la auditoría de RD Panel. Falta contrastar la IP de un nuevo acceso legítimo tras ajustar la confianza en Nginx.
+En [08d](servicios-activos.md#detalle-opcional-con-ip-y-país) se activó el detalle de IP, país aproximado y motivo. Se contrastaron los recuentos con y sin filtro de componente y se probaron ambos formatos de evento en Alloy. Los nombres se consultan en la auditoría de RD Panel. El 20 de diciembre se comprobó que la IP de tres intentos coincidía con Nginx y se verificaron las consultas de 08b, 08d y 14. Se corrigió el seguimiento de archivos que aún no existen al arrancar Alloy. El [ensayo de arranque](../tests/arranque_eventos.py) comprueba las cuatro fuentes y la rotación.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |
