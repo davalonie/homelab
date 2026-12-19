@@ -16,6 +16,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "colectores/envio"))
 import actividad
 import detalle
+import original
 import paises
 import aplicaciones
 
@@ -41,13 +42,103 @@ class Actividad(unittest.TestCase):
         for i, codigo in enumerate(actividad.CATALOGO):
             linea = actividad.linea(T * 1000, codigo, "o-abcdef012345", i, 65)
             self.assertRegex(linea.rstrip(), patron)
-            dato = actividad.ampliar(linea, codigo, "192.0.2.1", self.base / "paises.bin")
+            dato = actividad.ampliar(
+                linea, codigo, "192.0.2.1", self.base / "paises.bin"
+            )
             self.assertRegex(dato.rstrip(), patron_extra)
             self.assertNotRegex(dato.rstrip() + " texto", patron_extra)
             self.assertNotRegex(dato.rstrip(), patron)
+        self.assertIn(original.PATRON, patron_extra.pattern)
         login = actividad.linea(T * 1000, "login", "-", 0)
-        self.assertNotRegex(login.replace("Acceso correcto", "texto sin validar"), patron)
+        self.assertNotRegex(
+            login.replace("Acceso correcto", "texto sin validar"), patron
+        )
         self.assertNotRegex(login.replace(" · - · ", " · 192.0.2.1 · "), patron)
+
+    def test_fragmentos_permitidos(self):
+        aviso = "Authentication failed from [::ffff:192.0.2.1]:123 for peer {} - invalid key"
+        self.assertIn("for peer probe", original.motor(aviso.format("probe"), "hbbs"))
+        self.assertEqual(
+            original.motor(aviso.format("privado"), "hbbs"),
+            "Authentication failed from [origen] for peer [oculto] - invalid key",
+        )
+        self.assertEqual(original.motor("ERROR valor privado", "hbbs"), original.OCULTO)
+        panel = json.dumps(
+            {
+                "msg": "hbb admin command",
+                "err": "control: hbbs: dial tcp 127.0.0.1:1234: connect: connection refused",
+                "user": "privado",
+            }
+        )
+        self.assertEqual(
+            original.motor(panel, "Panel"),
+            "hbb admin command · control: hbbs: dial tcp [destino]: connect: connection refused",
+        )
+        self.assertEqual(
+            original.auditoria("login_events", "failure", "privado"),
+            "login_events result=failure",
+        )
+        self.assertEqual(
+            original.auditoria("admin_audit", "privado", None), original.OCULTO
+        )
+        for texto in (
+            original.RECHAZO,
+            original.motor(panel, "Panel"),
+            original.SIN_TEXTO,
+            original.motor(aviso.format("probe"), "hbbs"),
+        ):
+            actividad.validar([[T * 1000, "Panel_warn", "-", "-", texto]], T)
+            with self.assertRaises(ValueError):
+                actividad.validar(
+                    [[T * 1000, "Panel_warn", "-", "-", texto + "\nprivado"]], T
+                )
+
+    @patch("detalle.time.time", return_value=T)
+    def test_original_solo_en_detalle(self, _):
+        ruta = self.base / "access.log"
+        hora = time.strftime("%d/%b/%Y:%H:%M:%S %z", time.localtime(T))
+        fila = f'192.0.2.1 - - [{hora}] "GET /api/v1/admin/auth/me?dato=privado HTTP/1.1" 401 70 "-" "privado"\n'
+        ruta.write_text(fila + fila.replace("auth/me", "privado"))
+        self.assertNotIn(
+            "privado", str(original.acceso(fila.replace("auth/me", "privado")))
+        )
+        campos = [str(T), "443", "401", "1", "1", "1", "1", "192.0.2.1", "sesion", "1"]
+        accesos = original.Accesos(ruta)
+        self.assertEqual(accesos.buscar(campos, "401"), original.OCULTO)
+        (self.base / "investigar").touch()
+        d = detalle.Detalle(self.base)
+        d.accesos = accesos
+        d.nginx(campos)
+        d.registros(
+            (
+                {},
+                [
+                    [
+                        T * 1000,
+                        "comando",
+                        "",
+                        original.auditoria("admin_audit", "server.command", None),
+                    ]
+                ],
+            )
+        )
+        lotes = d.cerrar(T)
+        actividad.validar(lotes[0][1], T)
+        actividad.guardar(self.base, {}, T, lotes)
+        privado = (self.base / "eventos/investigacion.log").read_text()
+        self.assertIn(
+            'mensaje_original="GET /api/v1/admin/auth/me HTTP/1.1" 401 70', privado
+        )
+        self.assertIn("nginx info", privado)
+        self.assertIn("mensaje_original=admin_audit action=server.command", privado)
+        self.assertNotIn("privado", privado)
+        self.assertNotIn(
+            "mensaje_original", (self.base / "eventos/actividad.log").read_text()
+        )
+        (self.base / "investigar").unlink()
+        self.assertTrue(
+            all(len(f) == 3 for f in detalle.Detalle(self.base).cerrar(T + 60)[0][1])
+        )
 
     @patch("detalle.time.time", return_value=T)
     def test_investigacion_opcional(self, _):

@@ -308,6 +308,8 @@ class Aplicaciones(unittest.TestCase):
                 "<orden>",
                 "pais=<pais>",
                 "motivo=<motivo>",
+                'formato="original"',
+                "mensaje_original=<mensaje_original>",
                 "${origen:regex}",
                 "${pais:regex}",
             ):

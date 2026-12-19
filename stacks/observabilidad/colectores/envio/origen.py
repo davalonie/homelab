@@ -137,7 +137,12 @@ def preparar(config):
             lote["actividad"] = lotes_eventos
             if len(json.dumps(lote, separators=(",", ":")).encode()) > lotes.LIMITE:
                 lote["actividad"] = lotes_eventos[-1:]
-            # Con IPv6 o un inventario grande se recorta únicamente el detalle.
+            # La auditoría y las IP tienen prioridad sobre los fragmentos de texto.
+            if len(json.dumps(lote, separators=(",", ":")).encode()) > lotes.LIMITE:
+                marca, filas = lote["actividad"][-1]
+                lote["actividad"] = [
+                    [marca, [f[:3] if len(f) == 5 and f[3] == "-" else f[:4] for f in filas]]
+                ]
             if len(json.dumps(lote, separators=(",", ":")).encode()) > lotes.LIMITE:
                 marca, filas = lote["actividad"][-1]
                 lote["actividad"] = [[marca, [f[:3] for f in filas]]]

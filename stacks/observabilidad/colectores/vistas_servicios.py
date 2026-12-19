@@ -773,7 +773,7 @@ def registro_rd(investigar=False, panel=None):
     formato = FORMATO
     filtro = " | origen=~`.*${origen:regex}.*`"
     if investigar:
-        patron = patron[:-1] + ' | ip=<ip> pais=<pais> motivo=<motivo>"'
+        patron = patron[:-1] + ' | ip=<ip> pais=<pais> motivo=<motivo> mensaje_original=<mensaje_original>"'
         filtro = (
             " | (origen=~`.*${origen:regex}.*` or ip=~`.*${origen:regex}.*`)"
             " | pais=~`(?i).*${pais:regex}.*`"
@@ -787,6 +787,7 @@ def registro_rd(investigar=False, panel=None):
     expr = (
         '{aplicacion="'
         + fuente
+        + ('",formato="original' if investigar else '')
         + '",nivel=~"$nivel"} |= "$buscar"'
         + patron
         + ' | componente=~"$componente" | categoria=~"$categoria" | resultado=~"$resultado"'
@@ -835,7 +836,7 @@ def registro_rd(investigar=False, panel=None):
         "Actividad · últimas 250 entradas",
         expr + formato,
         15,
-        "Despliega una línea para consultar motivo, resultado y origen. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Los usuarios se consultan en RD Panel."
+        "Despliega una línea y busca mensaje_original en los campos analizados. Muestra el fragmento técnico filtrado o los campos de auditoría disponibles. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Los usuarios se consultan en RD Panel."
         if investigar
         else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes.",
     )

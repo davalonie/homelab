@@ -177,13 +177,22 @@ def validar(eventos, fecha):
     if not isinstance(eventos, list) or len(eventos) > 96:
         raise ValueError()
     for fila in eventos:
-        if not isinstance(fila, list) or len(fila) not in (3, 4):
+        if not isinstance(fila, list) or len(fila) not in (3, 4, 5):
             raise ValueError()
         t, codigo, origen = fila[:3]
-        if len(fila) == 4:
-            ip = direccion_ip(fila[3])
-            if ip is None or str(ip) != fila[3] or origen == "-":
+        if len(fila) == 5:
+            import original
+
+            if not original.permitido(fila[4]):
                 raise ValueError()
+        if len(fila) >= 4:
+            if len(fila) == 5 and fila[3] == "-":
+                if origen != "-":
+                    raise ValueError()
+            else:
+                ip = direccion_ip(fila[3])
+                if ip is None or str(ip) != fila[3] or origen == "-":
+                    raise ValueError()
         if (
             type(t) != int
             or not (fecha - 540) * 1000 <= t < (fecha + 1) * 1000
@@ -300,11 +309,14 @@ MOTIVO = {
 }
 
 
-def ampliar(resumen, codigo, addr, indice):
+def ampliar(resumen, codigo, addr, indice, texto=None):
+    import original
     from paises import pais
 
+    if not original.permitido(texto):
+        texto = original.OCULTO
     motivo = MOTIVO.get(codigo, codigo)
-    return f"{resumen.rstrip()} | ip={addr} pais={pais(indice, addr)} motivo={motivo}\n"
+    return f"{resumen.rstrip()} | ip={addr} pais={pais(indice, addr)} motivo={motivo} mensaje_original={texto}\n"
 
 
 def escribir_detalle(carpeta, lineas, fecha):
@@ -349,13 +361,23 @@ def guardar(base, datos, fecha, lotes):
             resumen = linea(t, k, o, i)
             lineas.append(resumen)
             if investigar:
-                detalle.append(ampliar(resumen, k, fila[3] if len(fila) == 4 else "-", indice))
+                detalle.append(
+                    ampliar(
+                        resumen,
+                        k,
+                        fila[3] if len(fila) >= 4 else "-",
+                        indice,
+                        fila[4] if len(fila) == 5 else None,
+                    )
+                )
         estado["marca"] = marca
     for i, (k, n) in enumerate(transiciones(estado, datos, fecha)):
         resumen = linea(fecha * 1000, k, "-", i + 100, n)
         lineas.append(resumen)
         if investigar:
-            detalle.append(ampliar(resumen, k, "-", indice))
+            import original
+
+            detalle.append(ampliar(resumen, k, "-", indice, original.SIN_TEXTO))
     if lineas:
         f = carpeta / "actividad.log"
         if f.exists() and f.stat().st_size >= 524288:

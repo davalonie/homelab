@@ -6,7 +6,7 @@ Las 27 definiciones cargadas coinciden con los archivos en disco. [08d · Regist
 
 En [08d](servicios-activos.md#detalle-opcional-con-ip-y-país) se activó el detalle de IP, país aproximado y motivo. Se contrastaron los recuentos con y sin filtro de componente y se probaron ambos formatos de evento en Alloy. Los nombres se consultan en la auditoría de RD Panel. El 20 de diciembre se comprobó que la IP de tres intentos coincidía con Nginx y se verificaron las consultas de 08b, 08d y 14. Se corrigió el seguimiento de archivos que aún no existen al arrancar Alloy. El [ensayo de arranque](../tests/arranque_eventos.py) comprueba las cuatro fuentes y la rotación.
 
-En 08d se comprobaron por separado los fallos de acceso, los rechazos de hbbs y las respuestas 401 de Nginx. El intervalo de prueba mostró una denegación de RD Panel y cuatro respuestas HTTP, tres GET y un POST. El listado único conservó los 27 eventos verificados, incluidos dos avisos simultáneos. La prueba visual cubrió cuatro anchos de pantalla.
+En 08d se comprobaron por separado los fallos de acceso, los rechazos de hbbs y las respuestas 401 de Nginx. El intervalo de prueba mostró una denegación de RD Panel y cuatro respuestas HTTP, tres GET y un POST. El listado único conservó los 27 eventos verificados, incluidos dos avisos simultáneos. Se verificó el campo `mensaje_original` en las 27 entradas de 08d y se comprobó en el navegador que aparece al desplegar la fila. Incluye fragmentos filtrados de los registros y campos de auditoría. La prueba visual cubrió cuatro anchos de pantalla.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |

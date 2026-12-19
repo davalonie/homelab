@@ -1,4 +1,4 @@
-"""Normalización local de la auditoría. Sin texto original en el canal de entrega."""
+"""Normalización local de la auditoría. El detalle privado admite solo fragmentos técnicos validados."""
 
 import datetime
 import hashlib
@@ -9,6 +9,7 @@ import re
 import time
 from pathlib import Path
 
+import original
 from actividad import alias, direccion_ip
 
 ADMIN = {
@@ -63,7 +64,7 @@ def auditoria(db, cursores, ahora):
                         "settings": "ajuste",
                     }.get(familia, "admin"),
                 )
-            filas.append([t, codigo, addr])
+            filas.append([t, codigo, addr, original.auditoria(tabla, accion, motivo)])
     return nuevos, filas
 
 
@@ -136,13 +137,14 @@ class Detalle:
         self.estado = json.loads(self.path.read_bytes()) if self.path.exists() else {}
         self.filas = []
         self.rechazos = None
+        self.accesos = None
         self.fin = int(time.time() * 1000)
         self.recorte = False
         self.relay = {
             k: v for k, v in self.estado.get("relay", {}).items() if v[0] > self.fin - 86400000
         }
 
-    def agregar(self, t, codigo, addr=""):
+    def agregar(self, t, codigo, addr="", texto=None):
         if type(t) != int or not self.fin - 400000 <= t <= int(time.time() * 1000) + 500:
             self.recorte = True
             return
@@ -153,22 +155,30 @@ class Detalle:
         ip = direccion_ip(addr)
         if self.investigar and ip is not None:
             fila.append(str(ip))
+        if self.investigar and texto is not None and original.permitido(texto):
+            if len(fila) == 3:
+                fila.append("-")
+            fila.append(texto)
         self.filas.append(fila)
 
     def registros(self, datos):
         self.estado["cursores"], filas = datos
-        for t, k, addr in filas:
-            self.agregar(t, k, addr)
+        for fila in filas:
+            self.agregar(*fila)
 
     def nginx(self, campos):
         codigo = campos[2]
         if codigo == "502" and len(campos) == 10 and self.rechazos is None:
             self.rechazos = rechazos_upstream()
         if codigo in ("401", "403", "429") or codigo.startswith("5"):
+            tipo = codigo_http(campos, self.rechazos)
+            if self.investigar and self.accesos is None:
+                self.accesos = original.Accesos()
             self.agregar(
                 int(float(campos[0]) * 1000),
-                codigo_http(campos, self.rechazos),
+                tipo,
                 campos[7] if len(campos) >= 8 else "",
+                self.accesos.buscar(campos, tipo) if self.accesos else None,
             )
 
     def motor(self, linea, clasificacion=None):
@@ -178,6 +188,14 @@ class Detalle:
             * 1000
         )
         comp, msg, aviso = clasificacion or clasificar(texto)
+
+        def mensaje():
+            return (
+                original.motor(texto.decode(errors="replace").strip(), comp)
+                if self.investigar
+                else None
+            )
+
         if comp == "hbbr":
             inicio = re.search(r"\brelayrequest (\S+) from (\S+)", msg)
             cierre = re.search(r"\brelay of (\S+) closed", msg)
@@ -188,10 +206,10 @@ class Detalle:
                 ).hexdigest()[:20]
                 if inicio:
                     if "probe" not in inicio[1]:
-                        self.agregar(t, "inicio", direccion(extremo))
+                        self.agregar(t, "inicio", direccion(extremo), mensaje())
                         self.relay[clave] = [t, alias(self.clave, direccion(extremo))]
                 elif self.relay.pop(clave, None):
-                    self.agregar(t, "fin", direccion(extremo))
+                    self.agregar(t, "fin", direccion(extremo), mensaje())
         if not aviso:
             return
         m = re.search(r"\bfrom (\S+)", msg)
@@ -208,7 +226,7 @@ class Detalle:
             codigo = comp + (
                 "_protocolo" if "protocol" in msg else "_warn" if "warn" in msg else "_error"
             )
-        self.agregar(t, codigo, addr)
+        self.agregar(t, codigo, addr, mensaje())
 
     def cerrar(self, t):
         # Priorizar el acceso y la administración frente a una ráfaga HTTP.
