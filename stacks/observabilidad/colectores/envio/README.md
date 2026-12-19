@@ -1,15 +1,18 @@
-# Envío local desde los LXC
+# Envío local desde los LXC y la VM
 
-El receptor central admite cuatro emisores. Los segundos se reparten dentro del minuto para evitar que coincidan las lecturas. El LXC de observabilidad y la VM conservan sus propios lectores locales. Todos los emisores terminan después de una entrega.
+El receptor central admite siete emisores. Consultar [contratos, despliegue y reversión de los servicios](../../docs/servicios-activos.md). Los segundos se reparten dentro del minuto para evitar que coincidan las lecturas. El LXC de observabilidad y la VM conservan sus propios lectores locales. Todos los emisores terminan después de una entrega.
 
 | Origen | Segundo | Contenido del lote | Configuración adicional |
 | --- | --- | --- | --- |
-| Authentik | 05 | Docker | Ninguna |
+| Authentik | 05 | Docker, eventos agregados y actividad del servidor | `identidad` activo en receptor y emisor, proyecto local en `proyectos` |
 | RustDesk | 15 | Docker y nueve señales de RD Panel | `"servicio":"rdpanel"` |
 | Pi-hole | 25 | Resumen DNS | Ninguna |
+| VM Debian | 31 | Aplicaciones y bases internas | Motor `apps` y lista de proyectos |
 | SQL Server | 36 | Docker y dos filas numéricas de SQL | `"servicio":"mssql"` |
+| Tailscale | 43 | Estado y contadores | Motor `vpn` |
+| Caddy | 52 | Respuestas, tamaños e histograma | Motor `caddy` y mapa privado `hosts` |
 
-Los cuatro emisores sustituyen las entradas periódicas desde Proxmox y añaden la vista **06 · Red → DNS**. Los paneles de Docker y SQL conservan sus identificadores y consultas. La vista 08 combina los dos periodos de recogida de RD Panel. El [estudio de consumo](../../docs/envio-local.md) detalla las medidas previas.
+Los cuatro emisores iniciales sustituyen las entradas periódicas desde Proxmox y añaden la vista **06 · Red → DNS**. Los paneles de Docker y SQL conservan sus identificadores y consultas. La vista 08 combina los dos periodos de recogida de RD Panel. El [estudio de consumo](../../docs/envio-local.md) detalla las medidas previas.
 
 Cada minuto se inicia un proceso breve en cada origen. Docker se lee localmente con privilegios y Pi-hole mediante su CLI con la cuenta del servicio. El proceso descarta grupos y privilegios antes de enviar el lote. El LXC central ejecuta Caddy y un receptor sin acceso a Docker. El receptor escribe en una carpeta separada del [canal privado](../local.md). Solo los ficheros enlazados expresamente llegan al Node Exporter local.
 
@@ -76,6 +79,7 @@ Un fallo de lectura de la aplicación permite enviar Docker y viceversa. El rece
 
 ```bash
 python3 -B tests/test_envio.py
+python3 -B tests/test_aplicaciones.py
 RDPANEL=1 RD_CORTE=1797183000 CENTRO_DOCKER=1 SQL_LOCAL=1 bash tests/laboratorio.sh python3 -B tests/rd_transicion.py
 DNS_LOCAL=1 CENTRO_DOCKER=1 KUMA=1 SQL_LOCAL=1 bash tests/laboratorio.sh python3 -B tests/dns.py
 DNS_LOCAL=1 CENTRO_DOCKER=1 KUMA=1 SQL_LOCAL=1 ESCENARIO=caida bash tests/laboratorio.sh python3 -B tests/dns.py

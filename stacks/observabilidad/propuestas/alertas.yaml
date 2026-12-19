@@ -1,10 +1,10 @@
-# No está referenciado en la configuración activa.
+# Activación opcional con los lectores de aplicaciones. Sin entrega externa.
 groups:
   - name: infraestructura
     interval: 1m
     rules:
       - alert: RecogidaInterrumpida
-        expr: min by (job, host) (up{job=~"node|pve|cadvisor|kuma|rustdesk-panel|mssql"}) == 0
+        expr: min by (job, host) (up{job=~"node|pve|cadvisor|kuma|rustdesk-panel|mssql|docker-local|apps-local"}) == 0
         for: 5m
         labels: {nivel: aviso}
         annotations:
@@ -74,3 +74,20 @@ groups:
         labels: {nivel: critico}
         annotations:
           summary: "Kuma confirma una caída de {{ $labels.servicio }}"
+      - alert: LectorAplicacion
+        expr: |
+          max by (servicio) (
+            (homelab_app_success == 0) or (time() - homelab_app_timestamp_seconds > 150)
+          ) and on () (up{job="apps-local"} == 1)
+        for: 5m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Falla el lector de {{ $labels.servicio }} o su última lectura es antigua"
+      - alert: AplicacionesIncompletas
+        expr: |
+          (up{job="apps-local"} == 1)
+          unless on () (count(homelab_app_success{job="apps-local"}) == 33)
+        for: 5m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "El canal de aplicaciones responde pero faltan fuentes"

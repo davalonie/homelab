@@ -1,0 +1,622 @@
+"""Genera las vistas opcionales sobre las métricas acotadas del canal apps-local."""
+
+import json
+import sys
+from copy import deepcopy
+from pathlib import Path
+
+from envio.aplicaciones import PROXY
+from vista_dns import STACK, enlace
+
+BASE = json.loads((STACK / "opcionales/sql.json").read_bytes())
+MODELOS = {p["id"]: p for p in BASE["panels"]}
+TITULOS = {
+    "proxy": "06c · Proxy inverso",
+    "vpn": "06d · VPN",
+    "multimedia": "11 · Multimedia",
+    "gestion": "11b · Gestión multimedia",
+    "descargas": "11c · Descargas",
+    "aplicaciones": "12 · Aplicaciones",
+    "identidad": "13 · Identidad y seguridad",
+    "logs": "14 · Logs y diagnóstico",
+}
+ESTADO = {0: ("Fallo", "red"), 1: ("Correcto", "green")}
+BINARIO = {0: ("No", "orange"), 1: ("Sí", "green")}
+FRESCO = '((homelab_app_success == 1) and (time()-homelab_app_timestamp_seconds >= 0) and (time()-homelab_app_timestamp_seconds < 150) and on() (up{job="apps-local"} == 1))'
+AYUDA = "Una lectura caduca a los 150 s. El estado de la recogida es independiente de la disponibilidad en Kuma."
+HTTP = "http_.*"
+SVC = "{{servicio}}"
+PROXY = "{{servicio}} · {{campo}}"
+
+
+def dato(s, k, ritmo=False):
+    m = f'homelab_app_valor{{servicio=~"{s}",campo=~"{k}"}}'
+    if ritmo:
+        m = f"rate({m}[5m])"
+    return f"({m} and on(servicio) {FRESCO})"
+
+
+def suma(s, k, ritmo=False):
+    return "sum(" + dato(s, k, ritmo) + ")"
+
+
+def activo(s):
+    return f'(homelab_app_success{{servicio=~"{s}"}} and (time()-homelab_app_timestamp_seconds < 150) and on() (up{{job="apps-local"}} == 1))'
+
+
+def motor(s, k, rate=False):
+    m = f'homelab_docker_{k}{{servicio=~"{s}"}}'
+    if rate:
+        m = f"rate({m}[5m])"
+    return f"({m} and on(motor) (time()-homelab_docker_timestamp_seconds < 150) and on(motor) (homelab_docker_success==1))"
+
+
+def link(k):
+    return enlace(TITULOS[k], "homelab-" + k)
+
+
+class Vista:
+    def __init__(self, k, descripcion, links=()):
+        self.d = deepcopy(BASE)
+        self.d.update(
+            uid="homelab-" + k,
+            title=TITULOS[k],
+            panels=[],
+            description=descripcion,
+            links=self.d["links"][:2] + [link(l) for l in links],
+        )
+        self.y = 0
+        self.fila(
+            {
+                "proxy": "Caddy · actividad en 5 min",
+                "vpn": "Tailscale · router de subred",
+                "multimedia": "Bibliotecas de vídeo y música",
+                "gestion": "Solicitudes e indexadores",
+                "descargas": "Descargas y VPN",
+                "aplicaciones": "Servicios y dependencias",
+                "identidad": "Authentik · accesos y salud",
+                "logs": "Reglas y señales de recogida",
+            }[k]
+        )
+
+    def nuevo(self, modelo, titulo, x, w, h, descripcion=""):
+        p = deepcopy(MODELOS[modelo])
+        p.update(
+            id=len(self.d["panels"]) + 1,
+            gridPos=dict(x=x, y=self.y, w=w, h=h),
+            title=titulo,
+            description=descripcion,
+        )
+        self.d["panels"].append(p)
+        return p
+
+    def fila(self, titulo):
+        self.nuevo(20, titulo, 0, 24, 1)
+        self.y += 1
+
+    def bloque(self, *items, stat=False):
+        w = 24 // len(items)
+        h = 3 if stat else 8
+        for i, item in enumerate(items):
+            nombre, consulta, unidad, *opt = item
+            detalle = opt[0] if opt else AYUDA
+            p = self.nuevo(9 if stat else 5, nombre, i * w, w, h, detalle)
+            defaults = p["fieldConfig"]["defaults"]
+            p["fieldConfig"]["overrides"] = []
+            defaults.update(
+                unit="none" if unidad == "short" and stat else unidad,
+                decimals=0 if unidad in ("short", "d") else 2,
+                noValue="Sin datos",
+                mappings=[],
+            )
+            if stat:
+                defaults["color"] = {
+                    "mode": "fixed",
+                    "fixedColor": ["#0B939B", "blue", "purple", "orange"][i % 4],
+                }
+                if len(opt) > 1:
+                    defaults["mappings"] = [
+                        {
+                            "type": "value",
+                            "options": {
+                                str(k): dict(text=t, color=c, index=k) for k, (t, c) in opt[1].items()
+                            },
+                        }
+                    ]
+                    defaults["noValue"] = "Sin señal"
+                    p["options"]["text"]["valueSize"] = 22
+            else:
+                defaults["custom"].update(spanNulls=False, fillOpacity=8, lineWidth=2)
+            if isinstance(consulta, str):
+                consulta = [(nombre if stat else SVC, consulta)]
+            p["targets"] = [
+                dict(p["targets"][0], refId=chr(65 + j), expr=expr, legendFormat=alias)
+                for j, (alias, expr) in enumerate(consulta)
+            ]
+        self.y += h
+
+    def indicadores(self, *items):
+        self.bloque(*items, stat=True)
+
+    def recursos(self, servicios, contenedores):
+        self.fila("Recogida y recursos de Docker")
+        self.bloque(
+            ("Lectura correcta · 1 sí, 0 fallo", activo(servicios), "short"),
+            (
+                "Duración de la lectura",
+                dato(servicios, "segundos"),
+                "s",
+                "Incluye las consultas locales del lector.",
+            ),
+        )
+        self.bloque(
+            ("CPU por contenedor", motor(contenedores, "cpu_seconds_total", True), "cores"),
+            ("RAM por contenedor", motor(contenedores, "memory_bytes"), "bytes"),
+        )
+
+    def kuma(self, nombres):
+        self.fila("Disponibilidad · Uptime Kuma")
+
+        def q(m):
+            return (
+                f'({m}{{job="kuma",servicio=~"{nombres}"}} and on(job,instance) (up{{job="kuma"}} == 1))'
+            )
+
+        self.bloque(
+            (
+                "Estado de los monitores",
+                q("monitor_status"),
+                "short",
+                "1 disponible, 0 caído, 2 pendiente, 3 mantenimiento. Un monitor sin muestras no cuenta como caída.",
+            ),
+            ("Tiempo de respuesta", q("monitor_response_time"), "ms"),
+        )
+
+
+def proxy():
+    v = Vista(
+        "proxy", "Caddy · tráfico de los servicios conocidos en ventanas de 5 min", ["vpn", "logs"]
+    )
+    v.d["links"] += [enlace("Red", "homelab-red"), enlace("DNS", "homelab-dns")]
+    total = suma(HTTP, "c[2345]", True)
+    hist = "sum by(le) (rate(homelab_app_http_seconds_bucket[5m]) and on(servicio) " + FRESCO + ")"
+
+    def pct(n):
+        return f"histogram_quantile({n},{hist})"
+
+    media = suma(HTTP, "segundos", True) + " / (" + total + " > 0)"
+    v.indicadores(
+        ("Recogida", activo("caddy"), "short", AYUDA, ESTADO),
+        ("Peticiones/s", total, "reqps"),
+        ("Errores 5xx", f"100 * {suma(HTTP, 'c5', True)} / ({total} > 0)", "percent"),
+        ("Latencia p95", pct(0.95), "s", "Estimación por histograma conjunto de todos los servicios."),
+    )
+    v.bloque(
+        (
+            "Peticiones por segundo",
+            [(SVC, "sum by(servicio) (" + dato(HTTP, "c[2345]", True) + ")")],
+            "reqps",
+        ),
+        (
+            "Familias de respuesta",
+            [(str(i) + "xx", suma(HTTP, "c" + str(i), True)) for i in range(2, 6)],
+            "reqps",
+        ),
+    )
+    v.bloque(
+        (
+            "Duración de la petición",
+            [("Media", media), ("p95", pct(0.95)), ("p99", pct(0.99))],
+            "s",
+            "Sin tráfico no se calcula un percentil.",
+        ),
+        ("Tráfico HTTP", [(k, "8 * " + suma(HTTP, k, True)) for k in ("entrada", "salida")], "bps"),
+    )
+    v.fila("Errores y certificados")
+    v.bloque(
+        (
+            "Servicios con más 4xx y 5xx",
+            [(SVC, "topk(5,sum by(servicio) (" + dato(HTTP, "c4|c5", True) + ") > 0)")],
+            "reqps",
+            "Solo aparecen servicios con errores en la ventana.",
+        ),
+        (
+            "Errores del manejador",
+            dato(HTTP, "errores", True),
+            "ops",
+            "Errores que declara el manejador de Caddy. Una respuesta 5xx no implica por sí sola que haya fallado el enlace con el servidor.",
+        ),
+    )
+    v.bloque(
+        (
+            "Caducidad según Kuma",
+            'monitor_cert_days_remaining{job="kuma"} and on(job,instance) (up{job="kuma"} == 1)',
+            "d",
+        ),
+        (
+            "Certificados válidos · 1 sí, 0 no",
+            'monitor_cert_is_valid{job="kuma"} and on(job,instance) (up{job="kuma"} == 1)',
+            "short",
+        ),
+    )
+    for p in v.d["panels"]:
+        if p["title"] in (
+            "Peticiones por segundo",
+            "Servicios con más 4xx y 5xx",
+            "Errores del manejador",
+        ):
+            p["fieldConfig"]["defaults"]["links"] = [
+                dict(
+                    title="Eventos de este servicio",
+                    url="/d/homelab-logs/vista?${__url_time_range}&var-servicio=${__field.labels.servicio}",
+                )
+            ]
+    return v
+
+
+def vpn():
+    v = Vista("vpn", "Tailscale · perspectiva del router de subred", ["proxy"])
+    v.d["links"] += [enlace("Red", "homelab-red")]
+
+    def d(k):
+        return dato("tailscale", k)
+
+    v.indicadores(
+        ("Recogida", activo("tailscale"), "short", AYUDA, ESTADO),
+        ("En marcha", d("activo"), "short", "Estado del proceso local.", BINARIO),
+        ("Pares conocidos", d("conocidos"), "short"),
+        ("En línea", d("online"), "short", "Pares visibles para el router, sin identificadores."),
+    )
+    for sentido in ["entrada", "salida"]:
+        v.bloque(
+            (
+                sentido.capitalize() + " por ruta",
+                [
+                    (t, "8 * " + dato("tailscale", sentido + "_" + k, True))
+                    for k, t in [("directa", "Directa"), ("derp", "DERP"), ("relay", "Otros relés")]
+                ],
+                "bps",
+                "Tráfico del router. Los enlaces entre otros clientes requieren telemetría en sus extremos.",
+            ),
+            (
+                "Rutas" if sentido == "entrada" else "Pares visibles",
+                [
+                    (k.capitalize(), d(k))
+                    for k in (
+                        ["anunciadas", "aprobadas"] if sentido == "entrada" else ["conocidos", "online"]
+                    )
+                ],
+                "short",
+            ),
+        )
+    v.bloque(
+        ("Paquetes descartados", dato("tailscale", "descartados", True), "pps"),
+        ("Avisos locales", d("avisos"), "short"),
+    )
+    return v
+
+
+def identidad():
+    v = Vista("identidad", "Authentik · actividad agregada y salud del proveedor", ["proxy", "logs"])
+
+    def d(k):
+        return dato("identidad", k)
+
+    v.indicadores(
+        ("Recogida", activo("identidad"), "short", AYUDA, ESTADO),
+        ("Accesos · 24 h", d("logins"), "short"),
+        ("Fallos · 24 h", d("fallos"), "short"),
+        ("Workers", d("workers"), "short"),
+    )
+    v.bloque(
+        (
+            "Autenticaciones · últimas 24 h",
+            [("Correctas", d("logins")), ("Fallidas", d("fallos"))],
+            "short",
+            "Recuento móvil en el registro de eventos de Authentik.",
+        ),
+        ("Tareas en cola", d("cola"), "short"),
+    )
+    v.bloque(
+        (
+            "Duración media HTTP",
+            [
+                (
+                    "Servidor",
+                    dato("identidad", "segundos", True)
+                    + " / ignoring(campo) ("
+                    + dato("identidad", "peticiones", True)
+                    + " > 0)",
+                )
+            ],
+            "s",
+        ),
+        ("Peticiones al servidor", dato("identidad", "peticiones", True), "reqps"),
+    )
+    v.bloque(
+        ("PostgreSQL · conexiones", d("conexiones"), "short"),
+        ("PostgreSQL · tamaño", d("bytes"), "bytes"),
+    )
+    v.kuma("Authentik")
+    return v
+
+
+def multimedia():
+    v = Vista("multimedia", "Bibliotecas de vídeo y música", ["gestion", "descargas", "aplicaciones"])
+    v.indicadores(
+        ("Películas", dato("jellyfin", "peliculas"), "short"),
+        ("Episodios", dato("jellyfin", "episodios"), "short"),
+        ("Pistas", dato("navidrome", "pistas"), "short"),
+        ("Álbumes", dato("navidrome", "albumes"), "short"),
+    )
+    v.bloque(
+        (
+            "Jellyfin · catálogo",
+            [
+                ("Películas" if k == "peliculas" else "Episodios", dato("jellyfin", k))
+                for k in ("peliculas", "episodios")
+            ],
+            "short",
+        ),
+        (
+            "Navidrome · catálogo",
+            [
+                ("Álbumes" if k == "albumes" else k.capitalize(), dato("navidrome", k))
+                for k in ("pistas", "albumes", "artistas")
+            ],
+            "short",
+        ),
+    )
+    v.recursos("jellyfin|requiem|aurral|navidrome", "jellyfin|music|aurral|navidrome")
+    v.kuma("Jellyfin|Requiem")
+    return v
+
+
+def gestion():
+    v = Vista("gestion", "Solicitudes, colas e indexadores", ["multimedia", "descargas"])
+    v.indicadores(
+        ("Solicitudes", dato("seerr", "total"), "short"),
+        ("Pendientes", dato("seerr", "pending"), "short"),
+        ("En proceso", dato("seerr", "processing"), "short"),
+        ("Disponibles", dato("seerr", "available"), "short"),
+    )
+    v.bloque(
+        ("Colas de descarga", dato("radarr|sonarr", "cola"), "short"),
+        ("Pendientes en biblioteca", dato("radarr|sonarr", "pendientes"), "short"),
+    )
+    v.bloque(
+        ("Alertas de salud", dato("radarr|sonarr|prowlarr", "salud"), "short"),
+        (
+            "Cola con errores o avisos",
+            [(PROXY, dato("radarr|sonarr", "errores|avisos"))],
+            "short",
+            "Indicadores binarios de la cola de cada servicio.",
+        ),
+    )
+    v.bloque(
+        (
+            "Bazarr · subtítulos pendientes",
+            [("Episodios", dato("bazarr", "series")), ("Películas", dato("bazarr", "peliculas"))],
+            "short",
+        ),
+        (
+            "Prowlarr · estados de indexadores",
+            dato("prowlarr", "indexadores"),
+            "short",
+            "Número de entradas devueltas por indexerstatus.",
+        ),
+    )
+    v.recursos(*["seerr|sonarr|radarr|prowlarr|bazarr"] * 2)
+    return v
+
+
+def descargas():
+    v = Vista(
+        "descargas", "Descargas · ruta de red y actividad de los contenedores", ["gestion", "multimedia"]
+    )
+    s = "qbittorrent|flaresolverr"
+    v.indicadores(
+        (
+            "Gluetun activo",
+            dato("gluetun", "activo"),
+            "short",
+            "Estado del contenedor. No certifica el estado del túnel.",
+            BINARIO,
+        ),
+        (
+            "Red compartida",
+            dato("gluetun", "compartida"),
+            "short",
+            "Indica si qBittorrent comparte el espacio de red de Gluetun.",
+            BINARIO,
+        ),
+        (
+            "API de qBittorrent",
+            dato("qbittorrent", "api"),
+            "short",
+            "Acceso sin credenciales del lector al resumen de transferencias.",
+            BINARIO,
+        ),
+        ("FlareSolverr", activo("flaresolverr"), "short", AYUDA, ESTADO),
+    )
+    v.bloque(
+        (
+            "Entrada",
+            [(SVC, "8 * " + motor(s, "receive_bytes_total", True))],
+            "bps",
+            "Tráfico completo del contenedor. No implica uso de VPN.",
+        ),
+        ("Salida", [(SVC, "8 * " + motor(s, "transmit_bytes_total", True))], "bps"),
+    )
+    v.bloque(
+        ("Lectura de disco", motor(s, "read_bytes_total", True), "Bps"),
+        ("Escritura de disco", motor(s, "written_bytes_total", True), "Bps"),
+    )
+    v.bloque(
+        (
+            "qBittorrent · guardados",
+            dato("qbittorrent", "guardados"),
+            "short",
+            "Recuentos de estados persistidos. Pueden incluir elementos detenidos.",
+        ),
+        (
+            "Gluetun y red compartida",
+            [
+                ("En marcha", dato("gluetun", "activo")),
+                ("Red compartida", dato("gluetun", "compartida")),
+            ],
+            "short",
+            "Señales locales de Docker. No verifican la ruta de salida.",
+        ),
+    )
+    v.recursos(s, s)
+    return v
+
+
+def aplicaciones():
+    v = Vista(
+        "aplicaciones",
+        "Immich, Overleaf y Vaultwarden · actividad y dependencias",
+        ["multimedia", "proxy"],
+    )
+    v.indicadores(
+        ("Immich", activo("immich"), "short", AYUDA, ESTADO),
+        ("Elementos", dato("immich", "elementos"), "short"),
+        ("Overleaf", activo("overleaf"), "short", AYUDA, ESTADO),
+        ("Vaultwarden", activo("vaultwarden"), "short", AYUDA, ESTADO),
+    )
+    v.bloque(
+        ("Immich · tamaño de PostgreSQL", dato("immich", "bytes"), "bytes"),
+        ("Immich · conexiones", dato("immich", "conexiones"), "short"),
+    )
+    v.bloque(
+        ("Vaultwarden · adjuntos", dato("vaultwarden", "adjuntos"), "short"),
+        (
+            "RAM de las dependencias",
+            [
+                (
+                    "{{proyecto}} · {{servicio}}",
+                    motor("redis|mongo|database|immich-machine-learning", "memory_bytes")
+                    + ' and on(proyecto) homelab_docker_memory_bytes{proyecto=~"immich|overleaf"}',
+                )
+            ],
+            "bytes",
+        ),
+    )
+    v.fila("MongoDB y cachés")
+    db = "redis_immich|redis_overleaf|mongo"
+    v.bloque(
+        ("Conexiones actuales", dato(db, "clientes"), "short", "Incluye al propio lector."),
+        (
+            "Memoria",
+            dato(db, "memoria"),
+            "bytes",
+            "Memoria residente de MongoDB y memoria usada en las cachés.",
+        ),
+    )
+    v.bloque(
+        (
+            "MongoDB · operaciones/s",
+            dato("mongo", "operaciones", True),
+            "ops",
+            "Suma de consultas, inserciones, cambios y eliminaciones.",
+        ),
+        ("Cachés · comandos/s", dato("redis_immich|redis_overleaf", "comandos", True), "ops"),
+    )
+    v.recursos("immich|overleaf|vaultwarden|" + db, "immich-server|sharelatex|vaultwarden")
+    v.kuma("Immich|Overleaf|Vaultwarden")
+    return v
+
+
+def logs():
+    v = Vista(
+        "logs",
+        "Diagnóstico · alertas de Prometheus y eventos agregados de Caddy",
+        ["proxy", "identidad"],
+    )
+    v.d["templating"]["list"] = [
+        dict(
+            name="servicio",
+            label="Servicio",
+            type="custom",
+            multi=False,
+            includeAll=True,
+            allValue=".*",
+            current={"text": "Todos", "value": "$__all"},
+            query=",".join(["caddy"] + ["http_" + k for k in PROXY]),
+        )
+    ]
+    v.indicadores(
+        ("Destinos disponibles", "sum(up)", "short"),
+        ("Lectores válidos", "count(" + FRESCO + ") or (0 * sum(up))", "short"),
+        ("Alertas pendientes", 'count(ALERTS{alertstate="pending"}) or (0 * sum(up))', "short"),
+        ("Alertas activas", 'count(ALERTS{alertstate="firing"}) or (0 * sum(up))', "short"),
+    )
+    v.bloque(
+        ("Recogida · 1 disponible, 0 fallo", [("{{job}} · {{host}}", "min by(job,host) (up)")], "short"),
+        (
+            "Alertas por regla",
+            [
+                (
+                    "{{alertname}} · {{alertstate}}",
+                    'count by(alertname,alertstate) (ALERTS) or label_replace(0 * sum(up),"alertname","Sin alertas","job",".*")',
+                )
+            ],
+            "short",
+            "Solo se evalúan reglas locales. No hay envío de notificaciones.",
+        ),
+    )
+    v.fila("Eventos del proxy · hasta 72 h")
+    p = v.nuevo(
+        5,
+        "Eventos de Caddy",
+        0,
+        24,
+        10,
+        "Un evento por clase, servicio e intervalo con incremento. El selector solo filtra estos eventos.",
+    )
+    ds = {"type": "loki", "uid": "homelab-loki"}
+    p.pop("fieldConfig")
+    p.update(
+        type="logs",
+        datasource=ds,
+        targets=[
+            dict(
+                refId="A",
+                datasource=ds,
+                expr='{aplicacion="caddy",servicio=~"$servicio"} | line_format "{{.servicio}} · {{.nivel}} · {{__line__}}"',
+                queryType="range",
+                maxLines=250,
+            )
+        ],
+        options=dict(
+            showTime=True,
+            showLabels=False,
+            wrapLogMessage=True,
+            sortOrder="Descending",
+            enableLogDetails=True,
+        ),
+    )
+    return v
+
+
+def generar(carpeta):
+    for construir in (proxy, vpn, multimedia, gestion, descargas, aplicaciones, identidad, logs):
+        vista = construir().d
+        (carpeta / (construir.__name__ + ".json")).write_text(
+            json.dumps(vista, ensure_ascii=False, indent=2) + "\n"
+        )
+    for nombre, nuevos in [
+        ("red", ["proxy", "vpn"]),
+    ]:
+        path = carpeta / (nombre + ".json")
+        if path.exists():
+            vista = json.loads(path.read_bytes())
+            for k in nuevos:
+                if link(k) not in vista["links"]:
+                    vista["links"].append(link(k))
+            path.write_text(json.dumps(vista, ensure_ascii=False, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    generar(Path(sys.argv[1]))

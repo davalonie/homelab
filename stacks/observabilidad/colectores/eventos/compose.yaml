@@ -1,0 +1,41 @@
+# Añadir los servicios a la pila existente. Conectar Grafana a default y eventos.
+x-eventos: &eventos
+  image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=16m,mode=1777"]
+  environment:
+    GOMAXPROCS: "1"
+    GOMEMLIMIT: 160MiB
+  logging:
+    driver: local
+    options: {max-size: 4m, max-file: "2"}
+services:
+  loki:
+    <<: *eventos
+    user: "10001:10001"
+    networks: [eventos]
+    mem_limit: 320m
+    memswap_limit: 320m
+    volumes:
+      - /opt/homelab/bin-eventos/loki-linux-amd64:/bin/loki:ro
+      - ./eventos/loki.yaml:/loki.yaml:ro
+      - /srv/homelab/observabilidad/loki:/var/lib/loki-homelab
+    command: ["/bin/loki", "-config.file=/loki.yaml", "-server.http-listen-address=0.0.0.0", "-ingester.min-ready-duration=0s", "-validation.discover-service-name=aplicacion", "-validation.log-level-fields=nivel"]
+  alloy:
+    <<: *eventos
+    user: "10002:${GRUPO_EVENTOS:?}"
+    network_mode: service:loki
+    mem_limit: 320m
+    memswap_limit: 320m
+    volumes:
+      - /opt/homelab/bin-eventos/alloy-linux-amd64:/bin/alloy:ro
+      - ./eventos/proxy.alloy:/proxy.alloy:ro
+      - /var/lib/homelab-lotes/eventos:/eventos:ro
+      - /srv/homelab/observabilidad/alloy:/estado
+    command: ["/bin/alloy", "run", "--disable-reporting", "--storage.path=/estado", "--server.http.listen-addr=127.0.0.1:12345", "/proxy.alloy"]
+networks:
+  eventos:
+    internal: true

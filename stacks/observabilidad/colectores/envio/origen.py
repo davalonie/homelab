@@ -26,6 +26,10 @@ def resumen(d):
 
 
 def recoger(config):
+    if config["motor"] in ("caddy", "apps", "vpn"):
+        import fuentes
+
+        return fuentes.recoger(config)
     if config["motor"] == "pihole":
         p = pwd.getpwnam("pihole")
         raw = subprocess.check_output(
@@ -83,6 +87,10 @@ def preparar(config):
     lote = {"v": 1, "datos": lectura(recoger, config)}
     if "servicio" in config:
         lote["servicio"] = lectura(servicio, config["servicio"])
+    if config.get("identidad"):
+        import fuentes
+
+        lote["identidad"] = lectura(fuentes.recoger, config)
     lote["t"] = int(time.time())
     return lote
 

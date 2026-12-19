@@ -1,6 +1,6 @@
 # Observabilidad
 
-Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético comparten un LXC. Para una instalación nueva empieza por [preparar los servicios](#preparar-los-servicios).
+Grafana, Prometheus, Uptime Kuma, PVE Exporter, Alloy, Loki y el archivo energético comparten un LXC. Para una instalación nueva empieza por [preparar los servicios](#preparar-los-servicios).
 
 ## Arquitectura de observabilidad
 
@@ -8,11 +8,11 @@ Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético comparte
 
 [Ampliar el diagrama](docs/Arquitectura%20de%20observabilidad.png) · [Arquitectura general del homelab](../../README.md#arquitectura) · [Mapa de paneles](docs/arquitectura.md)
 
-El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 16 vistas activas. Desde **06 · Red** abre [06b · DNS](colectores/envio/README.md) para comparar consultas, bloqueos, caché y errores de Pi-hole.
+El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 24 vistas activas. Desde **06 · Red** abre [06b · DNS](colectores/envio/README.md) para comparar consultas, bloqueos, caché y errores de Pi-hole.
 
 Las flechas moradas siguen el flujo de los datos. Prometheus consulta periódicamente Node Exporter en Proxmox y Debian, cAdvisor en la VM, PVE Exporter y Uptime Kuma. Grafana consulta Prometheus y muestra también el informe histórico que el proceso diario genera a partir de los cierres de energía guardados en SQLite.
 
-Los bloques en **ámbar con borde discontinuo** indican ampliaciones previstas. El [piloto de logs centralizados](docs/centralizacion.md) propone filtrar los eventos en origen y recibirlos en el mismo LXC mediante Caddy, un único Alloy y Loki. La integración de las copias y la lectura SMART del futuro HDD también están pendientes.
+El ámbar discontinuo refleja la planificación original del diagrama. [Proxy, VPN, aplicaciones, identidad y eventos](docs/servicios-activos.md) ya están activos. Un único Alloy lee eventos filtrados de Caddy y los entrega a Loki. La integración de las copias y la lectura SMART del futuro HDD siguen pendientes.
 
 ## Centro de control
 

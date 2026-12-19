@@ -1,0 +1,44 @@
+loki.source.file "proxy" {
+	targets    = [{__path__ = "/eventos/proxy.log", aplicacion = "caddy"}]
+	forward_to = [loki.process.filtro.receiver]
+}
+
+loki.process "filtro" {
+	stage.match {
+		selector = "{aplicacion=\"caddy\"} !~ \"^[0-9]{10} (caddy|http_(proxmox|authentik|requiem|jellyfin|seerr|vaultwarden|immich|overleaf|grafana|kuma|adicional|rdpanel)) (info lectura_correcta|error fallo_lectura|aviso incremento_c4|error incremento_(c5|errores))$\""
+		action   = "drop"
+	}
+
+	stage.regex {
+		expression = "^(?P<fecha>[0-9]{10}) (?P<servicio>[a-z_]+) (?P<nivel>[a-z]+) (?P<evento>[a-z0-9_]+)$"
+	}
+
+	stage.timestamp {
+		source            = "fecha"
+		format            = "Unix"
+		action_on_failure = "skip"
+	}
+
+	stage.drop {
+		older_than = "10m"
+	}
+
+	stage.labels {
+		values = {nivel = "", servicio = ""}
+	}
+
+	stage.output {
+		source = "evento"
+	}
+
+	stage.label_keep {
+		values = ["aplicacion", "servicio", "nivel"]
+	}
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://127.0.0.1:3100/loki/api/v1/push"
+	}
+}

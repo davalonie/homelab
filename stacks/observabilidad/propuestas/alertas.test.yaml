@@ -204,3 +204,39 @@ tests:
       - eval_time: 9m
         alertname: ServicioCaido
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="apps-local"}'
+        values: '1x8 0x6 1x2'
+      - series: 'homelab_app_success{job="apps-local",servicio="demo"}'
+        values: '0x6 1x10'
+      - series: 'homelab_app_timestamp_seconds{job="apps-local",servicio="demo"}'
+        values: '0x6 420+60x9'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LectorAplicacion
+        exp_alerts:
+          - exp_labels: {nivel: aviso, servicio: demo}
+            exp_annotations:
+              summary: "Falla el lector de demo o su última lectura es antigua"
+      - eval_time: 7m
+        alertname: LectorAplicacion
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: AplicacionesIncompletas
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: apps-local}
+            exp_annotations:
+              summary: "El canal de aplicaciones responde pero faltan fuentes"
+      - eval_time: 14m
+        alertname: AplicacionesIncompletas
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: RecogidaInterrumpida
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: apps-local}
+            exp_annotations:
+              summary: "Falla la recogida de apps-local desde hace cinco minutos"
+      - eval_time: 16m
+        alertname: RecogidaInterrumpida
+        exp_alerts: []

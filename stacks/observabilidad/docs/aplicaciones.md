@@ -1,5 +1,7 @@
 # Fases 4–6 · Aplicaciones y datos
 
+Las [vistas en producción](servicios-activos.md) usan los lectores locales del canal privado. Esta página conserva el ensayo previo del adaptador independiente.
+
 [Vista opcional](../opcionales/servicios.json) · [Portátil](capturas/servicios-1366.png) · [Escritorio](capturas/servicios-1920.png) · [QHD](capturas/servicios-2560.png) · [Móvil](capturas/servicios-390.png). Las capturas son de Grafana local con datos sintéticos. Se ha probado la transformación de las fuentes siguientes. No hay un lector nuevo activo en producción.
 
 El [adaptador](../propuestas/servicios.py) lee como máximo 4 MiB por entrada estándar y solo publica números con un alias de servicio fijo. No escucha en red, no recibe claves ni necesita acceso al socket Docker. Cada archivo se reemplaza de forma atómica. Para una entrada vacía, inválida o incompleta en los campos obligatorios, publica solo el intento y la lectura fallida. No reutiliza el valor anterior. Se rechazan respuestas no finitas, marcas de escaneo duplicadas, estados de recarga ajenos a 0 y 1 y campos repetidos de Redis o Valkey. No envíes la respuesta original al journal.

@@ -2,7 +2,7 @@
 
 ## Disponible en Grafana
 
-Grafana incorpora **06b · DNS** desde **06 · Red**. Las 16 definiciones cargadas coinciden con los archivos en disco. Solo se recreó Prometheus para ampliar el filtro privado. El intervalo más largo entre lecturas de energía durante el cambio fue de 21,55 s. La primera muestra de CPU y DRAM se mantiene en el 30 de noviembre.
+Las 24 definiciones cargadas coinciden con los archivos en disco. La última entrega añade [ocho vistas](servicios-activos.md) y amplía los enlaces de Red. Se comprobaron 116 consultas de Prometheus, el filtro en Loki, los enlaces por intervalo y cuatro anchos de pantalla en Grafana de laboratorio. La clasificación de errores queda vacía en periodos sin 4xx ni 5xx.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |
@@ -13,8 +13,12 @@ Grafana incorpora **06b · DNS** desde **06 · Red**. Las 16 definiciones cargad
 | Invitados | Escalado IEC, memoria disponible de Debian y comparación global independiente. Ensayo de doce invitados y selección de un proxy de 44,4 MiB. | El ranking abarca todos los invitados con CPU disponible. Los huecos no se muestran como uso cero. |
 | Disponibilidad | La aplicación y Prometheus coincidieron por alias. Se descartó la URL obsoleta de un monitor sin perder el destino actual. Diez recogidas correctas seguidas al verificar la fuente. | Grafana comienza en la primera lectura. Las mediciones anteriores permanecen en Kuma. Una sonda en pausa puede dejar de aparecer. La franja gris indica falta de datos, no confirma una pausa. |
 | RustDesk | Nueve señales contrastadas con RD Panel 0.30.0 y dos señales del lector. | El emisor local del LXC agrupa la lectura de RD Panel y Docker en una sola entrega. No recoge identidades. El relay informa de las sesiones observadas, no de todo el tráfico histórico. |
-| Docker Compose | Se contrastaron inventario, sondas y estados de la VM y cuatro LXC. Se verificó la [lectura y escritura de los 29 contenedores activos](../colectores/local.md#disco-por-contenedor). Sigue excluida del detalle la [reserva de SQL Server](../colectores/local.md#comprobación-de-una-reserva-detenida). | La E/S de los LXC está disponible desde el 16 de diciembre. Se omiten las mediciones de disco y red que no se pueden atribuir a un contenedor. |
+| Docker Compose | Se contrastaron inventario, sondas y estados de la VM y cuatro LXC. Se verificó la [lectura y escritura de los 29 contenedores iniciales](../colectores/local.md#disco-por-contenedor). Sigue excluida del detalle la [reserva de SQL Server](../colectores/local.md#comprobación-de-una-reserva-detenida). | La E/S de los LXC está disponible desde el 16 de diciembre. Se omiten las mediciones de disco y red que no se pueden atribuir a un contenedor. |
 | Salud NVMe | Siete medidas del controlador contrastadas con SMART y dos señales de recogida. | Se lee cada 15 minutos. El desgaste es una estimación del controlador. La ocupación de los sistemas de archivos se consulta en Almacenamiento. |
+
+## Activación del canal de servicios
+
+Se verificaron siete destinos, 33 fuentes y los 31 contenedores activos después de incorporar Loki y Alloy. El canal de Docker recoge 237 muestras y el de aplicaciones 256 por minuto. Se mantienen los cinco motores. Las diez reglas se evalúan sin entregas externas. La restauración previa al cambio reprodujo exactamente 109 729 muestras de cada contador energético.
 
 ## Piloto del 19 de diciembre
 
@@ -31,17 +35,17 @@ Se restauraron en aislamiento 109 461 muestras de cada contador energético. El 
 - La activación inicial añadió 341 series en la comprobación final. Se midieron 11 de RD Panel, 285 de Docker y 9 de NVMe. El agente aporta otras 36 por archivos y unidades de systemd. En ambos equipos el agente se consulta cada 15 s. Con 1–2 bytes por muestra, se estiman 169–337 MiB adicionales en 90 días sin índices. A 31,30 MiB/día de bloques previos, el escenario superior con nueve días para compactación, 0,35 GiB de escritura y margen para Kuma ronda 3,76 GiB. La ampliación aún no se refleja en un ciclo de bloques completo. Medir de nuevo a los siete días y antes de añadir más fuentes.
 - Los lectores se ejecutan por rondas. En dos arranques de RD Panel, systemd registró 0,77–0,79 s de CPU y un pico de 132 MiB en Proxmox. La lectura de Docker sin escritura consumió unos 0,13 s de CPU y SMART unos 0,06 s incluyendo procesos hijos. Se midieron máximos RSS del intérprete y del mayor proceso hijo de 21 y 38 MiB para Docker y de 21 y 21 MiB para SMART. Las cifras de procesos no equivalen a memoria simultánea ni incluyen el coste de los demonios externos.
 - El [canal privado de Docker](../colectores/local.md) añadió 183 series en total a 60 s, incluidas las automáticas. Estimación de 23–45 MiB de muestras comprimidas adicionales en 90 días, antes de índices. Solo el último bloque de dos horas incluía parte de la primera hora del lector SQL. Revisar la tendencia tras compactar y a las 24 horas. El límite de tamaño podría acortar la retención del detalle.
-- [Presupuesto y pruebas de Loki, Alloy, bases y aplicaciones](integraciones.md). No se habilitaron notificaciones ni se cambiaron políticas de copia. El informe de Loki corresponde a un piloto aislado.
+- [Presupuesto y pruebas de Loki, Alloy, bases y aplicaciones](integraciones.md). No se habilitaron notificaciones ni se cambiaron políticas de copia. La activación actual se limita a eventos normalizados del proxy.
 
 El lector SQL termina entre ciclos. Antes de migrarlo al emisor local, durante las primeras ejecuciones la unidad de Proxmox alcanzó cerca de 135 MiB de memoria transitoria y 1,5–1,6 s de CPU por minuto. El límite de la unidad es 192 MiB. Estas cifras incluyen el coste de ejecutar `pct`. Falta medir la tendencia a largo plazo. Se mantuvieron el volumen y la retención de Prometheus. La media de los diez últimos bloques al activar la vista fue de 31,59 MiB/día. Los tres últimos, aún cortos, equivalían a 39,79 MiB/día. Con el margen de escritura y compactación anterior el escenario corto llega a 4,20 GiB. La duración efectiva puede ser inferior a 90 días.
 
 ## Próximas fases
 
-El [mapa de paneles acordado](arquitectura.md) y el [ensayo de centralización](centralizacion.md) guían la siguiente decisión. Hay 16 vistas en producción. Las bases internas de aplicaciones y la gestión de copias quedan fuera de las nuevas integraciones.
+El [mapa actual](arquitectura.md) diferencia los componentes desplegados de las plantillas opcionales. La gestión de copias queda fuera de esta entrega.
 
 1. Volver a medir el crecimiento de bloques tras compactar y al completar la primera semana con cinco motores. El seguimiento automático de versiones y vulnerabilidades queda aplazado hasta completar la observabilidad.
 2. Revisar la continuidad del [lector de SQL Server](../colectores/sql.md) y el margen del canal privado antes de ampliarlo. Añade 15 series cada 60 s, unos 1,85–3,71 MiB de muestras en 90 días a 1–2 bytes por muestra, antes de índices.
-3. [Aplicaciones e identidad](aplicaciones.md) se incorporan servicio a servicio. Después se evalúa el piloto de registros y la deduplicación de avisos.
+3. Contrastar el consumo durante una jornada comparable con los siete emisores. Revisar la memoria del LXC y el crecimiento de Loki. Mantener el filtrado actual antes de incorporar otras fuentes.
 4. Se propone **01 · Homelab** como inicio en Preferencias de Grafana. Elegir primero si se aplicará al usuario o a la organización. La preferencia permanece intacta hasta una decisión expresa.
 
 ## Reproducción y cambios

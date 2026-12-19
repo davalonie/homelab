@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import puente
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 lector = puente.lector
 LIMITE = 16384
@@ -93,7 +94,10 @@ def servicio(nombre, datos, fecha):
 
 def publicar(config, lote, ahora, base=BASE):
     extra = config.get("servicio")
+    identidad = config.get("identidad") and config["motor"] == "authentik"
     campos = {"v", "t", "datos"} | ({"servicio"} if extra else set())
+    if identidad and isinstance(lote, dict) and "identidad" in lote:
+        campos.add("identidad")
     if not isinstance(lote, dict) or set(lote) != campos or type(lote["v"]) is not int or lote["v"] != 1:
         raise ValueError()
     fecha = lote["t"]
@@ -110,10 +114,26 @@ def publicar(config, lote, ahora, base=BASE):
         if motor in ("pihole", extra):
             raise ValueError()
         adicional = servicio(extra, lote["servicio"], fecha)
-    if motor == "pihole":
+    if motor in ("caddy", "vpn", "apps"):
+        from aplicaciones import CONTRATO, render, eventos
+
+        datos = lote["datos"]
+        if datos is None:
+            datos = dict.fromkeys(CONTRATO[motor])
+        texto = render(motor, datos, fecha)
+        if motor == "caddy":
+            eventos(base, datos, fecha)
+    elif motor == "pihole":
         texto = dns(lote["datos"], fecha)
     else:
         texto = docker(lote["datos"], fecha, config, base / "estado" / (motor + ".json"))
+    if identidad:
+        from aplicaciones import render
+
+        try:
+            texto += render(motor, lote.get("identidad"), fecha)
+        except (ValueError, TypeError, OverflowError):
+            texto += render(motor, {"identidad": None}, fecha)
     lector.guardar(destino, f"# ronda {fecha}\n" + texto, 0o640)
     if extra:
         lector.guardar(base / "salida" / (extra + ".prom"), adicional, 0o640)

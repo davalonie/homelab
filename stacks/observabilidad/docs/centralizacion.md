@@ -1,8 +1,8 @@
 # Centralizar la observabilidad en un LXC
 
-**Evaluación de 15 de diciembre de 2026. El piloto de logs sigue en laboratorio.** Se recomienda mantener Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético donde están. Para el futuro panel 14, probar Loki monolítico, **un Alloy** y una entrada HTTPS privada en el mismo LXC. Mantener el origen de cada señal junto a su servicio. La propuesta [de paneles](arquitectura.md) y esta prueba son independientes del Compose operativo.
+**Evaluación de 15 de diciembre de 2026. Pruebas iniciales de registros en laboratorio.** Se recomienda mantener Grafana, Prometheus, Uptime Kuma, PVE Exporter y el archivo energético donde están. Para el futuro panel 14, probar Loki monolítico, **un Alloy** y una entrada HTTPS privada en el mismo LXC. Mantener el origen de cada señal junto a su servicio. La propuesta [de paneles](arquitectura.md) y esta prueba son independientes del Compose operativo.
 
-**Despliegue del 19 de diciembre.** Tras el [ensayo](envio-local.md), Authentik, Pi-hole, SQL Server y RustDesk [envían métricas al centro](../colectores/envio/README.md) mediante una entrada mTLS independiente del proxy de usuarios. Los lectores periódicos ya prescinden de `pct exec`. Falta comparar la energía con una jornada equivalente. Alloy y Loki siguen en laboratorio.
+**Despliegue del 19 de diciembre.** Tras el [ensayo](envio-local.md), Authentik, Pi-hole, SQL Server y RustDesk [envían métricas al centro](../colectores/envio/README.md) mediante una entrada mTLS independiente del proxy de usuarios. Los lectores periódicos ya prescinden de `pct exec`. Falta comparar la energía con una jornada equivalente. La ampliación incorpora Tailscale, el proxy y la VM. El [canal de eventos de Caddy](servicios-activos.md) usa un Alloy y un Loki centrales. Los orígenes envían cifras y el receptor genera las transiciones.
 
 ## Qué trasladar y qué conservar
 
