@@ -12,6 +12,8 @@ sys.path[:0] = [str(STACK / "colectores"), str(STACK / "colectores/envio")]
 import aplicaciones as a
 import fuentes
 import lotes
+import seguridad
+import cortafuegos
 import vistas_servicios as vistas
 
 
@@ -20,6 +22,49 @@ def ceros(motor):
 
 
 class Aplicaciones(unittest.TestCase):
+    def test_contadores(self):
+        def regla(clave, puerto):
+            return {
+                "rule": {
+                    "chain": "prueba",
+                    "expr": [
+                        {
+                            "match": {
+                                "left": {"payload": {"field": "dport", "protocol": clave}},
+                                "right": puerto,
+                            }
+                        },
+                        {"counter": {"packets": 1}},
+                        {"accept": None},
+                    ],
+                }
+            }
+
+        cfg = dict(cadena="prueba", tcp=[10000, 10002], udp=10001)
+        reglas = {
+            "nftables": [
+                regla("tcp", 80),
+                regla("tcp", 443),
+                regla("tcp", {"range": cfg["tcp"]}),
+                regla("udp", cfg["udp"]),
+                {
+                    "rule": {
+                        "chain": "prueba",
+                        "expr": [{"counter": {"packets": 2}}, {"drop": None}],
+                    }
+                },
+            ]
+        }
+        self.assertEqual(
+            cortafuegos.leer(reglas, cfg), dict(web=1, tls=1, tcp=1, udp=1, descartados=2)
+        )
+        reglas["nftables"].append(regla("tcp", 443))
+        with self.assertRaises(ValueError):
+            cortafuegos.leer(reglas, cfg)
+        reglas["nftables"] = reglas["nftables"][:-2]
+        with self.assertRaises(ValueError):
+            cortafuegos.leer(reglas, cfg)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -29,11 +74,11 @@ class Aplicaciones(unittest.TestCase):
 
     def test_presupuesto(self):
         total = "".join(a.render(m, ceros(m), 1) for m in a.CONTRATO)
-        self.assertEqual(len(total.splitlines()), 256)
-        self.assertEqual(total.count("homelab_app_success{"), 33)
-        self.assertEqual(total.count("bucket{"), len(a.CORTES))
-        self.assertIn("== 33)", (STACK / "propuestas/alertas.yaml").read_text())
-        self.assertIn("sample_limit: 288", (STACK / "colectores/apps-local.yaml").read_text())
+        self.assertEqual(len(total.splitlines()), 345)
+        self.assertEqual(total.count("homelab_app_success{"), 38)
+        self.assertEqual(total.count("bucket{"), 2 * len(a.CORTES))
+        self.assertIn("== 38)", (STACK / "propuestas/alertas.yaml").read_text())
+        self.assertIn("sample_limit: 416", (STACK / "colectores/apps-local.yaml").read_text())
 
     def test_filtrado(self):
         for invalido in (True, float("inf"), float("nan"), -1, 2**53, "cadena"):
@@ -60,7 +105,8 @@ class Aplicaciones(unittest.TestCase):
         hosts = {k + ".invalid": k for k in a.PROXY}
         txt = b'caddy_http_request_duration_seconds_count{handler="subroute",host="grafana.invalid",code="502",method="GET"} 2\n'
         r = fuentes.proxy(
-            txt + txt.replace(b"subroute", b"reverse_proxy") + txt.replace(b"grafana", b"otro"), hosts
+            txt + txt.replace(b"subroute", b"reverse_proxy") + txt.replace(b"grafana", b"otro"),
+            hosts,
         )
         self.assertEqual(sum(f.get("c5", 0) for f in r.values()), 2)
         for fecha, d in [(60, ceros("caddy")), (120, r), (180, r), (240, ceros("caddy"))]:
@@ -79,12 +125,101 @@ class Aplicaciones(unittest.TestCase):
         self.assertEqual(d["tailscale"]["entrada_directa"], 5)
         self.assertNotIn("privado", a.render("vpn", d, 1))
 
+    def test_tiempos(self):
+        def muestra(k, code, n):
+            return (
+                f'caddy_http_{k}{{handler="subroute",host="grafana.invalid",code="{code}"}} {n}\n'
+            )
+
+        txt = "".join(
+            muestra("request_duration_seconds_count", code, 1)
+            + muestra("request_duration_seconds_sum", code, t)
+            + muestra("response_duration_seconds_count", code, 1)
+            + muestra("response_duration_seconds_sum", code, 0.125)
+            for code, t in [(200, 1), (101, 50), (206, 5)]
+        )
+        r = fuentes.proxy(txt.encode(), {k + ".invalid": k for k in a.PROXY})
+        self.assertEqual(
+            [r["caddy"][k + "_s"] for k in ("normal", "cambio", "parcial")], [1, 50, 5]
+        )
+        self.assertEqual(r["http_grafana"]["respuestas"], 3)
+        self.assertEqual(r["http_grafana"]["primero"], 0.375)
+        self.assertEqual(r["http_grafana"]["c2"], 2)
+
+    def test_auditoria(self):
+        raw = b'rdpanel_auth_login_attempts_total{result="failure"} 3\nrdpanel_auth_api_token_requests_total{result="success"} 4\nrdpanel_audit_events_total{result="stored",type="conn"} 7\n'
+        with self.assertRaises(ValueError):
+            seguridad.panel(b"")
+        d = ceros("rustdesk")
+        motor = self.base / "estado/rustdesk.json"
+        motor.write_text("{}")
+        a.eventos(self.base, d, 60, "rustdesk")
+        d["rd_panel"] = seguridad.panel(raw)
+        self.assertEqual(d["rd_panel"]["conexiones"], 7)
+        self.assertEqual(d["rd_panel"]["tokens_fallidos"], 0)
+        for t in (120, 180):
+            a.eventos(self.base, d, t, "rustdesk")
+        a.eventos(self.base, ceros("rustdesk"), 240, "rustdesk")
+        self.assertEqual(motor.read_text(), "{}")
+        logs = (self.base / "eventos/rustdesk.log").read_text()
+        self.assertEqual(logs.count("incremento_fallos"), 1)
+        self.assertEqual(logs.count("incremento_conexiones"), 1)
+
+    def test_rotacion_nginx(self):
+        f = self.base / "homelab.log"
+        with patch.object(seguridad, "NGINX", f):
+            r = {}
+            f.write_bytes(b"0 443 401 20 30 1.2 0.1\n1 80 404")
+            seguridad.nginx(r)
+            with f.open("ab") as out:
+                out.write(b" 1 4 0.01 -\n")
+            f.rename(f.with_suffix(".log.1"))
+            f.write_text("2 443 503 2 3 0.5 -\nincorrecto\n")
+            for _ in range(2):
+                seguridad.nginx(r)
+            self.assertEqual(
+                [
+                    r["total"][k]
+                    for k in (
+                        "http",
+                        "https",
+                        "c4",
+                        "c5",
+                        "ausente",
+                        "truncado",
+                        "upstream",
+                        "ttfb",
+                    )
+                ],
+                [1, 2, 2, 1, 1, 1, 1, 0.1],
+            )
+
+    def test_resumen(self):
+        n = iter([10, 20])
+        with (
+            patch.object(fuentes, "CACHE", self.base),
+            patch.object(fuentes.time, "time", side_effect=[60, 300, 360]),
+        ):
+            self.assertEqual(
+                [
+                    fuentes.diferir("vaultwarden", lambda: dict(adjuntos=next(n)))["adjuntos"]
+                    for _ in range(3)
+                ],
+                [10, 10, 20],
+            )
+
     def test_vistas(self):
         (self.base / "red.json").write_text('{"links":[]}')
+        (self.base / "rustdesk.json").write_text('{"links":[]}')
         for _ in range(2):
             vistas.generar(self.base)
         self.assertEqual(len(json.loads((self.base / "red.json").read_text())["links"]), 2)
-        self.assertEqual(len(list(self.base.glob("*.json"))), 9)
+        self.assertEqual(len(list(self.base.glob("*.json"))), 12)
+        self.assertEqual(len(json.loads((self.base / "rustdesk.json").read_text())["links"]), 3)
+        self.assertEqual(
+            vistas.logs().d["templating"]["list"][0]["query"].split(","),
+            ["caddy"] + ["http_" + k for k in a.PROXY] + list(a.SEGURIDAD),
+        )
         for k in vistas.TITULOS:
             d = json.loads((self.base / (k + ".json")).read_text())
             self.assertEqual(d["uid"], "homelab-" + k)
@@ -95,7 +230,9 @@ class Aplicaciones(unittest.TestCase):
                 self.assertLessEqual(p["gridPos"]["x"] + p["gridPos"]["w"], 24)
                 for t in p.get("targets", []):
                     self.assertNotIn("homelab_mssql", t["expr"])
-        self.assertIn("vista?${__url_time_range}&var-servicio=", (self.base / "proxy.json").read_text())
+        self.assertIn(
+            "vista?${__url_time_range}&var-servicio=", (self.base / "proxy.json").read_text()
+        )
 
 
 if __name__ == "__main__":

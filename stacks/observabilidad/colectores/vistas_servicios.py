@@ -5,13 +5,15 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
-from envio.aplicaciones import PROXY
+from envio.aplicaciones import PROXY, SEGURIDAD
 from vista_dns import STACK, enlace
 
 BASE = json.loads((STACK / "opcionales/sql.json").read_bytes())
 MODELOS = {p["id"]: p for p in BASE["panels"]}
 TITULOS = {
     "proxy": "06c · Proxy inverso",
+    "seguridad": "08b · Seguridad de RustDesk",
+    "nginx": "08c · Nginx",
     "vpn": "06d · VPN",
     "multimedia": "11 · Multimedia",
     "gestion": "11b · Gestión multimedia",
@@ -26,13 +28,14 @@ FRESCO = '((homelab_app_success == 1) and (time()-homelab_app_timestamp_seconds 
 AYUDA = "Una lectura caduca a los 150 s. El estado de la recogida es independiente de la disponibilidad en Kuma."
 HTTP = "http_.*"
 SVC = "{{servicio}}"
-PROXY = "{{servicio}} · {{campo}}"
+LEYENDA = "{{servicio}} · {{campo}}"
 
 
 def dato(s, k, ritmo=False):
     m = f'homelab_app_valor{{servicio=~"{s}",campo=~"{k}"}}'
     if ritmo:
-        m = f"rate({m}[5m])"
+        ventana = "12m" if s == "mongo" else "5m"
+        m = f"rate({m}[{ventana}])"
     return f"({m} and on(servicio) {FRESCO})"
 
 
@@ -69,6 +72,8 @@ class Vista:
         self.fila(
             {
                 "proxy": "Caddy · actividad en 5 min",
+                "seguridad": "Accesos y auditoría de RD Panel",
+                "nginx": "Nginx · web y API de RustDesk",
                 "vpn": "Tailscale · router de subred",
                 "multimedia": "Bibliotecas de vídeo y música",
                 "gestion": "Solicitudes e indexadores",
@@ -119,7 +124,8 @@ class Vista:
                         {
                             "type": "value",
                             "options": {
-                                str(k): dict(text=t, color=c, index=k) for k, (t, c) in opt[1].items()
+                                str(k): dict(text=t, color=c, index=k)
+                                for k, (t, c) in opt[1].items()
                             },
                         }
                     ]
@@ -158,9 +164,7 @@ class Vista:
         self.fila("Disponibilidad · Uptime Kuma")
 
         def q(m):
-            return (
-                f'({m}{{job="kuma",servicio=~"{nombres}"}} and on(job,instance) (up{{job="kuma"}} == 1))'
-            )
+            return f'({m}{{job="kuma",servicio=~"{nombres}"}} and on(job,instance) (up{{job="kuma"}} == 1))'
 
         self.bloque(
             (
@@ -179,17 +183,27 @@ def proxy():
     )
     v.d["links"] += [enlace("Red", "homelab-red"), enlace("DNS", "homelab-dns")]
     total = suma(HTTP, "c[2345]", True)
-    hist = "sum by(le) (rate(homelab_app_http_seconds_bucket[5m]) and on(servicio) " + FRESCO + ")"
+    hist = "sum by(le) (rate(homelab_app_ttfb_seconds_bucket[5m]) and on(servicio) " + FRESCO + ")"
 
     def pct(n):
         return f"histogram_quantile({n},{hist})"
 
-    media = suma(HTTP, "segundos", True) + " / (" + total + " > 0)"
+    media = suma(HTTP, "primero", True) + " / (" + suma(HTTP, "respuestas", True) + " > 0)"
     v.indicadores(
         ("Recogida", activo("caddy"), "short", AYUDA, ESTADO),
-        ("Peticiones/s", total, "reqps"),
+        (
+            "Peticiones/s",
+            total,
+            "reqps",
+            "Respuestas 2xx a 5xx. Los cambios de protocolo se muestran aparte.",
+        ),
         ("Errores 5xx", f"100 * {suma(HTTP, 'c5', True)} / ({total} > 0)", "percent"),
-        ("Latencia p95", pct(0.95), "s", "Estimación por histograma conjunto de todos los servicios."),
+        (
+            "Primer byte p95",
+            pct(0.95),
+            "s",
+            "Estimación por histograma conjunto de todos los servicios.",
+        ),
     )
     v.bloque(
         (
@@ -205,10 +219,10 @@ def proxy():
     )
     v.bloque(
         (
-            "Duración de la petición",
+            "Tiempo al primer byte",
             [("Media", media), ("p95", pct(0.95)), ("p99", pct(0.99))],
             "s",
-            "Sin tráfico no se calcula un percentil.",
+            "Tiempo hasta el inicio de la respuesta en Caddy. Incluye la espera del servicio. Los percentiles se estiman con cubos de hasta 10 s.",
         ),
         ("Tráfico HTTP", [(k, "8 * " + suma(HTTP, k, True)) for k in ("entrada", "salida")], "bps"),
     )
@@ -251,6 +265,43 @@ def proxy():
                     url="/d/homelab-logs/vista?${__url_time_range}&var-servicio=${__field.labels.servicio}",
                 )
             ]
+    v.fila("Respuesta y duración completa")
+
+    def duracion(tipo):
+        return (
+            suma("caddy", tipo + "_s", True) + " / (" + suma("caddy", tipo + "_n", True) + " > 0)"
+        )
+
+    v.bloque(
+        (
+            "Primer byte por servicio",
+            [
+                (
+                    SVC,
+                    "sum by(servicio) ("
+                    + dato(HTTP, "primero", True)
+                    + ") / (sum by(servicio) ("
+                    + dato(HTTP, "respuestas", True)
+                    + ") > 0)",
+                )
+            ],
+            "s",
+            "Media en cinco minutos. Solo se muestra si hay respuestas.",
+        ),
+        (
+            "Duración completa",
+            [
+                (titulo, duracion(k))
+                for titulo, k in [
+                    ("Otras respuestas", "normal"),
+                    ("101 · Cambio de protocolo", "cambio"),
+                    ("206 · Contenido parcial", "parcial"),
+                ]
+            ],
+            "s",
+            "Media de las peticiones finalizadas. El tiempo puede incluir sesiones persistentes o transferencias largas. Los códigos 101 y 206 se calculan por separado.",
+        ),
+    )
     return v
 
 
@@ -283,7 +334,9 @@ def vpn():
                 [
                     (k.capitalize(), d(k))
                     for k in (
-                        ["anunciadas", "aprobadas"] if sentido == "entrada" else ["conocidos", "online"]
+                        ["anunciadas", "aprobadas"]
+                        if sentido == "entrada"
+                        else ["conocidos", "online"]
                     )
                 ],
                 "short",
@@ -297,7 +350,9 @@ def vpn():
 
 
 def identidad():
-    v = Vista("identidad", "Authentik · actividad agregada y salud del proveedor", ["proxy", "logs"])
+    v = Vista(
+        "identidad", "Authentik · actividad agregada y salud del proveedor", ["proxy", "logs"]
+    )
 
     def d(k):
         return dato("identidad", k)
@@ -342,7 +397,9 @@ def identidad():
 
 
 def multimedia():
-    v = Vista("multimedia", "Bibliotecas de vídeo y música", ["gestion", "descargas", "aplicaciones"])
+    v = Vista(
+        "multimedia", "Bibliotecas de vídeo y música", ["gestion", "descargas", "aplicaciones"]
+    )
     v.indicadores(
         ("Películas", dato("jellyfin", "peliculas"), "short"),
         ("Episodios", dato("jellyfin", "episodios"), "short"),
@@ -388,7 +445,7 @@ def gestion():
         ("Alertas de salud", dato("radarr|sonarr|prowlarr", "salud"), "short"),
         (
             "Cola con errores o avisos",
-            [(PROXY, dato("radarr|sonarr", "errores|avisos"))],
+            [(LEYENDA, dato("radarr|sonarr", "errores|avisos"))],
             "short",
             "Indicadores binarios de la cola de cada servicio.",
         ),
@@ -412,7 +469,9 @@ def gestion():
 
 def descargas():
     v = Vista(
-        "descargas", "Descargas · ruta de red y actividad de los contenedores", ["gestion", "multimedia"]
+        "descargas",
+        "Descargas · ruta de red y actividad de los contenedores",
+        ["gestion", "multimedia"],
     )
     s = "qbittorrent|flaresolverr"
     v.indicadores(
@@ -506,12 +565,17 @@ def aplicaciones():
     v.fila("MongoDB y cachés")
     db = "redis_immich|redis_overleaf|mongo"
     v.bloque(
-        ("Conexiones actuales", dato(db, "clientes"), "short", "Incluye al propio lector."),
+        (
+            "Conexiones actuales",
+            dato(db, "clientes"),
+            "short",
+            "Incluye al propio lector. MongoDB se actualiza cada cinco minutos.",
+        ),
         (
             "Memoria",
             dato(db, "memoria"),
             "bytes",
-            "Memoria residente de MongoDB y memoria usada en las cachés.",
+            "Memoria residente de MongoDB cada cinco minutos y memoria usada en las cachés.",
         ),
     )
     v.bloque(
@@ -519,7 +583,7 @@ def aplicaciones():
             "MongoDB · operaciones/s",
             dato("mongo", "operaciones", True),
             "ops",
-            "Suma de consultas, inserciones, cambios y eliminaciones.",
+            "Media en 12 minutos de consultas, inserciones, cambios y eliminaciones. Lecturas cada cinco minutos.",
         ),
         ("Cachés · comandos/s", dato("redis_immich|redis_overleaf", "comandos", True), "ops"),
     )
@@ -531,8 +595,8 @@ def aplicaciones():
 def logs():
     v = Vista(
         "logs",
-        "Diagnóstico · alertas de Prometheus y eventos agregados de Caddy",
-        ["proxy", "identidad"],
+        "Diagnóstico · alertas de Prometheus y eventos de Caddy, RustDesk y Nginx",
+        ["proxy", "identidad", "seguridad", "nginx"],
     )
     v.d["templating"]["list"] = [
         dict(
@@ -543,7 +607,7 @@ def logs():
             includeAll=True,
             allValue=".*",
             current={"text": "Todos", "value": "$__all"},
-            query=",".join(["caddy"] + ["http_" + k for k in PROXY]),
+            query=",".join(["caddy"] + ["http_" + k for k in PROXY] + list(SEGURIDAD)),
         )
     ]
     v.indicadores(
@@ -553,7 +617,11 @@ def logs():
         ("Alertas activas", 'count(ALERTS{alertstate="firing"}) or (0 * sum(up))', "short"),
     )
     v.bloque(
-        ("Recogida · 1 disponible, 0 fallo", [("{{job}} · {{host}}", "min by(job,host) (up)")], "short"),
+        (
+            "Recogida · 1 disponible, 0 fallo",
+            [("{{job}} · {{host}}", "min by(job,host) (up)")],
+            "short",
+        ),
         (
             "Alertas por regla",
             [
@@ -566,14 +634,19 @@ def logs():
             "Solo se evalúan reglas locales. No hay envío de notificaciones.",
         ),
     )
-    v.fila("Eventos del proxy · hasta 72 h")
+    registro(v, "Eventos por servicio", "$servicio")
+    return v
+
+
+def registro(v, titulo, filtro):
+    v.fila("Eventos · hasta 72 h")
     p = v.nuevo(
         5,
-        "Eventos de Caddy",
+        titulo,
         0,
         24,
         10,
-        "Un evento por clase, servicio e intervalo con incremento. El selector solo filtra estos eventos.",
+        "Un evento por clase, servicio e intervalo con incremento. Se omiten nombres, direcciones y rutas. Se registra también el estado del lector.",
     )
     ds = {"type": "loki", "uid": "homelab-loki"}
     p.pop("fieldConfig")
@@ -584,7 +657,9 @@ def logs():
             dict(
                 refId="A",
                 datasource=ds,
-                expr='{aplicacion="caddy",servicio=~"$servicio"} | line_format "{{.servicio}} · {{.nivel}} · {{__line__}}"',
+                expr='{aplicacion=~"caddy|rustdesk",servicio=~"'
+                + filtro
+                + '"} | line_format "{{.servicio}} · {{.nivel}} · {{__line__}}"',
                 queryType="range",
                 maxLines=250,
             )
@@ -597,17 +672,228 @@ def logs():
             enableLogDetails=True,
         ),
     )
+
+
+def actividad(servicio, campos, ventana="5m"):
+    """Incremento aproximado del contador en la ventana, incluso tras un reinicio."""
+    return (
+        'sum(increase(homelab_app_valor{servicio="'
+        + servicio
+        + '",campo=~"'
+        + campos
+        + '"}['
+        + ventana
+        + "]) and on(servicio) "
+        + FRESCO
+        + ")"
+    )
+
+
+def seguridad():
+    v = Vista(
+        "seguridad",
+        "Accesos, auditoría y señales de RustDesk. Los contadores son agregados.",
+        ["nginx", "logs"],
+    )
+    v.d["links"].insert(2, enlace("08 · RustDesk y RD Panel", "homelab-rustdesk"))
+    lectores = "rd_panel|rd_motor|rd_firewall|rd_admin"
+    ayuda = "Incrementos estimados en ventanas de cinco minutos. Una visita al formulario de acceso no equivale a un intento."
+    v.indicadores(
+        ("Lectores de 4", "sum(" + activo(lectores) + ")", "short", AYUDA),
+        (
+            "Accesos · 1 h",
+            actividad("rd_panel", "correctos", "1h"),
+            "short",
+            "Inicios de sesión correctos en RD Panel durante la última hora. Estimación.",
+        ),
+        (
+            "Rechazos · 5 min",
+            actividad("rd_panel", "fallos|limitados|tokens_fallidos"),
+            "short",
+            ayuda,
+        ),
+        (
+            "Alarmas · 1 h",
+            actividad("rd_panel", "alarmas", "1h"),
+            "short",
+            "Alarmas que los clientes registraron en el panel. Estimación.",
+        ),
+    )
+
+    def panel(*items):
+        return [(titulo, actividad("rd_panel", campo)) for titulo, campo in items]
+
+    v.bloque(
+        (
+            "Autenticación · 5 min",
+            panel(
+                ("Correctos", "correctos"),
+                ("Fallidos", "fallos"),
+                ("Limitados", "limitados"),
+                ("Tokens rechazados", "tokens_fallidos"),
+            ),
+            "short",
+            ayuda,
+        ),
+        (
+            "Auditoría · 5 min",
+            panel(
+                ("Conexiones", "conexiones"),
+                ("Archivos", "transferencias"),
+                ("Alarmas", "alarmas"),
+                ("Rechazados", "rechazadas"),
+                ("Errores", "errores"),
+            ),
+            "short",
+            "Eventos declarados por los clientes a RD Panel. La cobertura depende de los clientes y de su configuración.",
+        ),
+    )
+    v.fila("Tráfico nativo y perímetro")
+    v.bloque(
+        (
+            "Paquetes de entrada",
+            [(k.upper(), suma("rd_firewall", k, True)) for k in ("tcp", "udp")],
+            "pps",
+            "Paquetes que alcanzan las reglas de aceptación de RustDesk tras filtrar el tráfico establecido. Una sesión puede generar varios paquetes.",
+        ),
+        (
+            "Descartes de nftables",
+            [("Descartados", suma("rd_firewall", "descartados", True))],
+            "pps",
+            "Regla final de descarte del LXC. Incluye tráfico ajeno al escritorio remoto.",
+        ),
+    )
+    v.bloque(
+        (
+            "Avisos del motor · 5 min",
+            [(k, actividad("rd_motor", k + "_avisos")) for k in ("hbbs", "hbbr", "panel")],
+            "short",
+            "Clasificación aproximada de avisos y errores del registro local. Se excluyen las sondas. Panel agrupa las líneas sin identificación de hbbs o hbbr.",
+        ),
+        (
+            "Auditoría administrativa",
+            [("Registros", suma("rd_admin", "acciones"))],
+            "short",
+            "Filas conservadas en la auditoría de administración. Una purga reduce este valor.",
+        ),
+    )
+    v.bloque(
+        ("Lecturas · 1 válida, 0 fallo", activo(lectores), "short"),
+        (
+            "Registro del motor · 5 min",
+            [
+                ("Sondas de relay", actividad("rd_motor", "sondas")),
+                ("Recortes", actividad("rd_motor", "truncado")),
+            ],
+            "short",
+            "Un recorte indica que se ha superado el límite de tiempo o de líneas de la lectura.",
+        ),
+    )
+    registro(v, "Eventos de RustDesk", "rd_.*")
+    return v
+
+
+def nginx():
+    v = Vista(
+        "nginx",
+        "Nginx del LXC de RustDesk · web y API. El tráfico nativo se muestra en 08b.",
+        ["seguridad", "logs"],
+    )
+    v.d["links"].insert(2, enlace("08 · RustDesk y RD Panel", "homelab-rustdesk"))
+
+    def tasa(k):
+        return suma("nginx", k, True)
+
+    def media(s, n):
+        return tasa(s) + " / (" + tasa(n) + " > 0)"
+
+    ayuda = "Estimación en cinco minutos para todas las peticiones del Nginx local. Incluye respuestas de las rutas predeterminadas."
+    v.indicadores(
+        ("Recogida", activo("nginx"), "short", AYUDA, ESTADO),
+        ("Peticiones · 5 min", actividad("nginx", "http|https"), "short", ayuda),
+        ("401 y 403 · 5 min", actividad("nginx", "no_autorizado|prohibido"), "short", ayuda),
+        ("Errores 5xx · 5 min", actividad("nginx", "c5"), "short", ayuda),
+    )
+    v.bloque(
+        (
+            "Web y API · 5 min",
+            [(k.upper(), actividad("nginx", k)) for k in ("http", "https")],
+            "short",
+            ayuda,
+        ),
+        (
+            "Respuestas · 5 min",
+            [(f"{i}xx", actividad("nginx", "c" + str(i))) for i in range(2, 6)],
+            "short",
+            ayuda,
+        ),
+    )
+    v.bloque(
+        (
+            "Respuestas 4xx · 5 min",
+            [
+                (k, actividad("nginx", campo))
+                for k, campo in [
+                    ("401", "no_autorizado"),
+                    ("403", "prohibido"),
+                    ("404", "ausente"),
+                    ("429", "limitado"),
+                ]
+            ],
+            "short",
+            "Un código 404 también puede corresponder a una ruta inexistente. Los fallos de login se comprueban en 08b.",
+        ),
+        (
+            "Tiempos medios",
+            [
+                ("Petición completa", media("duracion", "http|https")),
+                ("Cabecera del backend", media("ttfb", "upstream")),
+            ],
+            "s",
+            "Duración completa en Nginx y espera de cabecera solo en peticiones con tiempo del backend. Se dejan huecos si no hay tráfico.",
+        ),
+    )
+    v.bloque(
+        (
+            "Tráfico web",
+            [
+                (k, "8 * " + tasa(campo))
+                for k, campo in [("Entrada", "recibidos"), ("Salida", "enviados")]
+            ],
+            "bps",
+            "Bytes de la petición y respuesta, incluidas las cabeceras, expresados en bits por segundo.",
+        ),
+        (
+            "Integridad del registro",
+            [("Recortes o descartes", actividad("nginx", "truncado"))],
+            "short",
+            "Incidencias en los últimos cinco minutos por líneas incompletas, formato inesperado o rotación sin continuidad.",
+        ),
+    )
+    registro(v, "Eventos de Nginx", "nginx")
     return v
 
 
 def generar(carpeta):
-    for construir in (proxy, vpn, multimedia, gestion, descargas, aplicaciones, identidad, logs):
+    for construir in (
+        proxy,
+        vpn,
+        multimedia,
+        gestion,
+        descargas,
+        aplicaciones,
+        identidad,
+        seguridad,
+        nginx,
+        logs,
+    ):
         vista = construir().d
         (carpeta / (construir.__name__ + ".json")).write_text(
             json.dumps(vista, ensure_ascii=False, indent=2) + "\n"
         )
     for nombre, nuevos in [
         ("red", ["proxy", "vpn"]),
+        ("rustdesk", ["seguridad", "nginx", "logs"]),
     ]:
         path = carpeta / (nombre + ".json")
         if path.exists():

@@ -33,9 +33,14 @@ def recoger(config):
     if config["motor"] == "pihole":
         p = pwd.getpwnam("pihole")
         raw = subprocess.check_output(
-            ["/usr/local/bin/pihole", "api", "stats/summary"], timeout=8,
-            user=p.pw_uid, group=p.pw_gid, extra_groups=[], stderr=subprocess.DEVNULL,
-            env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent"})
+            ["/usr/local/bin/pihole", "api", "stats/summary"],
+            timeout=8,
+            user=p.pw_uid,
+            group=p.pw_gid,
+            extra_groups=[],
+            stderr=subprocess.DEVNULL,
+            env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent"},
+        )
         return resumen(json.loads(raw))
     claves = config["claves"]
     return {"filas": lotes.lector.capturar(claves, remoto=True), "version": lotes.version(claves)}
@@ -79,13 +84,41 @@ def servicio(nombre):
 def lectura(funcion, argumento):
     try:
         return funcion(argumento)
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, http.client.HTTPException):
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        subprocess.SubprocessError,
+        http.client.HTTPException,
+    ):
         return None
 
 
 def preparar(config):
     lote = {"v": 1, "datos": lectura(recoger, config)}
-    if "servicio" in config:
+    if config.get("seguridad") and config.get("servicio") == "rdpanel":
+        import rdpanel
+        import seguridad
+
+        def capturar(_):
+            ids = subprocess.check_output(
+                ["docker", "ps", "-q", "--filter", "label=com.docker.compose.service=panel"],
+                timeout=3,
+                stderr=subprocess.DEVNULL,
+            ).split()
+            if len(ids) != 1:
+                raise ValueError()
+            return subprocess.check_output(
+                ["docker", "exec", ids[0], "wget", "-T", "5", "-qO-", "http://127.0.0.1:21114/metrics"],
+                timeout=9,
+                stderr=subprocess.DEVNULL,
+            )
+
+        raw = lectura(capturar, None) or b""
+        lote["servicio"] = lectura(lambda x: rdpanel.parse(x.decode("utf8")), raw)
+        lote["seguridad"] = lectura(seguridad.recoger, raw)
+    elif "servicio" in config:
         lote["servicio"] = lectura(servicio, config["servicio"])
     if config.get("identidad"):
         import fuentes

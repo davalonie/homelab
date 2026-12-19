@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import puente
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 lector = puente.lector
@@ -55,8 +56,9 @@ def docker(cifras, fecha, config, estado):
         for f in filas:
             if len(f) != (3 if f[0] is None else 11):
                 raise ValueError()
-        series = 15 + sum(6 + (1 + len(f[10]) if f[1] == "running" else 0)
-                          for f in filas if f[0] is not None)
+        series = 15 + sum(
+            6 + (1 + len(f[10]) if f[1] == "running" else 0) for f in filas if f[0] is not None
+        )
         if series > puente.MAX_SERIES:
             raise ValueError()
         lector.docker(config, estado, salida, filas)
@@ -86,8 +88,10 @@ def servicio(nombre, datos, fecha):
                 raise ValueError()
             valores = rdpanel.parse("\n".join(f"{k} {v}" for k, v in datos.items()))
         # Conservar la lista permitida del canal docker-local, igual que SQL.
-        return rdpanel.render(valores, fecha).replace("homelab_rdpanel_", "rdpanel_").replace(
-            "rdpanel_", "homelab_docker_rdpanel_"
+        return (
+            rdpanel.render(valores, fecha)
+            .replace("homelab_rdpanel_", "rdpanel_")
+            .replace("rdpanel_", "homelab_docker_rdpanel_")
         )
     raise ValueError()
 
@@ -96,6 +100,9 @@ def publicar(config, lote, ahora, base=BASE):
     extra = config.get("servicio")
     identidad = config.get("identidad") and config["motor"] == "authentik"
     campos = {"v", "t", "datos"} | ({"servicio"} if extra else set())
+    seguridad = config.get("seguridad") and config["motor"] == "rustdesk"
+    if seguridad and isinstance(lote, dict) and "seguridad" in lote:
+        campos.add("seguridad")
     if identidad and isinstance(lote, dict) and "identidad" in lote:
         campos.add("identidad")
     if not isinstance(lote, dict) or set(lote) != campos or type(lote["v"]) is not int or lote["v"] != 1:
@@ -134,6 +141,20 @@ def publicar(config, lote, ahora, base=BASE):
             texto += render(motor, lote.get("identidad"), fecha)
         except (ValueError, TypeError, OverflowError):
             texto += render(motor, {"identidad": None}, fecha)
+    if seguridad:
+        from aplicaciones import SEGURIDAD, render, eventos
+
+        try:
+            datos = lote.get("seguridad")
+            texto += render(motor, datos, fecha)
+        except (ValueError, TypeError, OverflowError):
+            datos = dict.fromkeys(SEGURIDAD)
+            texto += render(motor, datos, fecha)
+        try:
+            eventos(base, datos, fecha, "rustdesk")
+        except (OSError, ValueError):
+            # La entrega de Docker y RD Panel es independiente del registro.
+            print("Fallo al registrar eventos de RustDesk", file=sys.stderr)
     lector.guardar(destino, f"# ronda {fecha}\n" + texto, 0o640)
     if extra:
         lector.guardar(base / "salida" / (extra + ".prom"), adicional, 0o640)

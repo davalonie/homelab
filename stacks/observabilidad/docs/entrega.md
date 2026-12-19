@@ -2,7 +2,7 @@
 
 ## Disponible en Grafana
 
-Las 24 definiciones cargadas coinciden con los archivos en disco. La última entrega añade [ocho vistas](servicios-activos.md) y amplía los enlaces de Red. Se comprobaron 116 consultas de Prometheus, el filtro en Loki, los enlaces por intervalo y cuatro anchos de pantalla en Grafana de laboratorio. La clasificación de errores queda vacía en periodos sin 4xx ni 5xx.
+Las 26 definiciones cargadas coinciden con los archivos en disco. La última entrega incorpora [08b y 08c](servicios-activos.md), enlazadas desde 08. Se comprobaron 175 consultas de Prometheus, el filtro en Loki, los enlaces por intervalo y cuatro anchos de pantalla en Grafana de laboratorio. La clasificación de errores queda vacía en periodos sin 4xx ni 5xx.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |
@@ -16,9 +16,9 @@ Las 24 definiciones cargadas coinciden con los archivos en disco. La última ent
 | Docker Compose | Se contrastaron inventario, sondas y estados de la VM y cuatro LXC. Se verificó la [lectura y escritura de los 29 contenedores iniciales](../colectores/local.md#disco-por-contenedor). Sigue excluida del detalle la [reserva de SQL Server](../colectores/local.md#comprobación-de-una-reserva-detenida). | La E/S de los LXC está disponible desde el 16 de diciembre. Se omiten las mediciones de disco y red que no se pueden atribuir a un contenedor. |
 | Salud NVMe | Siete medidas del controlador contrastadas con SMART y dos señales de recogida. | Se lee cada 15 minutos. El desgaste es una estimación del controlador. La ocupación de los sistemas de archivos se consulta en Almacenamiento. |
 
-## Activación del canal de servicios
+## Canal de servicios y eventos
 
-Se verificaron siete destinos, 33 fuentes y los 31 contenedores activos después de incorporar Loki y Alloy. El canal de Docker recoge 237 muestras y el de aplicaciones 256 por minuto. Se mantienen los cinco motores. Las diez reglas se evalúan sin entregas externas. La restauración previa al cambio reprodujo exactamente 109 729 muestras de cada contador energético.
+Se verificaron siete destinos, 38 fuentes y los 31 contenedores activos después de incorporar Loki y Alloy. El canal de Docker recoge 237 muestras y el de aplicaciones 345 por minuto. Se mantienen los cinco motores. Las trece reglas se evalúan sin entregas externas. La restauración previa al cambio reprodujo exactamente 109 905 muestras de cada contador energético.
 
 ## Piloto del 19 de diciembre
 

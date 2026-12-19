@@ -1,12 +1,12 @@
 - job_name: apps-local
   scrape_interval: 60s
   scrape_timeout: 5s
-  sample_limit: 288
+  sample_limit: 416
   static_configs:
     - targets: ["apps-local"]
       labels:
         __unix_socket__: /run/docker-metrics/metrics.sock
   metric_relabel_configs:
     - source_labels: [__name__]
-      regex: "homelab_app_(valor|success|timestamp_seconds|http_seconds_bucket)"
+      regex: "homelab_app_(valor|success|timestamp_seconds|http_seconds_bucket|ttfb_seconds_bucket)"
       action: keep

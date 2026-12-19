@@ -5,7 +5,7 @@ import os
 
 PROXY = "proxmox authentik requiem jellyfin seerr vaultwarden immich overleaf grafana kuma adicional rdpanel".split()
 CORTES = ("0.005", "0.01", "0.025", "0.05", "0.1", "0.25", "0.5", "1", "2.5", "5", "10", "+Inf")
-HTTP = "c2 c3 c4 c5 errores segundos entrada salida".split()
+HTTP = "c2 c3 c4 c5 errores segundos entrada salida primero respuestas".split()
 VPN = "activo conocidos online anunciadas aprobadas avisos entrada salida entrada_directa salida_directa entrada_derp salida_derp entrada_relay salida_relay descartados".split()
 IDENTIDAD = "workers cola logins fallos segundos peticiones conexiones bytes".split()
 APPS = {
@@ -28,8 +28,21 @@ APPS = {
     "mongo": "clientes memoria operaciones",
     "gluetun": "activo compartida",
 }
+CADDY = (
+    [f"b{i}" for i in range(len(CORTES))]
+    + [f"t{i}" for i in range(len(CORTES))]
+    + "normal_n normal_s cambio_n cambio_s parcial_n parcial_s".split()
+)
+SEGURIDAD = {
+    "rd_panel": "correctos fallos limitados tokens_fallidos auditorias rechazadas errores conexiones transferencias alarmas".split(),
+    "rd_motor": "hbbs_avisos hbbr_avisos panel_avisos sondas truncado".split(),
+    "rd_admin": ["acciones"],
+    "rd_firewall": "tcp udp web tls descartados".split(),
+    "nginx": "http https c2 c3 c4 c5 no_autorizado prohibido ausente limitado enviados recibidos duracion upstream ttfb truncado".split(),
+}
 CONTRATO = {
-    "caddy": {**{"http_" + k: HTTP for k in PROXY}, "caddy": ["b" + str(i) for i in range(len(CORTES))]},
+    "rustdesk": SEGURIDAD,
+    "caddy": {**{"http_" + k: HTTP for k in PROXY}, "caddy": CADDY},
     "vpn": {"tailscale": VPN},
     "authentik": {"identidad": IDENTIDAD},
     "apps": {k: ["segundos"] + v.split() for k, v in APPS.items()},
@@ -58,21 +71,55 @@ def render(motor, datos, fecha):
             n = fila[k]
             if type(n) not in (float, int) or not 0 <= n < 2**53 or not math.isfinite(n):
                 raise ValueError()
-            if servicio == "caddy":
-                lineas.append(f'homelab_app_http_seconds_bucket{{{etiqueta},le="{CORTES[i]}"}} {n}')
+            if servicio == "caddy" and k[1:].isdigit():
+                tipo = "ttfb" if k[0] == "t" else "http"
+                lineas.append(
+                    f'homelab_app_{tipo}_seconds_bucket{{{etiqueta},le="{CORTES[int(k[1:])]}"}} {n}'
+                )
             else:
                 lineas.append(f'homelab_app_valor{{{etiqueta},campo="{k}"}} {n}')
     return "\n".join(lineas) + "\n"
 
 
-def eventos(base, datos, fecha):
+NIVELES = {
+    "rd_panel": {
+        "correctos": "info",
+        "fallos": "aviso",
+        "limitados": "aviso",
+        "tokens_fallidos": "aviso",
+        "rechazadas": "aviso",
+        "errores": "error",
+        "conexiones": "info",
+        "transferencias": "info",
+        "alarmas": "aviso",
+    },
+    "rd_motor": {
+        "hbbs_avisos": "aviso",
+        "hbbr_avisos": "aviso",
+        "panel_avisos": "aviso",
+        "truncado": "error",
+    },
+    "rd_admin": {"acciones": "info"},
+    "rd_firewall": {"descartados": "aviso"},
+    "nginx": {
+        "no_autorizado": "aviso",
+        "prohibido": "aviso",
+        "ausente": "info",
+        "limitado": "aviso",
+        "c5": "error",
+        "truncado": "error",
+    },
+}
+
+
+def eventos(base, datos, fecha, fuente="proxy"):
     """Solo estados del lector y variaciones de contadores. Sin mensajes originales."""
     carpeta = base / "eventos"
     if not carpeta.is_dir():
         return
     import json
 
-    estado = base / "estado" / "proxy.json"
+    estado = base / "estado" / ("proxy.json" if fuente == "proxy" else "eventos-rustdesk.json")
     previo = json.loads(estado.read_bytes()) if estado.exists() else {}
     lineas = []
     for k, fila in datos.items():
@@ -82,6 +129,12 @@ def eventos(base, datos, fecha):
                 lineas.append(f"{k} error fallo_lectura")
         elif antes is None:
             lineas.append(f"{k} info lectura_correcta")
+        elif k in NIVELES:
+            if fecha // 900 != int(previo.get("t", 0)) // 900:
+                lineas.append(f"{k} info lectura_correcta")
+            for campo, nivel in NIVELES[k].items():
+                if fila[campo] > antes[campo]:
+                    lineas.append(f"{k} {nivel} incremento_{campo}")
         elif k == "caddy":
             if fecha // 900 != int(previo.get("t", 0)) // 900:
                 lineas.append("caddy info lectura_correcta")
@@ -90,9 +143,9 @@ def eventos(base, datos, fecha):
                 if fila[campo] > antes[campo]:
                     lineas.append(f"{k} {nivel} incremento_{campo}")
     if lineas:
-        archivo = carpeta / "proxy.log"
+        archivo = carpeta / (fuente + ".log")
         if archivo.exists() and archivo.stat().st_size >= 524288:
-            os.replace(archivo, carpeta / "proxy.anterior")
+            os.replace(archivo, carpeta / (fuente + ".anterior"))
         with archivo.open("a") as f:
             os.fchmod(f.fileno(), 0o640)
             f.writelines(f"{fecha} {l}\n" for l in lineas)

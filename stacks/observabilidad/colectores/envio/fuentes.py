@@ -79,20 +79,29 @@ def proxy(txt, hosts):
             continue
         row = d["http_" + hosts[labels["host"]]]
         nombre = m.removeprefix("caddy_http_")
+        code = labels.get("code", "")
+        tipo = {"101": "cambio", "206": "parcial"}.get(code, "normal")
         if nombre == "request_duration_seconds_count":
-            clase = "c" + labels["code"][:1]
+            clase = "c" + code[:1]
             if clase in row:
                 row[clase] += n
-        elif nombre == "request_duration_seconds_bucket":
-            d["caddy"]["b" + str(a.CORTES.index(labels["le"]))] += n
+            d["caddy"][tipo + "_n"] += n
+        elif nombre == "response_duration_seconds_count":
+            row["respuestas"] += n
+        elif nombre == "response_duration_seconds_sum":
+            row["primero"] += n
+        elif nombre in ("request_duration_seconds_bucket", "response_duration_seconds_bucket"):
+            prefix = "b" if nombre.startswith("request_") else "t"
+            d["caddy"][prefix + str(a.CORTES.index(labels["le"]))] += n
+        elif nombre == "request_duration_seconds_sum":
+            d["caddy"][tipo + "_s"] += n
+            row["segundos"] += n
         elif nombre in (
-            "request_duration_seconds_sum",
             "request_size_bytes_sum",
             "response_size_bytes_sum",
             "request_errors_total",
         ):
             k = {
-                "request_duration_seconds_sum": "segundos",
                 "request_size_bytes_sum": "entrada",
                 "response_size_bytes_sum": "salida",
                 "request_errors_total": "errores",
@@ -183,6 +192,31 @@ def mongo(c):
         raise ValueError() from exc
 
 
+CACHE = Path("/var/lib/homelab-resumen")
+
+
+def diferir(k, leer):
+    # Guardar solo las cifras de la consulta cara, nunca rutas ni respuestas.
+    if not CACHE.is_dir():
+        return leer()
+    f = CACHE / (k + ".json")
+    ahora = int(time.time())
+    if f.exists():
+        try:
+            t, r = json.loads(f.read_bytes())
+            if 0 <= ahora - t < 285 and isinstance(r, dict) and set(r) == set(a.APPS[k].split()):
+                return r
+        except (ValueError, TypeError):
+            pass
+    r = leer()
+    if any(type(n) not in (int, float) or not 0 <= n < 2**53 for n in r.values()):
+        raise ValueError()
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps([ahora, r]))
+    tmp.replace(f)
+    return r
+
+
 def app(k, cs):
     c = cs[{"requiem": "music", "immich": "immich-server", "overleaf": "sharelatex"}.get(k, k)]
 
@@ -203,7 +237,7 @@ def app(k, cs):
             con.close()
 
     if k == "mongo":
-        return mongo(c)
+        return diferir(k, lambda: mongo(c))
     if k.startswith("redis_"):
         return cache(c)
     if k == "gluetun":
@@ -261,30 +295,35 @@ def app(k, cs):
         "vaultwarden": (80, "/alive"),
     }[k]
     get(addr(c), port, route)
-    if k == "jellyfin":
-        movies, episodes = db(
-            path("/config") / "data/jellyfin.db",
-            "SELECT count(*) FILTER(WHERE Type LIKE '%.Movie'), count(*) FILTER(WHERE Type LIKE '%.Episode') FROM BaseItems",
-        )
-        return dict(peliculas=movies, episodios=episodes)
-    if k == "navidrome":
-        return dict(
-            zip(
-                ["pistas", "albumes", "artistas"],
-                db(
-                    path("/data") / "navidrome.db",
-                    "SELECT (SELECT count(*) FROM media_file),(SELECT count(*) FROM album),(SELECT count(*) FROM artist)",
-                ),
+
+    def resumen():
+        if k == "jellyfin":
+            movies, episodes = db(
+                path("/config") / "data/jellyfin.db",
+                "SELECT count(*) FILTER(WHERE Type LIKE '%.Movie'), count(*) FILTER(WHERE Type LIKE '%.Episode') FROM BaseItems",
             )
-        )
-    if k == "vaultwarden":
-        return dict(adjuntos=db(path("/data") / "db.sqlite3", "SELECT count(*) FROM attachments")[0])
-    if k == "immich":
-        elementos, conexiones, size = pg(
-            cs["database"],
-            "SELECT (SELECT count(*) FROM asset),numbackends,pg_database_size(current_database()) FROM pg_stat_database WHERE datname=current_database()",
-        )
-        return dict(elementos=elementos, conexiones=conexiones, bytes=size)
+            return dict(peliculas=movies, episodios=episodes)
+        if k == "navidrome":
+            return dict(
+                zip(
+                    ["pistas", "albumes", "artistas"],
+                    db(
+                        path("/data") / "navidrome.db",
+                        "SELECT (SELECT count(*) FROM media_file),(SELECT count(*) FROM album),(SELECT count(*) FROM artist)",
+                    ),
+                )
+            )
+        if k == "vaultwarden":
+            return dict(adjuntos=db(path("/data") / "db.sqlite3", "SELECT count(*) FROM attachments")[0])
+        if k == "immich":
+            elementos, conexiones, size = pg(
+                cs["database"],
+                "SELECT (SELECT count(*) FROM asset),numbackends,pg_database_size(current_database()) FROM pg_stat_database WHERE datname=current_database()",
+            )
+            return dict(elementos=elementos, conexiones=conexiones, bytes=size)
+
+    if k in ("jellyfin", "navidrome", "immich", "vaultwarden"):
+        return diferir(k, resumen)
     return {}
 
 

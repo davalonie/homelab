@@ -1,0 +1,18 @@
+[Unit]
+Description=Contadores numéricos de la tabla de entrada
+Before=homelab-envio.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/homelab-envio/envio/cortafuegos.py
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RuntimeDirectory=homelab-contadores
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=5s
+UMask=0077

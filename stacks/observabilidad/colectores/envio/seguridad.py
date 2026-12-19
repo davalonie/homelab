@@ -1,0 +1,203 @@
+"""Observación de RustDesk. Solo salen cifras de una lista cerrada."""
+
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+BASE = Path("/var/lib/homelab-seguridad")
+NGINX = Path("/var/log/nginx/homelab.log")
+BD = Path("/run/homelab-panel/panel.db")
+
+
+def admin():
+    # Se ejecuta como el propietario de la BD, sobre un montaje de solo lectura.
+    with sqlite3.connect(BD.as_uri() + "?mode=ro", uri=True, timeout=0.25) as db:
+        db.execute("PRAGMA query_only=ON")
+        return db.execute("SELECT count(*) FROM admin_audit").fetchone()[0]
+
+
+def acciones():
+    uid = BD.parent.stat().st_uid
+    if not uid:
+        raise ValueError()
+    return dict(
+        acciones=int(
+            subprocess.check_output(
+                [sys.executable, "-IB", __file__],
+                timeout=2,
+                user=uid,
+                group=BD.parent.stat().st_gid,
+                extra_groups=[],
+                stderr=subprocess.DEVNULL,
+            )
+        )
+    )
+
+
+def firewall():
+    t, cifras = json.loads(Path("/run/homelab-contadores/cifras").read_bytes())
+    if not 0 <= time.time() - t < 40:
+        raise ValueError()
+    return cifras
+
+
+def actualizar(nombre, funcion):
+    destino = BASE / (nombre + ".json")
+    estado = json.loads(destino.read_bytes()) if destino.exists() else {}
+    funcion(estado)
+    tmp = destino.with_suffix(".tmp")
+    tmp.write_text(json.dumps(estado))
+    os.replace(tmp, destino)
+    return estado["total"]
+
+
+def acumular_nginx(total, linea):
+    campos = linea.split()
+    if len(campos) != 7:
+        raise ValueError()
+    _, puerto, codigo, enviado, recibido, duracion, cabecera = campos
+    if puerto not in ("80", "443") or not re.fullmatch(r"[1-5]\d\d", codigo):
+        raise ValueError()
+    total["http" if puerto == "80" else "https"] += 1
+    if "c" + codigo[0] in total:
+        total["c" + codigo[0]] += 1
+    estado = {"401": "no_autorizado", "403": "prohibido", "404": "ausente", "429": "limitado"}.get(
+        codigo
+    )
+    if estado:
+        total[estado] += 1
+    total["enviados"] += int(enviado)
+    total["recibidos"] += int(recibido)
+    total["duracion"] += float(duracion)
+    if cabecera != "-":
+        total["upstream"] += 1
+        total["ttfb"] += float(cabecera)
+
+
+def nginx(estado):
+    from aplicaciones import SEGURIDAD
+
+    total = estado.setdefault("total", dict.fromkeys(SEGURIDAD["nginx"], 0))
+
+    def procesar(path, offset):
+        with path.open("rb") as f:
+            stat = os.fstat(f.fileno())
+            if stat.st_size < offset or stat.st_size - offset > 1048576:
+                total["truncado"] += 1
+                offset = max(0, stat.st_size - 1048576)
+            f.seek(offset)
+            for _ in range(25000):
+                linea = f.readline(256)
+                if not linea:
+                    break
+                if not linea.endswith(b"\n"):
+                    if len(linea) == 256:
+                        raise ValueError()
+                    f.seek(-len(linea), 1)
+                    break
+                try:
+                    acumular_nginx(total, linea.decode("ascii"))
+                except ValueError:
+                    total["truncado"] += 1
+            estado.update(inodo=stat.st_ino, offset=f.tell())
+
+    if "inodo" in estado and estado["inodo"] != NGINX.stat().st_ino:
+        anterior = NGINX.with_suffix(".log.1")
+        if anterior.exists() and anterior.stat().st_ino == estado["inodo"]:
+            procesar(anterior, estado["offset"])
+        else:
+            total["truncado"] += 1
+        estado["offset"] = 0
+    procesar(NGINX, estado.get("offset", 0))
+
+
+def motor(estado):
+    from aplicaciones import SEGURIDAD
+
+    total = estado.setdefault("total", dict.fromkeys(SEGURIDAD["rd_motor"], 0))
+    fin = int(time.time()) - 1
+    inicio = estado.get("fin", fin - 60)
+    if fin <= inicio:
+        return
+    if fin - inicio > 600:
+        total["truncado"] += 1
+        inicio = fin - 600
+    ids = subprocess.check_output(
+        ["docker", "ps", "-q", "--filter", "label=com.docker.compose.service=panel"],
+        timeout=3,
+        stderr=subprocess.DEVNULL,
+    ).split()
+    if len(ids) != 1:
+        raise ValueError()
+    salida = subprocess.check_output(
+        ["docker", "logs", "--since", str(inicio), "--until", str(fin), "--tail", "1001", ids[0]],
+        timeout=4,
+        stderr=subprocess.STDOUT,
+    )
+    lineas = salida.lower().splitlines()
+    if len(lineas) > 1000:
+        total["truncado"] += 1
+    for linea in lineas:
+        if b"probe" in linea:
+            if b"new relay request" in linea:
+                total["sondas"] += 1
+            continue
+        if not re.search(rb"\b(warn|error|fatal|panic)\b", linea):
+            continue
+        clave = "hbbs" if b"hbbs" in linea else "hbbr" if b"hbbr" in linea else "panel"
+        total[clave + "_avisos"] += 1
+    estado["fin"] = fin
+
+
+def panel(raw):
+    from aplicaciones import SEGURIDAD
+    from fuentes import muestras
+
+    total = dict.fromkeys(SEGURIDAD["rd_panel"], 0)
+    vistos = set()
+    for nombre, etiquetas, n in muestras(raw):
+        res = etiquetas.get("result")
+        if nombre == "rdpanel_auth_login_attempts_total":
+            vistos.add("login")
+            total[{"success": "correctos", "failure": "fallos", "rate_limited": "limitados"}[res]] += n
+        elif nombre == "rdpanel_auth_api_token_requests_total":
+            vistos.add("token")
+            if res in ("failure", "rate_limited"):
+                total["tokens_fallidos"] += n
+        elif nombre == "rdpanel_audit_events_total":
+            vistos.add("audit")
+            total[{"stored": "auditorias", "rejected": "rechazadas", "error": "errores"}[res]] += n
+            if res == "stored":
+                total[
+                    {"conn": "conexiones", "file": "transferencias", "alarm": "alarmas"}[
+                        etiquetas["type"]
+                    ]
+                ] += n
+    if vistos != {"login", "token", "audit"}:
+        raise ValueError()
+    return total
+
+
+def recoger(raw):
+    datos = {}
+    for k, fn in [
+        ("rd_panel", lambda: panel(raw)),
+        ("rd_motor", lambda: actualizar("motor", motor)),
+        ("rd_admin", acciones),
+        ("nginx", lambda: actualizar("nginx", nginx)),
+        ("rd_firewall", firewall),
+    ]:
+        try:
+            datos[k] = fn()
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+            datos[k] = None
+    return datos
+
+
+if __name__ == "__main__":
+    print(admin())

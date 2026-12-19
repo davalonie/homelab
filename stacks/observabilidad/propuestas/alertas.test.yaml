@@ -240,3 +240,45 @@ tests:
       - eval_time: 16m
         alertname: RecogidaInterrumpida
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'homelab_app_success{servicio="rd_panel"}'
+        values: '1x90'
+      - series: 'homelab_app_valor{servicio="rd_panel",campo="fallos"}'
+        values: '0x3 7x86'
+      - series: 'homelab_app_valor{servicio="rd_firewall",campo="tcp"}'
+        values: '0+1x65 666+600x7 4866x16'
+      - series: 'up{job="docker-local"}'
+        values: '1x10'
+      - series: 'homelab_docker_rdpanel_success'
+        values: '0x6 1x3'
+      - series: 'homelab_docker_rdpanel_timestamp_seconds'
+        values: '0x6 420+60x3'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RustDeskAccesosFallidos
+        exp_alerts:
+          - exp_labels: {nivel: aviso}
+            exp_annotations:
+              summary: "Al menos cinco rechazos o límites de autenticación en cinco minutos"
+      - eval_time: 10m
+        alertname: RustDeskAccesosFallidos
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: RustDeskSinTelemetria
+        exp_alerts:
+          - exp_labels: {nivel: aviso, job: docker-local}
+            exp_annotations:
+              summary: "Faltan métricas recientes y válidas de RD Panel"
+      - eval_time: 8m
+        alertname: RustDeskSinTelemetria
+        exp_alerts: []
+      - eval_time: 72m
+        alertname: RustDeskTraficoInusual
+        exp_alerts:
+          - exp_labels: {nivel: aviso}
+            exp_annotations:
+              summary: "Pico sostenido de paquetes nuevos en los servicios de RustDesk"
+      - eval_time: 85m
+        alertname: RustDeskTraficoInusual
+        exp_alerts: []

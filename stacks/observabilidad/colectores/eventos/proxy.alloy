@@ -9,6 +9,11 @@ loki.process "filtro" {
 		action   = "drop"
 	}
 
+	stage.match {
+		selector = "{aplicacion=\"rustdesk\"} !~ \"^[0-9]{10} (rd_(admin|firewall|motor|panel)|nginx) (info lectura_correcta|error fallo_lectura|(info|aviso|error) incremento_(correctos|fallos|limitados|tokens_fallidos|rechazadas|errores|conexiones|transferencias|alarmas|acciones|descartados|hbbs_avisos|hbbr_avisos|panel_avisos|truncado|no_autorizado|prohibido|ausente|limitado|c5))$\""
+		action   = "drop"
+	}
+
 	stage.regex {
 		expression = "^(?P<fecha>[0-9]{10}) (?P<servicio>[a-z_]+) (?P<nivel>[a-z]+) (?P<evento>[a-z0-9_]+)$"
 	}
@@ -41,4 +46,9 @@ loki.write "local" {
 	endpoint {
 		url = "http://127.0.0.1:3100/loki/api/v1/push"
 	}
+}
+
+loki.source.file "rustdesk" {
+	targets    = [{__path__ = "/eventos/rustdesk.log", aplicacion = "rustdesk"}]
+	forward_to = [loki.process.filtro.receiver]
 }

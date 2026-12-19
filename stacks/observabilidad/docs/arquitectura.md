@@ -1,6 +1,6 @@
 # Arquitectura acordada para Grafana
 
-**Actualizado el 19 de diciembre de 2026.** Hay 24 vistas activas. La [galería](galeria.md) documenta la etapa anterior. Las ocho nuevas se describen en [Servicios](servicios-activos.md). El diagrama inicial aún agrupa Debian y Docker.
+**Actualizado el 19 de diciembre de 2026.** Hay 26 vistas activas. La [galería](galeria.md) documenta la etapa anterior. Las diez nuevas se describen en [Servicios](servicios-activos.md). El diagrama inicial aún agrupa Debian y Docker.
 
 | Nº | Vista | Alcance | Estado |
 | --- | --- | --- | --- |
@@ -20,6 +20,8 @@
 | 07 | Almacenamiento | Capacidad, rendimiento y evolución | Activa |
 | 07b | Salud NVMe | SMART, reserva, temperatura y desgaste | Activa |
 | 08 | RustDesk y RD Panel | Presencia y relay agregados | Activa |
+| 08b | Seguridad de RustDesk | Autenticación, auditoría, avisos y contadores de red | Activa |
+| 08c | Nginx | Respuestas web y API, tiempos, tráfico y eventos | Activa |
 | 09 | Disponibilidad | Sondas de Uptime Kuma | Activa |
 | 10 | Bases de datos | SQL Server y futuros motores de uso propio | Activa en SQL Server |
 | 11 | Multimedia | Jellyfin, Navidrome, Requiem y Aurral | Activa |
@@ -27,7 +29,7 @@
 | 11c | Descargas | qBittorrent, estado de Gluetun y FlareSolverr | Activa |
 | 12 | Aplicaciones | Immich, Overleaf, Vaultwarden y otras herramientas personales | Activa |
 | 13 | Identidad y seguridad | Authentik, actividad de acceso, tareas y PostgreSQL | Activa |
-| 14 | Logs y diagnóstico | Reglas locales y eventos del proxy por servicio y periodo | Activa |
+| 14 | Logs y diagnóstico | Reglas locales y eventos de Caddy, RustDesk y Nginx por servicio y periodo | Activa |
 
 ## Fase 1 · Docker e inventario de versiones
 
@@ -52,7 +54,7 @@ Para revisar dependencias internas hará falta una lista de componentes de softw
 
 ## Criterios de navegación y alcance
 
-- Mantener las 24 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
+- Mantener las 26 vistas activas, sus UID, enlaces, variables y periodos. Usar navegación común entre vistas relacionadas. Revisar la opción nativa de pestañas o un selector al diseñar cada familia.
 - **10 es una única vista.** Empezar por SQL Server. Incorporar PostgreSQL, MySQL o MariaDB solo cuando se instalen como servicios que el usuario administra directamente. No crear un 10b para las bases internas. MongoDB de Overleaf, bases de Immich o Authentik y cachés internas quedan fuera del panel 10 y del plan de nuevos exportadores. Su consumo como contenedores sigue visible en 04b.
 - Separar reproducción, gestión y descargas. La reserva 11c es exclusiva de descargas. Si una aplicación solo aporta disponibilidad, mantener su sonda en 09. Mostrar cada indicador funcional después de contrastar su fuente.
 - El 14 recibe enlaces desde 06c con la aplicación y el periodo seleccionados. Separar ausencia de fuente, pérdida de eventos y ausencia de errores. Usar Prometheus para recuentos que exijan precisión y Loki para investigar casos.

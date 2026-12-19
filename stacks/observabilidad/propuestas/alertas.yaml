@@ -86,8 +86,32 @@ groups:
       - alert: AplicacionesIncompletas
         expr: |
           (up{job="apps-local"} == 1)
-          unless on () (count(homelab_app_success{job="apps-local"}) == 33)
+          unless on () (count(homelab_app_success{job="apps-local"}) == 38)
         for: 5m
         labels: {nivel: aviso}
         annotations:
           summary: "El canal de aplicaciones responde pero faltan fuentes"
+      - alert: RustDeskAccesosFallidos
+        expr: |
+          sum(increase(homelab_app_valor{servicio="rd_panel",campo=~"fallos|limitados|tokens_fallidos"}[5m])) >= 5
+          and on () (homelab_app_success{servicio="rd_panel"} == 1)
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Al menos cinco rechazos o límites de autenticación en cinco minutos"
+      - alert: RustDeskTraficoInusual
+        expr: |
+          sum(rate(homelab_app_valor{servicio="rd_firewall",campo=~"tcp|udp"}[5m])) > 5
+          and on () (sum(rate(homelab_app_valor{servicio="rd_firewall",campo=~"tcp|udp"}[5m]))
+            > 5 * sum(rate(homelab_app_valor{servicio="rd_firewall",campo=~"tcp|udp"}[1h] offset 5m)))
+        for: 3m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Pico sostenido de paquetes nuevos en los servicios de RustDesk"
+      - alert: RustDeskSinTelemetria
+        expr: |
+          (up{job="docker-local"} == 1)
+          unless on () (homelab_docker_rdpanel_success == 1 and (time() - homelab_docker_rdpanel_timestamp_seconds < 150))
+        for: 5m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Faltan métricas recientes y válidas de RD Panel"
