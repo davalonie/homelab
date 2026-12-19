@@ -1,6 +1,6 @@
 # Lectores de Docker, NVMe y RD Panel
 
-**Activos en la instalación revisada** para Docker en la VM y en los [LXC de observabilidad, Authentik, RustDesk y SQL Server](local.md), SMART del NVMe y [RD Panel en Proxmox](#rd-panel-mediante-el-agente-de-proxmox). Las instalaciones nuevas deben elegir los lectores de forma individual. Ningún fichero de esta carpeta se activa con Compose. Publicar cada vista únicamente después de verificar sus fuentes en el host correspondiente. Los históricos del lector empiezan con su instalación. La vista Debian conserva cAdvisor, sus series y su selector por prefijo.
+**Activos en la instalación revisada** para Docker en la VM y en los [LXC de observabilidad, Authentik, RustDesk y SQL Server](local.md), SMART del NVMe y [RD Panel en el LXC de RustDesk](envio/README.md). Las instalaciones nuevas deben elegir los lectores de forma individual. Ningún fichero de esta carpeta se activa con Compose. Publicar cada vista únicamente después de verificar sus fuentes en el host correspondiente. Los históricos del lector empiezan con su instalación. La vista Debian conserva cAdvisor, sus series y su selector por prefijo.
 
 | Vista | Finalidad y selección | Capturas del laboratorio |
 | --- | --- | --- |
@@ -110,6 +110,8 @@ Pasaron cinco pruebas, incluida la CLI real dirigida a un socket simulado, casos
 En el [laboratorio](../docs/pruebas.md), Grafana 13.3.2 y Prometheus 3.16.0 cargaron ambas vistas opcionales con [ocho horas sintéticas](muestras.py). Se evaluaron 32 destinos, 42 solicitudes distintas tras reutilizar consultas, sin errores ni vacíos en el caso normal. Se contrastaron dos selecciones de motor y la supresión de las lecturas después de 181 s sin actualización. Playwright revisó las cuatro resoluciones. Se ajustó la altura de las tarjetas, el contraste de límites y la leyenda de sondas. Sin títulos truncados en la última ronda. Persistió el 404 del recurso de traducción es-ES del complemento Prometheus. Las [pruebas de aceptación](../docs/pruebas.md#aceptación-de-cada-lector) incluyen el contraste real con la VM y el disco. El [informe de recursos](../docs/entrega.md) mide las primeras rondas. Falta observar varias compactaciones y validar los demás motores.
 
 ## RD Panel mediante el agente de Proxmox
+
+Esta es la ruta anterior, conservada para revertir. Para el envío activo y el histórico de 08 sigue la [guía de cambio de fuente](envio/README.md#cambio-de-fuente-en-08). Evita habilitar ambas rutas fuera del contraste previo al cambio.
 
 Alternativa para una instalación donde el cortafuegos limita el acceso a la interfaz de administración. La [variante local](vista_rdpanel.py) del dashboard 08 conserva el UID y sus diez paneles y añade el resultado del lector. No combines esta ruta con el scraping directo del mismo servicio. Consulta las [capturas en portátil](../docs/capturas/rdpanel-local-1366.png), [escritorio](../docs/capturas/rdpanel-local-1920.png), [pantalla grande](../docs/capturas/rdpanel-local-2560.png) y [móvil](../docs/capturas/rdpanel-local-390.png), todas sintéticas.
 

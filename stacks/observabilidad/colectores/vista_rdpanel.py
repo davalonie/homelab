@@ -1,10 +1,22 @@
 """Adapta la vista nativa a un origen textfile, sin modificar la plantilla de scraping."""
+import argparse
 from copy import deepcopy
 import json
+import re
 from pathlib import Path
 
 
-def build():
+def transicion(expr, corte):
+    """Evalúa cada punto histórico con una sola fuente, también en ventanas de errores."""
+    nuevo = re.sub(r'(?:homelab_)?rdpanel_', 'homelab_docker_rdpanel_', expr)
+    nuevo = nuevo.replace('{job="node",host="proxmox"}', '{job="docker-local"}')
+    return (
+        f'max((({expr}) and on() (vector(time()) < {corte})) or '
+        f'(({nuevo}) and on() (vector(time()) >= {corte})))'
+    )
+
+
+def build(corte=None):
     source=Path(__file__).resolve().parents[1]/'opcionales/rustdesk.json'
     view=json.loads(source.read_text())
     sel='{job="node",host="proxmox"}'
@@ -22,8 +34,16 @@ def build():
     view['panels'].insert(0,source)
     for i,panel in enumerate(view['panels'][:4]):
         panel['gridPos'].update(x=6*i,w=6)
+    if corte is not None:
+        if type(corte) is not int or corte <= 0:
+            raise ValueError('Se requiere el instante de transición en segundos Unix')
+        for panel in view['panels']:
+            for target in panel.get('targets', []):
+                target['expr'] = transicion(target['expr'], corte)
     return view
 
 
 if __name__=='__main__':
-    print(json.dumps(build(),indent=2,ensure_ascii=False))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--corte', type=int, help='Cambio al canal privado en segundos Unix')
+    print(json.dumps(build(parser.parse_args().corte),indent=2,ensure_ascii=False))

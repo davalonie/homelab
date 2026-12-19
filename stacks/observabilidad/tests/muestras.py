@@ -26,6 +26,9 @@ DIA = 24 * HORA
 def generar(fin, escenario):
     acumulados = defaultdict(float)
     sql_local = os.getenv("SQL_LOCAL") == "1"
+    dns_local = os.getenv("DNS_LOCAL") == "1"
+    corte = int(os.getenv("RD_CORTE") or 0) if os.getenv("RDPANEL") == "1" else 0
+    canal = 'job="docker-local",instance="docker-local"'
     ampliar_kuma = os.environ.get("KUMA") == "1"
     sondas = ("Jellyfin", "Immich", "SQL Server", "RD Panel")
     if ampliar_kuma:
@@ -33,6 +36,19 @@ def generar(fin, escenario):
                    "Fotos", "Portal", "Radio", "Demo", "Imagen", "Pruebas", "Consola")
 
     def valor(nombre, etiquetas, dato):
+        if corte and nombre.startswith(("homelab_rdpanel_", "rdpanel_")):
+            if t >= corte - 300:
+                # Mantener ambas fuentes durante cinco minutos con cifras distinguibles.
+                nueva = "homelab_docker_" + nombre.removeprefix("homelab_")
+                if nombre == "rdpanel_presence_known_devices":
+                    dato_nuevo = 17
+                elif nombre == "homelab_rdpanel_timestamp_seconds" and edad == 600:
+                    dato_nuevo = t - 151
+                else:
+                    dato_nuevo = dato
+                valor(nueva, canal, dato_nuevo)
+            if t >= corte + 300:
+                return
         if sql_local and nombre.startswith("homelab_mssql_"):
             nombre = nombre.replace("homelab_mssql_", "homelab_docker_mssql_")
         sys.stdout.write(f"{nombre}{{{etiquetas}}} {dato:.6f} {t}\n")
@@ -166,10 +182,9 @@ def generar(fin, escenario):
                         valor("monitor_cert_is_valid", monitor, 1)
 
             servicios(valor, contador, t, s, ciclo, pulso, carga, caida)
-            if os.getenv("DNS_LOCAL") == "1":
-                canal = 'job="docker-local",instance="docker-local"'
-                if os.getenv("FASE_DOCKER") != "1" and not sql_local:
-                    valor("up", canal, 1)
+            if (dns_local or corte) and os.getenv("FASE_DOCKER") != "1" and not sql_local:
+                valor("up", canal, 1)
+            if dns_local:
                 dns = canal + ',servicio="pihole"'
                 valor("homelab_pihole_timestamp_seconds", dns, t - (155 if 900 < edad < 1200 else 5))
                 valor("homelab_pihole_success", dns, int(not caida))

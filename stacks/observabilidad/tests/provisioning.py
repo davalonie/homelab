@@ -32,7 +32,7 @@ if os.getenv('LECTORES') == '1':
         esperados[d['uid']] = d
 if os.getenv('RDPANEL') == '1':
     from colectores.vista_rdpanel import build
-    panel = build()
+    panel = build(int(os.environ["RD_CORTE"]) if os.getenv("RD_CORTE") else None)
     esperados[panel['uid']] = panel
 if os.getenv('KUMA') == '1':
     from propuestas.activar_kuma import compilar

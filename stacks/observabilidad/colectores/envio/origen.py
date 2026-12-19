@@ -54,19 +54,49 @@ def enviar(host, datos, base=BASE):
         con.close()
 
 
+def servicio(nombre):
+    if nombre == "mssql":
+        import sql_canal
+        import sql_local
+
+        raw = sql_local.read(sql_local.container(), *sql_local.credentials())
+        sql_canal.parse(raw)
+        return raw.decode("ascii")
+    if nombre == "rdpanel":
+        import rdpanel
+
+        raw = subprocess.check_output(
+            ["/bin/sh", "-ec", rdpanel.READ], timeout=12, stderr=subprocess.DEVNULL
+        )
+        return rdpanel.parse(raw.decode("ascii"))
+    raise ValueError()
+
+
+def lectura(funcion, argumento):
+    try:
+        return funcion(argumento)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, http.client.HTTPException):
+        return None
+
+
+def preparar(config):
+    lote = {"v": 1, "datos": lectura(recoger, config)}
+    if "servicio" in config:
+        lote["servicio"] = lectura(servicio, config["servicio"])
+    lote["t"] = int(time.time())
+    return lote
+
+
 def main():
     config = json.loads((BASE / "config.json").read_bytes())
-    try:
-        datos = recoger(config)
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        datos = None
+    lote = preparar(config)
     if os.getuid() == 0:
         u = pwd.getpwnam("homelab-envio")
         os.setgroups([])
         os.setgid(u.pw_gid)
         os.setuid(u.pw_uid)
-    enviar(config["host"], {"v": 1, "t": int(time.time()), "datos": datos})
-    return int(datos is None)
+    enviar(config["host"], lote)
+    return int(None in lote.values())
 
 
 if __name__ == "__main__":

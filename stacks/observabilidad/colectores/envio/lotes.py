@@ -64,8 +64,37 @@ def docker(cifras, fecha, config, estado):
     return salida.texto()
 
 
+def servicio(nombre, datos, fecha):
+    """Solo el catálogo del receptor decide el formato y el fichero adicional."""
+    if nombre == "mssql":
+        import sql_canal
+
+        if datos is None:
+            return sql_canal.render({}, 0)
+        if not isinstance(datos, str):
+            raise ValueError()
+        return sql_canal.render(sql_canal.parse(datos.encode("ascii")), fecha)
+    if nombre == "rdpanel":
+        import rdpanel
+
+        valores = {}
+        if datos is not None:
+            if not isinstance(datos, dict) or set(datos) != rdpanel.NAMES:
+                raise ValueError()
+            if any(type(n) not in (int, float) for n in datos.values()):
+                raise ValueError()
+            valores = rdpanel.parse("\n".join(f"{k} {v}" for k, v in datos.items()))
+        # Conservar la lista permitida del canal docker-local, igual que SQL.
+        return rdpanel.render(valores, fecha).replace("homelab_rdpanel_", "rdpanel_").replace(
+            "rdpanel_", "homelab_docker_rdpanel_"
+        )
+    raise ValueError()
+
+
 def publicar(config, lote, ahora, base=BASE):
-    if not isinstance(lote, dict) or set(lote) != {"v", "t", "datos"} or lote["v"] != 1:
+    extra = config.get("servicio")
+    campos = {"v", "t", "datos"} | ({"servicio"} if extra else set())
+    if not isinstance(lote, dict) or set(lote) != campos or type(lote["v"]) is not int or lote["v"] != 1:
         raise ValueError()
     fecha = lote["t"]
     if type(fecha) is not int or not 0 <= ahora - fecha <= 40:
@@ -77,11 +106,17 @@ def publicar(config, lote, ahora, base=BASE):
             anterior = int(f.readline().removeprefix("# ronda "))
         if fecha - anterior < 15:
             raise ValueError()
+    if extra:
+        if motor in ("pihole", extra):
+            raise ValueError()
+        adicional = servicio(extra, lote["servicio"], fecha)
     if motor == "pihole":
         texto = dns(lote["datos"], fecha)
     else:
         texto = docker(lote["datos"], fecha, config, base / "estado" / (motor + ".json"))
     lector.guardar(destino, f"# ronda {fecha}\n" + texto, 0o640)
+    if extra:
+        lector.guardar(base / "salida" / (extra + ".prom"), adicional, 0o640)
 
 
 class Receptor(BaseHTTPRequestHandler):

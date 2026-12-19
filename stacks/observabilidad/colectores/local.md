@@ -4,7 +4,7 @@ La lectura del motor local se puede aislar del Node Exporter general del LXC. El
 
 La opción [`__unix_socket__` de Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#relabel_config) se ha probado con la imagen fijada en Compose, junto con [textfile de Node Exporter](https://github.com/prometheus/node_exporter#textfile-collector) y la activación por descriptor de systemd. La entrada de red del agente general permanece intacta. El nuevo servicio tiene un límite de 48 MiB. El lector se ejecuta por rondas y conserva los contadores en un directorio diferente.
 
-Desde el 19 de diciembre, [Authentik y Pi-hole](envio/README.md) entregan sus métricas al receptor central. El puente de Docker en Proxmox sigue activo para SQL Server y RustDesk. El trabajo privado incluye 204 muestras de 256 con el inventario del piloto.
+Desde el 19 de diciembre, [los emisores locales](envio/README.md) entregan al receptor central las métricas de Docker de Authentik, RustDesk y SQL Server, las del propio SQL Server, las de RD Panel y el resumen DNS de Pi-hole. El puente de Proxmox queda como reserva. El trabajo privado incluye 215 muestras de 256 con el inventario verificado.
 
 ## Piloto inicial
 
@@ -23,6 +23,8 @@ Las vistas 04, 04b y 04c calculan la tasa en B/s sobre cinco minutos. Hacen falt
 Para revertir el cambio, restaurar la copia previa de cada lector en su propio origen. Conservar el estado y comprobar la siguiente ronda de los cuatro motores. Las series anteriores seguirán disponibles hasta su caducidad.
 
 ## Lectura de otros LXC desde Proxmox
+
+Ruta anterior para reversión. Dejar los temporizadores del puente desactivados cuando se use el [envío local](envio/README.md).
 
 **04b · Docker Compose** incorporó Authentik, RustDesk y SQL Server sin cambiar su JSON. El canal privado de los cuatro LXC comparte una recogida cada 60 segundos. El 15 de diciembre se observaron 178 muestras filtradas de un máximo de 256. La VM conserva su recogida independiente.
 

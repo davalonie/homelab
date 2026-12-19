@@ -1,5 +1,9 @@
 # Pruebas y estado de la entrega
 
+## Transición de SQL Server y RustDesk
+
+Se probaron cinco rondas en paralelo con 28 series Docker por motor, 15 de SQL y 11 de RD Panel. El [laboratorio](../colectores/envio/README.md#pruebas-locales) verifica las 13 consultas de 08 antes, durante y después del solapamiento con recuentos distintos por origen. Son 78 comprobaciones en el escenario normal y otras 78 con caída. A los 151 s sin renovación se ocultan las lecturas. Se revisó 08 con Playwright a 1366, 1920, 2560 y 390 px. Se reprodujo el cambio en privado con los agregados reales a 1366 px y se comprobaron las 13 consultas en producción a ambos lados del corte. Las 25 consultas SQL mantuvieron los valores y las ausencias previstas cuando no hubo operaciones.
+
 ## Piloto de envío y DNS
 
 El 19 de diciembre se compararon diez pares de lecturas de Docker de Authentik. Las 54 series conservaron sus etiquetas y coincidieron los 29 valores de inventario, salud y límites. Las lecturas estaban separadas entre 38 y 41 segundos. La tasa agregada de CPU fue de 0,0380 y 0,0377 vCPU. La escritura difirió en torno al 2 %. La lectura de disco permaneció a cero en ambas fuentes. Tras el cambio, los acumulados conservaron su continuidad y se volvieron a contrastar los paneles de E/S de 04, 04b y 04c en los cinco motores.

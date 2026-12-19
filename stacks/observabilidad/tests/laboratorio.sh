@@ -23,7 +23,11 @@ if [[ ${OPCIONALES:-0} == 1 ]]; then cp opcionales/*.json "$tmp/dash/"; fi
 if [[ ${LECTORES:-0} == 1 || ${FASE_DOCKER:-0} == 1 ]]; then cp opcionales/{motores,nvme}.json "$tmp/dash/"; fi
 if [[ ${KUMA:-0} == 1 ]]; then python3 -B propuestas/activar_kuma.py --salida "$tmp/dash"; fi
 if [[ ${HISTORICO:-0} == 1 ]]; then python3 -B tests/vista.py > "$tmp/dash/historico.json"; fi
-if [[ ${RDPANEL:-0} == 1 ]]; then python3 -B colectores/vista_rdpanel.py > "$tmp/dash/rustdesk.json"; fi
+if [[ ${RDPANEL:-0} == 1 ]]; then
+  opciones_rd=()
+  if [[ -n ${RD_CORTE:-} ]]; then opciones_rd+=(--corte "$RD_CORTE"); fi
+  python3 -B colectores/vista_rdpanel.py "${opciones_rd[@]}" > "$tmp/dash/rustdesk.json"
+fi
 if [[ ${FASE_DOCKER:-0} == 1 ]]; then python3 -B propuestas/fase_docker.py "$tmp/dash" aplicaciones identidad metricas remoto datos --contraste tests/imagenes.example.csv --invitados tests/invitados.example.json; fi
 if [[ ${CENTRO_DOCKER:-0} == 1 ]]; then python3 -B propuestas/centro_docker.py "$tmp/dash" tests/proyectos.example.json; fi
 if [[ ${SQL_LOCAL:-0} == 1 ]]; then python3 -B colectores/vista_sql.py > "$tmp/dash/sql.json"; fi

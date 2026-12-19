@@ -106,6 +106,65 @@ class Lotes(unittest.TestCase):
         self.assertNotIn("read_bytes_total", self.publicar(self.motor, None, 280))
         self.assertEqual((self.base / "estado/demo.json").read_bytes(), previo)
 
+    def test_fuentes_independientes(self):
+        from unittest.mock import patch
+
+        config = self.motor | {"servicio": "mssql"}
+        lote = {"v": 1, "t": 100, "datos": self.datos, "servicio": None}
+        with (
+            patch.object(origen, "servicio", side_effect=OSError),
+            patch.object(origen, "recoger", return_value=self.datos),
+        ):
+            self.assertEqual(origen.preparar(config) | {"t": 100}, lote)
+        lotes.publicar(config, lote, 100, self.base)
+        sql = self.base / "salida/mssql.prom"
+        docker = self.base / "salida/demo.prom"
+        self.assertIn("timestamp_seconds 0", sql.read_text())
+        self.assertIn('success{motor="demo"} 1', docker.read_text())
+        parcial = "X\n1|2|3|4|1|6|7|1.000|2.000\n"
+        lote.update(t=160, servicio=parcial, datos=None)
+        lotes.publicar(config, lote, 160, self.base)
+        self.assertIn('success{motor="demo"} 0', docker.read_text())
+        self.assertIn("homelab_docker_mssql_log_bytes 4", sql.read_text())
+        self.assertNotIn("user_sessions", sql.read_text())
+        previo = sql.read_text(), docker.read_text()
+        with self.assertRaises(ValueError):
+            lotes.publicar(
+                config, lote | {"t": 220, "servicio": "datos privados"}, 220, self.base
+            )
+        self.assertEqual(previo, (sql.read_text(), docker.read_text()))
+
+    def test_restricciones_por_emisor(self):
+        import rdpanel
+
+        config = self.motor | {"servicio": "rdpanel"}
+        datos = dict.fromkeys(rdpanel.NAMES, 1)
+        lote = {"v": 1, "t": 100, "datos": self.datos, "servicio": datos}
+        for otro in (self.motor, self.dns, self.motor | {"servicio": "mssql"}):
+            with self.assertRaises(ValueError):
+                lotes.publicar(otro, lote, 100, self.base)
+        for extra in (
+            {"usuario": 1},
+            {"rdpanel_hbbs_up": 2},
+            {"rdpanel_hbbs_up": True},
+        ):
+            with self.assertRaises(ValueError):
+                lotes.publicar(
+                    config, lote | {"servicio": datos | extra}, 100, self.base
+                )
+        lotes.publicar(config, lote, 100, self.base)
+        rd = self.base / "salida/rdpanel.prom"
+        self.assertEqual(
+            sum(
+                l.startswith("homelab_docker_rdpanel_")
+                for l in rd.read_text().splitlines()
+            ),
+            11,
+        )
+        lotes.publicar(config, lote | {"servicio": None, "t": 160}, 160, self.base)
+        self.assertIn("homelab_docker_rdpanel_success 0", rd.read_text())
+        self.assertNotIn("hbbs_up", rd.read_text())
+
     def test_catalogo(self):
         for extra in (
             {"version": "otra"},
