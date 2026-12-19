@@ -642,7 +642,18 @@ def logs():
 
 
 PATRON = ' | pattern "<componente> · <categoria> · <resultado> · <origen> · <_> · <mensaje>"'
-FORMATO = ' | line_format "{{.nivel}} · {{.componente}} · {{.mensaje}}{{if ne .origen \\"-\\"}} · {{.origen}}{{end}}"'
+# Grafana interpreta ANSI en las líneas de Loki. Aplicar el color después de
+# filtrar, solo al nivel, y restablecerlo antes del componente y del mensaje.
+GRAVEDAD = (
+    r'{{if eq .nivel "info"}}{{printf "\033[1;34mINFO\033[0m   "}}'
+    r'{{else if eq .nivel "aviso"}}{{printf "\033[1;33mAVISO\033[0m  "}}'
+    r'{{else if eq .nivel "alto"}}{{printf "\033[1;31mALTO\033[0m   "}}'
+    r'{{else if eq .nivel "critico"}}{{printf "\033[1;31mCRÍTICO\033[0m"}}'
+    r'{{else if eq .nivel "error"}}{{printf "\033[1;31mERROR\033[0m  "}}'
+    "{{else}}{{.nivel | upper}}{{end}}"
+)
+DETALLE = '{{.componente}} · {{.mensaje}}{{if ne .origen "-"}} · {{.origen}}{{end}}'
+FORMATO = " | line_format `" + GRAVEDAD + " · " + DETALLE + "`"
 LOKI = {"type": "loki", "uid": "homelab-loki"}
 
 
@@ -654,7 +665,11 @@ def registro(v, titulo, filtro):
         selector
         + ' !~ "^(lectura_correcta|incremento_descartados)$"'
         + PATRON
-        + ' | line_format "{{if .mensaje}}{{.nivel}} · {{.componente}} · {{.mensaje}}{{if ne .origen \\"-\\"}} · {{.origen}}{{end}}{{else}}{{.servicio}} · {{.nivel}} · {{__line__}}{{end}}"'
+        + " | line_format `"
+        + GRAVEDAD
+        + " · {{if .mensaje}}"
+        + DETALLE
+        + "{{else}}{{.servicio}} · {{__line__}}{{end}}`"
     )
     lista(
         v,

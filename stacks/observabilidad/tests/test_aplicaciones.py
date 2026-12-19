@@ -292,6 +292,28 @@ class Aplicaciones(unittest.TestCase):
                 [10, 10, 20],
             )
 
+    def test_gravedad_solo_en_el_registro(self):
+        for generar in (vistas.seguridad, vistas.nginx, vistas.registro_rd, vistas.logs):
+            vista = generar().d
+            registros = [p for p in vista["panels"] if p["type"] == "logs"]
+            self.assertEqual(len(registros), 1)
+            for panel in vista["panels"]:
+                for consulta in panel.get("targets", []):
+                    expr = consulta["expr"]
+                    if panel["type"] != "logs":
+                        self.assertNotIn(r"\033", expr)
+                        continue
+                    filtro, formato = expr.split(" | line_format ")
+                    self.assertNotIn(r"\033", filtro)
+                    for color, nivel in [
+                        (34, "INFO"),
+                        (33, "AVISO"),
+                        (31, "ERROR"),
+                        (31, "ALTO"),
+                        (31, "CRÍTICO"),
+                    ]:
+                        self.assertIn(rf"\033[1;{color}m{nivel}\033[0m", formato)
+
     def test_vistas(self):
         (self.base / "red.json").write_text('{"links":[]}')
         (self.base / "rustdesk.json").write_text('{"links":[]}')

@@ -34,6 +34,8 @@ El [lector de seguridad](../colectores/envio/seguridad.py) aprovecha la consulta
 
 ### Cómo investigar en 08d
 
+En 08b, 08c, 08d y 14, Grafana muestra **INFO** en azul, **AVISO** en naranja y **ERROR**, **ALTO** y **CRÍTICO** en rojo. Las etiquetas se colorean al presentar la consulta. El filtro de gravedad conserva los valores originales de Loki.
+
 Seleccionar un intervalo de hasta 72 h y filtrar por componente, gravedad, categoría, resultado, alias de origen o texto. La vista abre seis horas por defecto. Los contadores cubren todo el periodo seleccionado y la lista muestra las últimas 250 entradas. Para investigar un intento sin iniciar sesión, elegir **hbbs** y **Rechazado**. Una denegación sin token solo se clasifica así cuando el motor indica ese motivo. Los fallos de credenciales del panel tienen su propia categoría de acceso.
 
 - [El emisor](../colectores/envio/detalle.py) lee las nuevas filas de acceso y administración mediante cursores locales. El primer ciclo establece el punto de partida. Las horas de RD Panel, Docker y Nginx se conservan en milisegundos. El relay registra inicios y cierres emparejados, excluidas las sondas reconocidas. El registro de relay no cubre las conexiones directas.
