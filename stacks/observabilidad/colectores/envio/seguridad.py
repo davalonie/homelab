@@ -7,6 +7,8 @@ import sqlite3
 import subprocess
 import sys
 import time
+import tempfile
+from contextlib import closing
 from pathlib import Path
 
 BASE = Path("/var/lib/homelab-seguridad")
@@ -15,26 +17,48 @@ BD = Path("/run/homelab-panel/panel.db")
 
 
 def admin():
-    # Se ejecuta como el propietario de la BD, sobre un montaje de solo lectura.
-    with sqlite3.connect(BD.as_uri() + "?mode=ro", uri=True, timeout=0.25) as db:
+    # El subproceso aislado lee solo agregados. RD Panel guarda milisegundos UTC.
+    from aplicaciones import SEGURIDAD
+
+    ahora = time.time_ns() // 1_000_000
+    datos = dict.fromkeys(SEGURIDAD["rd_admin"], 0)
+    with closing(sqlite3.connect(BD.as_uri() + "?mode=ro", uri=True, timeout=0.25)) as db:
         db.execute("PRAGMA query_only=ON")
-        return db.execute("SELECT count(*) FROM admin_audit").fetchone()[0]
+        for categoria, total, recientes, ultima in db.execute(
+            """
+            SELECT CASE
+                WHEN action = 'user.delete' THEN 'bajas'
+                WHEN action IN ('user.password_reset', 'user.password_change') THEN 'claves'
+                WHEN action GLOB 'settings.*' THEN 'ajustes'
+                WHEN action GLOB 'user.*' OR action GLOB 'user_group.*' THEN 'usuarios'
+                WHEN action GLOB 'device.*' OR action GLOB 'device_group.*' THEN 'dispositivos'
+                WHEN action GLOB 'address_book.*' THEN 'agenda'
+                WHEN action = 'server.command' THEN 'comandos'
+                ELSE 'otros' END,
+                count(*), count(*) FILTER (WHERE created_at > ?), max(created_at)
+            FROM admin_audit WHERE created_at <= ? GROUP BY 1
+            """,
+            (ahora - 86_400_000, ahora),
+        ):
+            datos["acciones"] += total
+            datos["ultima"] = max(datos["ultima"], ultima // 1000)
+            datos[categoria] = total
+            datos[categoria + "_24h"] = recientes
+    return datos
 
 
 def acciones():
     uid = BD.parent.stat().st_uid
     if not uid:
         raise ValueError()
-    return dict(
-        acciones=int(
-            subprocess.check_output(
-                [sys.executable, "-IB", __file__],
-                timeout=2,
-                user=uid,
-                group=BD.parent.stat().st_gid,
-                extra_groups=[],
-                stderr=subprocess.DEVNULL,
-            )
+    return json.loads(
+        subprocess.check_output(
+            [sys.executable, "-IB", __file__],
+            timeout=2,
+            user=uid,
+            group=BD.parent.stat().st_gid,
+            extra_groups=[],
+            stderr=subprocess.DEVNULL,
         )
     )
 
@@ -127,26 +151,45 @@ def motor(estado):
     if fin - inicio > 600:
         total["truncado"] += 1
         inicio = fin - 600
-    ids = subprocess.check_output(
-        ["docker", "ps", "-q", "--filter", "label=com.docker.compose.service=panel"],
-        timeout=3,
-        stderr=subprocess.DEVNULL,
-    ).split()
-    if len(ids) != 1:
-        raise ValueError()
-    salida = subprocess.check_output(
-        ["docker", "logs", "--since", str(inicio), "--until", str(fin), "--tail", "1001", ids[0]],
-        timeout=4,
-        stderr=subprocess.STDOUT,
-    )
-    lineas = salida.lower().splitlines()
+    # ProtectHome impide leer ~/.docker. Un directorio vacío evita el aviso
+    # de la CLI y --timestamps distingue los dos flujos del contenedor de la CLI.
+    with tempfile.TemporaryDirectory() as config:
+        entorno = dict(os.environ, DOCKER_CONFIG=config)
+        ids = subprocess.check_output(
+            ["docker", "ps", "-q", "--filter", "label=com.docker.compose.service=panel"],
+            timeout=3,
+            env=entorno,
+            stderr=subprocess.DEVNULL,
+        ).split()
+        if len(ids) != 1:
+            raise ValueError()
+        salida = subprocess.check_output(
+            [
+                "docker",
+                "logs",
+                "--timestamps",
+                "--since",
+                str(inicio),
+                "--until",
+                str(fin),
+                "--tail",
+                "1001",
+                ids[0],
+            ],
+            timeout=4,
+            env=entorno,
+            stderr=subprocess.STDOUT,
+        )
+    lineas = [
+        linea.lower()
+        for linea in salida.splitlines()
+        if re.match(rb"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ", linea)
+    ]
     if len(lineas) > 1000:
         total["truncado"] += 1
     for linea in lineas:
-        if b"probe" in linea:
-            if b"new relay request" in linea:
-                total["sondas"] += 1
-            continue
+        if b"probe" in linea and b"new relay request" in linea:
+            total["sondas"] += 1
         if not re.search(rb"\b(warn|error|fatal|panic)\b", linea):
             continue
         clave = "hbbs" if b"hbbs" in linea else "hbbr" if b"hbbr" in linea else "panel"
@@ -164,7 +207,9 @@ def panel(raw):
         res = etiquetas.get("result")
         if nombre == "rdpanel_auth_login_attempts_total":
             vistos.add("login")
-            total[{"success": "correctos", "failure": "fallos", "rate_limited": "limitados"}[res]] += n
+            total[
+                {"success": "correctos", "failure": "fallos", "rate_limited": "limitados"}[res]
+            ] += n
         elif nombre == "rdpanel_auth_api_token_requests_total":
             vistos.add("token")
             if res in ("failure", "rate_limited"):
@@ -200,4 +245,5 @@ def recoger(raw):
 
 
 if __name__ == "__main__":
-    print(admin())
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    print(json.dumps(admin()))

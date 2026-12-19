@@ -2,7 +2,7 @@
 
 ## Disponible en Grafana
 
-Las 26 definiciones cargadas coinciden con los archivos en disco. La última entrega incorpora [08b y 08c](servicios-activos.md), enlazadas desde 08. Se comprobaron 175 consultas de Prometheus, el filtro en Loki, los enlaces por intervalo y cuatro anchos de pantalla en Grafana de laboratorio. La clasificación de errores queda vacía en periodos sin 4xx ni 5xx.
+Las 26 definiciones cargadas coinciden con los archivos en disco. La última entrega incorpora [08b y 08c](servicios-activos.md), enlazadas desde 08. Se comprobaron 193 consultas de Prometheus, el filtro en Loki, los enlaces por intervalo y cuatro anchos de pantalla en Grafana de laboratorio. La clasificación de errores queda vacía en periodos sin 4xx ni 5xx.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |
@@ -12,13 +12,13 @@ Las 26 definiciones cargadas coinciden con los archivos en disco. La última ent
 | Temperatura | CPU global y núcleo 3 conservaron el máximo entre muestras al pasar de 6 h a 7 d y 30 d. | La ventana larga todavía es parcial. El ensayo sintético cubre un periodo completo. |
 | Invitados | Escalado IEC, memoria disponible de Debian y comparación global independiente. Ensayo de doce invitados y selección de un proxy de 44,4 MiB. | El ranking abarca todos los invitados con CPU disponible. Los huecos no se muestran como uso cero. |
 | Disponibilidad | La aplicación y Prometheus coincidieron por alias. Se descartó la URL obsoleta de un monitor sin perder el destino actual. Diez recogidas correctas seguidas al verificar la fuente. | Grafana comienza en la primera lectura. Las mediciones anteriores permanecen en Kuma. Una sonda en pausa puede dejar de aparecer. La franja gris indica falta de datos, no confirma una pausa. |
-| RustDesk | Nueve señales contrastadas con RD Panel 0.30.0 y dos señales del lector. | El emisor local del LXC agrupa la lectura de RD Panel y Docker en una sola entrega. No recoge identidades. El relay informa de las sesiones observadas, no de todo el tráfico histórico. |
+| RustDesk | Nueve señales contrastadas con RD Panel 0.30.0 y dos señales del lector. En 08b se verificaron 41 consultas, la clasificación de la auditoría y la separación de avisos del contenedor y del cliente Docker. | El emisor local del LXC agrupa la lectura de RD Panel y Docker en una sola entrega. No recoge identidades. El relay informa de las sesiones observadas, no de todo el tráfico histórico. |
 | Docker Compose | Se contrastaron inventario, sondas y estados de la VM y cuatro LXC. Se verificó la [lectura y escritura de los 29 contenedores iniciales](../colectores/local.md#disco-por-contenedor). Sigue excluida del detalle la [reserva de SQL Server](../colectores/local.md#comprobación-de-una-reserva-detenida). | La E/S de los LXC está disponible desde el 16 de diciembre. Se omiten las mediciones de disco y red que no se pueden atribuir a un contenedor. |
 | Salud NVMe | Siete medidas del controlador contrastadas con SMART y dos señales de recogida. | Se lee cada 15 minutos. El desgaste es una estimación del controlador. La ocupación de los sistemas de archivos se consulta en Almacenamiento. |
 
 ## Canal de servicios y eventos
 
-Se verificaron siete destinos, 38 fuentes y los 31 contenedores activos después de incorporar Loki y Alloy. El canal de Docker recoge 237 muestras y el de aplicaciones 345 por minuto. Se mantienen los cinco motores. Las trece reglas se evalúan sin entregas externas. La restauración previa al cambio reprodujo exactamente 109 905 muestras de cada contador energético.
+Se verificaron siete destinos, 38 fuentes y los 31 contenedores activos después de incorporar Loki y Alloy. El canal de Docker recoge 237 muestras y el de aplicaciones 362 por minuto. Se mantienen los cinco motores. Las trece reglas se evalúan sin entregas externas. La restauración previa al cambio reprodujo exactamente 110 111 muestras de cada contador energético.
 
 ## Piloto del 19 de diciembre
 

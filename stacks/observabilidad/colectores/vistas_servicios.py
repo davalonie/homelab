@@ -5,7 +5,7 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
-from envio.aplicaciones import PROXY, SEGURIDAD
+from envio.aplicaciones import ADMIN, PROXY, SEGURIDAD
 from vista_dns import STACK, enlace
 
 BASE = json.loads((STACK / "opcionales/sql.json").read_bytes())
@@ -749,18 +749,22 @@ def seguridad():
         ),
     )
     v.fila("Tráfico nativo y perímetro")
+
+    def por_minuto(campo):
+        return "60 * " + suma("rd_firewall", campo, True)
+
     v.bloque(
         (
             "Paquetes de entrada",
-            [(k.upper(), suma("rd_firewall", k, True)) for k in ("tcp", "udp")],
-            "pps",
-            "Paquetes que alcanzan las reglas de aceptación de RustDesk tras filtrar el tráfico establecido. Una sesión puede generar varios paquetes.",
+            [(k.upper(), por_minuto(k)) for k in ("tcp", "udp")],
+            "suffix: paq/min",
+            "Media por minuto de los últimos cinco minutos. Solo paquetes nuevos de las reglas de RustDesk. Una sesión puede generar varios paquetes.",
         ),
         (
             "Descartes de nftables",
-            [("Descartados", suma("rd_firewall", "descartados", True))],
-            "pps",
-            "Regla final de descarte del LXC. Incluye tráfico ajeno al escritorio remoto.",
+            [("Descartados", por_minuto("descartados"))],
+            "suffix: paq/min",
+            "Media por minuto de los últimos cinco minutos. El descarte final del LXC incluye tráfico ajeno al escritorio remoto y no identifica su origen.",
         ),
     )
     v.bloque(
@@ -768,17 +772,8 @@ def seguridad():
             "Avisos del motor · 5 min",
             [(k, actividad("rd_motor", k + "_avisos")) for k in ("hbbs", "hbbr", "panel")],
             "short",
-            "Clasificación aproximada de avisos y errores del registro local. Se excluyen las sondas. Panel agrupa las líneas sin identificación de hbbs o hbbr.",
+            "Clasificación aproximada de avisos y errores del registro local. Se separan las sondas informativas. Panel agrupa las líneas sin identificación de hbbs o hbbr.",
         ),
-        (
-            "Auditoría administrativa",
-            [("Registros", suma("rd_admin", "acciones"))],
-            "short",
-            "Filas conservadas en la auditoría de administración. Una purga reduce este valor.",
-        ),
-    )
-    v.bloque(
-        ("Lecturas · 1 válida, 0 fallo", activo(lectores), "short"),
         (
             "Registro del motor · 5 min",
             [
@@ -789,7 +784,70 @@ def seguridad():
             "Un recorte indica que se ha superado el límite de tiempo o de líneas de la lectura.",
         ),
     )
+    v.bloque(("Lecturas · 1 válida, 0 fallo", activo(lectores), "short"))
+    v.fila("Auditoría administrativa")
+    ultima = suma("rd_admin", "ultima")
+    v.indicadores(
+        (
+            "Acciones · 24 h",
+            suma("rd_admin", ".*_24h"),
+            "short",
+            "Acciones registradas en RD Panel durante las 24 horas anteriores a la lectura.",
+        ),
+        (
+            "Desde la última acción",
+            f"(time() - ({ultima} > 0)) or (({ultima} == 0) - 1)",
+            "dtdurations",
+            "Tiempo desde la última acción administrativa conservada. Se utiliza la hora registrada por RD Panel.",
+        ),
+        (
+            "Registros conservados",
+            suma("rd_admin", "acciones"),
+            "short",
+            "Total de la tabla de auditoría. Una limpieza del historial reduce esta cifra.",
+        ),
+    )
+    v.d["panels"][-2]["options"]["text"]["valueSize"] = 18
+    v.d["panels"][-2]["fieldConfig"]["defaults"]["mappings"] = [
+        {"type": "value", "options": {"-1": {"text": "Sin acciones", "index": 0}}}
+    ]
+
+    def categorias(sufijo):
+        return [(nombre, suma("rd_admin", k + sufijo)) for k, nombre in ADMIN.items()]
+
+    v.bloque(
+        (
+            "Historial por categoría",
+            categorias(""),
+            "short",
+            "Todas las acciones conservadas al cierre del periodo, sin identidades ni detalles del cambio.",
+        ),
+        (
+            "Acciones por tipo · 24 h",
+            categorias("_24h"),
+            "short",
+            "Cada punto cuenta las acciones en las 24 horas anteriores. Las bajas corresponden a usuarios eliminados. Contraseñas incluye cambios y restablecimientos.",
+        ),
+    )
+    barras, tendencia = v.d["panels"][-2:]
+    tendencia["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 1
+    tendencia["options"]["legend"]["height"] = 106
+    barras["type"] = "bargauge"
+    barras["fieldConfig"]["defaults"].pop("custom")
+    barras["fieldConfig"]["defaults"]["unit"] = "none"
+    barras["options"] = dict(
+        orientation="horizontal",
+        displayMode="gradient",
+        showUnfilled=True,
+        reduceOptions=dict(values=False, calcs=["lastNotNull"], fields=""),
+    )
+    for t in barras["targets"]:
+        t.update(instant=True, range=False)
     registro(v, "Eventos de RustDesk", "rd_.*")
+    # Conservar los enlaces directos de la primera versión de 08b.
+    original = {12: 14, 14: 17, 15: 18, 16: 19, 17: 20, 18: 12, 19: 21, 20: 15, 21: 16}
+    for p in v.d["panels"]:
+        p["id"] = original.get(p["id"], p["id"])
     return v
 
 

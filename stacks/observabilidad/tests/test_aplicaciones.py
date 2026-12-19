@@ -1,9 +1,11 @@
 """Contratos de los lectores y navegación entre paneles sin datos privados."""
 
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,6 +24,88 @@ def ceros(motor):
 
 
 class Aplicaciones(unittest.TestCase):
+    def test_motor_distingue_cli_y_registros(self):
+        fecha = b"2026-01-15T10:00:00.000000001Z "
+        salida = b"WARNING: Error loading config file: permission denied\n" + b"\n".join(
+            fecha + msg
+            for msg in (
+                b"INFO new relay request probe",
+                b"ERROR hbbr timeout",
+                b"WARN hbbs probe failed",
+                b"FATAL service",
+                b"INFO relay closed",
+            )
+        )
+        with patch.object(
+            seguridad.subprocess, "check_output", side_effect=[b"abc", salida]
+        ) as cmd:
+            estado = {}
+            seguridad.motor(estado)
+        self.assertIn("--timestamps", cmd.call_args.args[0])
+        self.assertEqual(
+            len({call.kwargs["env"]["DOCKER_CONFIG"] for call in cmd.call_args_list}), 1
+        )
+        self.assertEqual(
+            estado["total"],
+            dict(sondas=1, hbbs_avisos=1, hbbr_avisos=1, panel_avisos=1, truncado=0),
+        )
+
+    def test_admin_ventana_y_privacidad(self):
+        ahora = 1_800_000_000_000
+        bd = self.base / "panel.db"
+        with closing(sqlite3.connect(bd)) as db, db:
+            db.execute("CREATE TABLE admin_audit(action TEXT,created_at INTEGER)")
+            db.executemany(
+                "INSERT INTO admin_audit VALUES (?,?)",
+                [
+                    ("settings.update", ahora - 86_400_000),
+                    ("user.delete", ahora - 86_399_999),
+                    ("user.password_reset", ahora - 1000),
+                    ("device.update", ahora - 2000),
+                    ("desconocido_privado", ahora),
+                    ("server.command", ahora + 1),
+                ],
+            )
+        with (
+            patch.object(seguridad, "BD", bd),
+            patch.object(seguridad.time, "time_ns", return_value=ahora * 1_000_000),
+        ):
+            d = seguridad.admin()
+        self.assertEqual(d["acciones"], 5)
+        self.assertEqual(d["ultima"], ahora // 1000)
+        self.assertEqual(d["ajustes"], 1)
+        self.assertEqual(d["ajustes_24h"], 0)
+        self.assertEqual(sum(d[k + "_24h"] for k in a.ADMIN), 4)
+        self.assertEqual([d[k] for k in ("bajas", "claves", "dispositivos", "otros")], [1] * 4)
+        self.assertEqual(set(d), set(a.SEGURIDAD["rd_admin"]))
+
+    def test_eventos_admin_sin_repetir_el_historico(self):
+        for t, d in [
+            (60, {"acciones": 5}),
+            (120, dict(ajustes=3, bajas=2, claves=0)),
+            (180, dict(ajustes=4, bajas=3, claves=1)),
+            (240, dict(ajustes=4, bajas=3, claves=1)),
+            (300, dict(ajustes=0, bajas=0, claves=0)),
+        ]:
+            a.eventos(self.base, {"rd_admin": d}, t, "rustdesk")
+        eventos = (self.base / "eventos/rustdesk.log").read_text()
+        self.assertEqual(eventos.count("incremento_"), 3)
+        for k in ["info incremento_ajustes", "aviso incremento_bajas", "aviso incremento_claves"]:
+            self.assertIn("180 rd_admin " + k, eventos)
+        self.assertNotIn("120 rd_admin", eventos)
+
+    def test_paneles_08b(self):
+        panels = {p["id"]: p for p in vistas.seguridad().d["panels"]}
+        self.assertEqual(set(panels), set(range(1, 22)))
+        for k in (9, 10):
+            self.assertIn("paq/min", panels[k]["fieldConfig"]["defaults"]["unit"])
+            for t in panels[k]["targets"]:
+                self.assertIn("60 * sum(", t["expr"])
+                self.assertIn("[5m]", t["expr"])
+        self.assertEqual(panels[12]["type"], "bargauge")
+        self.assertEqual(panels[16]["type"], "logs")
+        self.assertEqual(len(panels[21]["targets"]), len(a.ADMIN))
+
     def test_contadores(self):
         def regla(clave, puerto):
             return {
@@ -74,7 +158,7 @@ class Aplicaciones(unittest.TestCase):
 
     def test_presupuesto(self):
         total = "".join(a.render(m, ceros(m), 1) for m in a.CONTRATO)
-        self.assertEqual(len(total.splitlines()), 345)
+        self.assertEqual(len(total.splitlines()), 362)
         self.assertEqual(total.count("homelab_app_success{"), 38)
         self.assertEqual(total.count("bucket{"), 2 * len(a.CORTES))
         self.assertIn("== 38)", (STACK / "propuestas/alertas.yaml").read_text())

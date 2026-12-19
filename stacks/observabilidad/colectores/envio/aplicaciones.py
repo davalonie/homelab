@@ -33,10 +33,20 @@ CADDY = (
     + [f"t{i}" for i in range(len(CORTES))]
     + "normal_n normal_s cambio_n cambio_s parcial_n parcial_s".split()
 )
+ADMIN = {
+    "ajustes": "Configuración",
+    "bajas": "Bajas de usuario",
+    "claves": "Contraseñas",
+    "usuarios": "Usuarios/grupos",
+    "dispositivos": "Dispositivos",
+    "agenda": "Agenda",
+    "comandos": "Comandos",
+    "otros": "Otros",
+}
 SEGURIDAD = {
     "rd_panel": "correctos fallos limitados tokens_fallidos auditorias rechazadas errores conexiones transferencias alarmas".split(),
     "rd_motor": "hbbs_avisos hbbr_avisos panel_avisos sondas truncado".split(),
-    "rd_admin": ["acciones"],
+    "rd_admin": ["acciones", "ultima", *ADMIN, *(k + "_24h" for k in ADMIN)],
     "rd_firewall": "tcp udp web tls descartados".split(),
     "nginx": "http https c2 c3 c4 c5 no_autorizado prohibido ausente limitado enviados recibidos duracion upstream ttfb truncado".split(),
 }
@@ -99,7 +109,7 @@ NIVELES = {
         "panel_avisos": "aviso",
         "truncado": "error",
     },
-    "rd_admin": {"acciones": "info"},
+    "rd_admin": {k: "aviso" if k in ("bajas", "claves") else "info" for k in ADMIN},
     "rd_firewall": {"descartados": "aviso"},
     "nginx": {
         "no_autorizado": "aviso",
@@ -133,7 +143,8 @@ def eventos(base, datos, fecha, fuente="proxy"):
             if fecha // 900 != int(previo.get("t", 0)) // 900:
                 lineas.append(f"{k} info lectura_correcta")
             for campo, nivel in NIVELES[k].items():
-                if fila[campo] > antes[campo]:
+                # Una categoría nueva establece su referencia sin reproducir el histórico.
+                if campo in antes and fila[campo] > antes[campo]:
                     lineas.append(f"{k} {nivel} incremento_{campo}")
         elif k == "caddy":
             if fecha // 900 != int(previo.get("t", 0)) // 900:
