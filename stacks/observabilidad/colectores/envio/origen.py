@@ -19,7 +19,9 @@ BASE = Path("/etc/homelab-envio")
 
 def resumen(d):
     q = d["queries"]
-    r = {k: q[k] for k in ("total", "blocked", "cached", "forwarded", "unique_domains", "frequency")}
+    r = {
+        k: q[k] for k in ("total", "blocked", "cached", "forwarded", "unique_domains", "frequency")
+    }
     r.update({k: q["replies"][k.upper()] for k in ("nxdomain", "servfail", "refused")})
     lotes.dns(r, 0)
     return r
@@ -110,14 +112,31 @@ def preparar(config):
             if len(ids) != 1:
                 raise ValueError()
             return subprocess.check_output(
-                ["docker", "exec", ids[0], "wget", "-T", "5", "-qO-", "http://127.0.0.1:21114/metrics"],
+                [
+                    "docker",
+                    "exec",
+                    ids[0],
+                    "wget",
+                    "-T",
+                    "5",
+                    "-qO-",
+                    "http://127.0.0.1:21114/metrics",
+                ],
                 timeout=9,
                 stderr=subprocess.DEVNULL,
             )
 
         raw = lectura(capturar, None) or b""
         lote["servicio"] = lectura(lambda x: rdpanel.parse(x.decode("utf8")), raw)
-        lote["seguridad"] = lectura(seguridad.recoger, raw)
+        from detalle import Detalle
+
+        detalle = lectura(Detalle, seguridad.BASE)
+        lote["seguridad"] = lectura(lambda x: seguridad.recoger(x, detalle), raw)
+        lotes_eventos = lectura(detalle.cerrar, int(time.time())) if detalle is not None else None
+        if lotes_eventos is not None:
+            lote["actividad"] = lotes_eventos
+            if len(json.dumps(lote, separators=(",", ":")).encode()) > lotes.LIMITE:
+                lote["actividad"] = lotes_eventos[-1:]
     elif "servicio" in config:
         lote["servicio"] = lectura(servicio, config["servicio"])
     if config.get("identidad"):

@@ -2,7 +2,7 @@
 
 ## Disponible en Grafana
 
-Las 26 definiciones cargadas coinciden con los archivos en disco. La última entrega incorpora [08b y 08c](servicios-activos.md), enlazadas desde 08. Se comprobaron 193 consultas de Prometheus, el filtro en Loki, los enlaces por intervalo y cuatro anchos de pantalla en Grafana de laboratorio. La clasificación de errores queda vacía en periodos sin 4xx ni 5xx.
+Las 27 definiciones cargadas coinciden con los archivos en disco. [08d · Registro de actividad](servicios-activos.md) está enlazada desde 08, 08b, 08c y 14. Se comprobaron las 79 consultas de Prometheus de las vistas afectadas, los recuentos y filtros de Loki y las cinco vistas en cuatro anchos de pantalla. El laboratorio verificó el catálogo de 60 tipos de evento. La recogida mantiene la misma frecuencia y las mismas series.
 
 | Área | Verificación | Alcance |
 | --- | --- | --- |

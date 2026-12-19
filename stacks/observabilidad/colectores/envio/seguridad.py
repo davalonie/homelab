@@ -1,4 +1,4 @@
-"""Observación de RustDesk. Solo salen cifras de una lista cerrada."""
+"""Observación de RustDesk. Métricas y actividad de un catálogo cerrado."""
 
 import json
 import os
@@ -16,8 +16,8 @@ NGINX = Path("/var/log/nginx/homelab.log")
 BD = Path("/run/homelab-panel/panel.db")
 
 
-def admin():
-    # El subproceso aislado lee solo agregados. RD Panel guarda milisegundos UTC.
+def admin(cursores=None):
+    # El subproceso aislado lee agregados y acciones nuevas. RD Panel guarda milisegundos UTC.
     from aplicaciones import SEGURIDAD
 
     ahora = time.time_ns() // 1_000_000
@@ -44,16 +44,21 @@ def admin():
             datos["ultima"] = max(datos["ultima"], ultima // 1000)
             datos[categoria] = total
             datos[categoria + "_24h"] = recientes
+        if cursores is not None:
+            from detalle import auditoria
+
+            return datos, auditoria(db, cursores, ahora)
     return datos
 
 
-def acciones():
+def acciones(detalle=None):
     uid = BD.parent.stat().st_uid
     if not uid:
         raise ValueError()
-    return json.loads(
+    datos = json.loads(
         subprocess.check_output(
             [sys.executable, "-IB", __file__],
+            input=json.dumps(detalle.estado.get("cursores", {}) if detalle else None).encode(),
             timeout=2,
             user=uid,
             group=BD.parent.stat().st_gid,
@@ -61,6 +66,11 @@ def acciones():
             stderr=subprocess.DEVNULL,
         )
     )
+
+    if detalle is not None:
+        datos, eventos = datos
+        detalle.registros(eventos)
+    return datos
 
 
 def firewall():
@@ -103,7 +113,7 @@ def acumular_nginx(total, linea):
         total["ttfb"] += float(cabecera)
 
 
-def nginx(estado):
+def nginx(estado, detalle=None):
     from aplicaciones import SEGURIDAD
 
     total = estado.setdefault("total", dict.fromkeys(SEGURIDAD["nginx"], 0))
@@ -125,7 +135,10 @@ def nginx(estado):
                     f.seek(-len(linea), 1)
                     break
                 try:
-                    acumular_nginx(total, linea.decode("ascii"))
+                    texto = linea.decode("ascii")
+                    acumular_nginx(total, texto)
+                    if detalle is not None:
+                        detalle.nginx(texto.split())
                 except ValueError:
                     total["truncado"] += 1
             estado.update(inodo=stat.st_ino, offset=f.tell())
@@ -140,7 +153,7 @@ def nginx(estado):
     procesar(NGINX, estado.get("offset", 0))
 
 
-def motor(estado):
+def motor(estado, detalle=None):
     from aplicaciones import SEGURIDAD
 
     total = estado.setdefault("total", dict.fromkeys(SEGURIDAD["rd_motor"], 0))
@@ -181,19 +194,24 @@ def motor(estado):
             stderr=subprocess.STDOUT,
         )
     lineas = [
-        linea.lower()
+        linea
         for linea in salida.splitlines()
         if re.match(rb"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ", linea)
     ]
     if len(lineas) > 1000:
         total["truncado"] += 1
+    from detalle import clasificar
+
     for linea in lineas:
+        clasificacion = clasificar(linea.partition(b" ")[2])
+        if detalle is not None:
+            detalle.motor(linea, clasificacion)
+        linea = linea.lower()
         if b"probe" in linea and b"new relay request" in linea:
             total["sondas"] += 1
-        if not re.search(rb"\b(warn|error|fatal|panic)\b", linea):
-            continue
-        clave = "hbbs" if b"hbbs" in linea else "hbbr" if b"hbbr" in linea else "panel"
-        total[clave + "_avisos"] += 1
+        comp, _, aviso = clasificacion
+        if aviso:
+            total[comp.lower() + "_avisos"] += 1
     estado["fin"] = fin
 
 
@@ -228,13 +246,13 @@ def panel(raw):
     return total
 
 
-def recoger(raw):
+def recoger(raw, detalle=None):
     datos = {}
     for k, fn in [
         ("rd_panel", lambda: panel(raw)),
-        ("rd_motor", lambda: actualizar("motor", motor)),
-        ("rd_admin", acciones),
-        ("nginx", lambda: actualizar("nginx", nginx)),
+        ("rd_motor", lambda: actualizar("motor", lambda e: motor(e, detalle))),
+        ("rd_admin", lambda: acciones(detalle)),
+        ("nginx", lambda: actualizar("nginx", lambda e: nginx(e, detalle))),
         ("rd_firewall", firewall),
     ]:
         try:
@@ -246,4 +264,4 @@ def recoger(raw):
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    print(json.dumps(admin()))
+    print(json.dumps(admin(json.loads(sys.stdin.read() or "null"))))

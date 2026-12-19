@@ -110,7 +110,7 @@ NIVELES = {
         "truncado": "error",
     },
     "rd_admin": {k: "aviso" if k in ("bajas", "claves") else "info" for k in ADMIN},
-    "rd_firewall": {"descartados": "aviso"},
+    "rd_firewall": {},
     "nginx": {
         "no_autorizado": "aviso",
         "prohibido": "aviso",
@@ -138,20 +138,16 @@ def eventos(base, datos, fecha, fuente="proxy"):
             if k not in previo or antes is not None:
                 lineas.append(f"{k} error fallo_lectura")
         elif antes is None:
-            lineas.append(f"{k} info lectura_correcta")
+            if k in previo:
+                lineas.append(f"{k} info lectura_recuperada")
         elif k in NIVELES:
-            if fecha // 900 != int(previo.get("t", 0)) // 900:
-                lineas.append(f"{k} info lectura_correcta")
             for campo, nivel in NIVELES[k].items():
                 # Una categoría nueva establece su referencia sin reproducir el histórico.
                 if campo in antes and fila[campo] > antes[campo]:
                     lineas.append(f"{k} {nivel} incremento_{campo}")
-        elif k == "caddy":
-            if fecha // 900 != int(previo.get("t", 0)) // 900:
-                lineas.append("caddy info lectura_correcta")
-        else:
+        elif k != "caddy":
             for campo, nivel in [("c4", "aviso"), ("c5", "error"), ("errores", "error")]:
-                if fila[campo] > antes[campo]:
+                if fila[campo] - antes[campo] >= (10 if campo == "c4" else 1):
                     lineas.append(f"{k} {nivel} incremento_{campo}")
     if lineas:
         archivo = carpeta / (fuente + ".log")

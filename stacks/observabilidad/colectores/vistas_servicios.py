@@ -5,6 +5,7 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
+from envio.actividad import CATALOGO
 from envio.aplicaciones import ADMIN, PROXY, SEGURIDAD
 from vista_dns import STACK, enlace
 
@@ -13,6 +14,7 @@ MODELOS = {p["id"]: p for p in BASE["panels"]}
 TITULOS = {
     "proxy": "06c · Proxy inverso",
     "seguridad": "08b · Seguridad de RustDesk",
+    "registro-rd": "08d · Registro de actividad",
     "nginx": "08c · Nginx",
     "vpn": "06d · VPN",
     "multimedia": "11 · Multimedia",
@@ -73,6 +75,7 @@ class Vista:
             {
                 "proxy": "Caddy · actividad en 5 min",
                 "seguridad": "Accesos y auditoría de RD Panel",
+                "registro-rd": "Actividad de RustDesk y Nginx",
                 "nginx": "Nginx · web y API de RustDesk",
                 "vpn": "Tailscale · router de subred",
                 "multimedia": "Bibliotecas de vídeo y música",
@@ -596,7 +599,7 @@ def logs():
     v = Vista(
         "logs",
         "Diagnóstico · alertas de Prometheus y eventos de Caddy, RustDesk y Nginx",
-        ["proxy", "identidad", "seguridad", "nginx"],
+        ["proxy", "identidad", "seguridad", "nginx", "registro-rd"],
     )
     v.d["templating"]["list"] = [
         dict(
@@ -638,40 +641,117 @@ def logs():
     return v
 
 
+PATRON = ' | pattern "<componente> · <categoria> · <resultado> · <origen> · <_> · <mensaje>"'
+FORMATO = ' | line_format "{{.nivel}} · {{.componente}} · {{.mensaje}}{{if ne .origen \\"-\\"}} · {{.origen}}{{end}}"'
+LOKI = {"type": "loki", "uid": "homelab-loki"}
+
+
 def registro(v, titulo, filtro):
     v.fila("Eventos · hasta 72 h")
-    p = v.nuevo(
-        5,
-        titulo,
-        0,
-        24,
-        10,
-        "Un evento por clase, servicio e intervalo con incremento. Se omiten nombres, direcciones y rutas. Se registra también el estado del lector.",
+    selector = '{aplicacion=~"caddy|rustdesk",servicio=~"' + filtro + '"}'
+    # Conservar los avisos previos de interés en las vistas de resumen.
+    expr = (
+        selector
+        + ' !~ "^(lectura_correcta|incremento_descartados)$"'
+        + PATRON
+        + ' | line_format "{{if .mensaje}}{{.nivel}} · {{.componente}} · {{.mensaje}}{{if ne .origen \\"-\\"}} · {{.origen}}{{end}}{{else}}{{.servicio}} · {{.nivel}} · {{__line__}}{{end}}"'
     )
-    ds = {"type": "loki", "uid": "homelab-loki"}
+    lista(
+        v,
+        titulo,
+        expr,
+        10,
+        "RustDesk conserva el motivo y la hora cuando están disponibles. Caddy resume las incidencias de la ronda. Las señales rutinarias se omiten.",
+    )
+
+
+def lista(v, titulo, expr, alto, ayuda, limite=250):
+    p = v.nuevo(5, titulo, 0, 24, alto, ayuda)
     p.pop("fieldConfig")
     p.update(
         type="logs",
-        datasource=ds,
-        targets=[
-            dict(
-                refId="A",
-                datasource=ds,
-                expr='{aplicacion=~"caddy|rustdesk",servicio=~"'
-                + filtro
-                + '"} | line_format "{{.servicio}} · {{.nivel}} · {{__line__}}"',
-                queryType="range",
-                maxLines=250,
-            )
-        ],
+        datasource=LOKI,
+        targets=[dict(refId="A", datasource=LOKI, expr=expr, queryType="range", maxLines=limite)],
         options=dict(
             showTime=True,
+            showLevel=False,
             showLabels=False,
             wrapLogMessage=True,
             sortOrder="Descending",
             enableLogDetails=True,
+            dedupStrategy="none",
         ),
     )
+    v.y += alto
+
+
+def registro_rd():
+    v = Vista(
+        "registro-rd",
+        "Actividad de RustDesk y Nginx durante las últimas 72 h. El alias pertenece al origen observado, que puede ser un proxy compartido.",
+        ["seguridad", "nginx", "logs"],
+    )
+    v.d["links"].insert(2, enlace("08 · RustDesk y RD Panel", "homelab-rustdesk"))
+    v.d["time"] = {"from": "now-6h", "to": "now"}
+    variables = []
+    for nombre, etiqueta, indice in [
+        ("componente", "Componente", 1),
+        ("nivel", "Gravedad", 4),
+        ("categoria", "Categoría", 2),
+        ("resultado", "Resultado", 3),
+    ]:
+        valores = sorted({campos[indice] for campos in CATALOGO.values()})
+        variables.append(
+            dict(
+                type="custom",
+                name=nombre,
+                label=etiqueta,
+                query=",".join(valores),
+                multi=False,
+                includeAll=True,
+                allValue=".*",
+                current={"text": "Todos", "value": "$__all"},
+            )
+        )
+    for k, t in (("origen", "Origen"), ("buscar", "Buscar")):
+        variables.append(
+            dict(type="textbox", name=k, label=t, query="", current={"text": "", "value": ""})
+        )
+    v.d["templating"]["list"] = variables
+    expr = (
+        '{aplicacion="rustdesk",nivel=~"$nivel"} |= "$buscar"'
+        + PATRON
+        + ' | componente=~"$componente" | categoria=~"$categoria" | resultado=~"$resultado"'
+        ' | origen=~".*${origen:regex}.*" | mensaje!=""'
+    )
+
+    def total(criterio):
+        return (
+            "sum(count_over_time("
+            + expr
+            + criterio
+            + " | keep nivel [${__range_s}s])) or vector(0)"
+        )
+
+    ayuda = "Eventos del periodo y filtros elegidos. La retención es de 72 h. Cuando falta un lector, los recuentos pueden ser parciales."
+    v.indicadores(
+        ("Eventos", total(""), "short", ayuda),
+        ("Rechazos y límites", total(' | resultado=~"Rechazado|Limitado"'), "short", ayuda),
+        ("Administración", total(' | categoria="Administración"'), "short", ayuda),
+        ("Gravedad alta o crítica", total(' | nivel=~"alto|critico"'), "short", ayuda),
+    )
+    for p in v.d["panels"][1:]:
+        p["datasource"] = LOKI
+        for t in p["targets"]:
+            t.update(datasource=LOKI, queryType="instant")
+    lista(
+        v,
+        "Actividad · últimas 250 entradas",
+        expr + FORMATO,
+        15,
+        "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes. La búsqueda distingue mayúsculas. Se indica la hora del suceso o de la ronda para los resúmenes.",
+    )
+    return v
 
 
 def actividad(servicio, campos, ventana="5m"):
@@ -693,7 +773,7 @@ def seguridad():
     v = Vista(
         "seguridad",
         "Accesos, auditoría y señales de RustDesk. Los contadores son agregados.",
-        ["nginx", "logs"],
+        ["nginx", "registro-rd", "logs"],
     )
     v.d["links"].insert(2, enlace("08 · RustDesk y RD Panel", "homelab-rustdesk"))
     lectores = "rd_panel|rd_motor|rd_firewall|rd_admin"
@@ -764,7 +844,7 @@ def seguridad():
             "Descartes de nftables",
             [("Descartados", por_minuto("descartados"))],
             "suffix: paq/min",
-            "Media por minuto de los últimos cinco minutos. El descarte final del LXC incluye tráfico ajeno al escritorio remoto y no identifica su origen.",
+            "Media por minuto de los últimos cinco minutos. Incluye tráfico ajeno a RustDesk. En 08d se registra el cambio de nivel por ronda. Aviso desde 15 paq/min y el triple de la media durante dos rondas, alto desde 50 y crítico desde 200.",
         ),
     )
     v.bloque(
@@ -843,7 +923,18 @@ def seguridad():
     )
     for t in barras["targets"]:
         t.update(instant=True, range=False)
-    registro(v, "Eventos de RustDesk", "rd_.*")
+    v.fila("Eventos destacados · hasta 72 h")
+    lista(
+        v,
+        "RustDesk · últimos 25 eventos",
+        '{aplicacion="rustdesk",servicio=~"rd_.*"}'
+        + PATRON
+        + ' | mensaje!="" | nivel!="info" or categoria="Administración" or resultado="Recuperado"'
+        + FORMATO,
+        10,
+        "En 08d puedes filtrar la actividad completa, incluidos los accesos correctos y el relay. Los antiguos resúmenes se conservan en 14.",
+        limite=25,
+    )
     # Conservar los enlaces directos de la primera versión de 08b.
     original = {12: 14, 14: 17, 15: 18, 16: 19, 17: 20, 18: 12, 19: 21, 20: 15, 21: 16}
     for p in v.d["panels"]:
@@ -855,7 +946,7 @@ def nginx():
     v = Vista(
         "nginx",
         "Nginx del LXC de RustDesk · web y API. El tráfico nativo se muestra en 08b.",
-        ["seguridad", "logs"],
+        ["seguridad", "registro-rd", "logs"],
     )
     v.d["links"].insert(2, enlace("08 · RustDesk y RD Panel", "homelab-rustdesk"))
 
@@ -943,15 +1034,16 @@ def generar(carpeta):
         identidad,
         seguridad,
         nginx,
+        registro_rd,
         logs,
     ):
         vista = construir().d
-        (carpeta / (construir.__name__ + ".json")).write_text(
+        (carpeta / (vista["uid"].removeprefix("homelab-") + ".json")).write_text(
             json.dumps(vista, ensure_ascii=False, indent=2) + "\n"
         )
     for nombre, nuevos in [
         ("red", ["proxy", "vpn"]),
-        ("rustdesk", ["seguridad", "nginx", "logs"]),
+        ("rustdesk", ["seguridad", "nginx", "registro-rd", "logs"]),
     ]:
         path = carpeta / (nombre + ".json")
         if path.exists():

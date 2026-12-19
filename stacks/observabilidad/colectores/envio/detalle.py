@@ -1,0 +1,173 @@
+"""Normalización local de la auditoría. Sin texto original en el canal de entrega."""
+
+import datetime
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+
+from actividad import alias
+
+ADMIN = {
+    "user.create": "alta",
+    "user.delete": "baja",
+    "user.update": "editar",
+    "user.profile_update": "editar",
+    "user.password_reset": "reset",
+    "user.password_change": "clave",
+    "server.command": "comando",
+}
+MOTIVOS = {
+    "bad_credentials": "credenciales",
+    "unknown_user": "desconocido",
+    "rate_limited": "limite",
+}
+
+
+def auditoria(db, cursores, ahora):
+    """Solo el hijo de lectura abre SQLite. Los cursores son locales."""
+    filas = []
+    nuevos = {}
+    for tabla, campo, ip in (
+        ("login_events", "result, failure_reason", "ip"),
+        ("admin_audit", "action, NULL", "actor_ip"),
+    ):
+        fin = db.execute(f"SELECT coalesce(max(id),0) FROM {tabla}").fetchone()[0]
+        nuevos[tabla] = fin
+        anterior = cursores.get(tabla)
+        if anterior is None or fin < anterior:
+            # La primera ronda no reproduce acciones antiguas.
+            continue
+        items = db.execute(
+            f"SELECT created_at, {campo}, {ip} FROM {tabla} WHERE id>? AND id<=? ORDER BY id DESC LIMIT 97",
+            (anterior, fin),
+        ).fetchall()
+        if len(items) > 96:
+            filas.append([ahora, "rd_admin_recorte", ""])
+        for t, accion, motivo, addr in items[:96]:
+            if tabla == "login_events":
+                codigo = "login" if accion == "success" else MOTIVOS.get(motivo, "fallo")
+            else:
+                familia = (accion or "").split(".")[0]
+                codigo = ADMIN.get(
+                    accion,
+                    {
+                        "user_group": "grupo",
+                        "device": "equipo",
+                        "device_group": "equipo",
+                        "address_book": "agenda",
+                        "settings": "ajuste",
+                    }.get(familia, "admin"),
+                )
+            filas.append([t, codigo, addr])
+    return nuevos, filas
+
+
+def direccion(extremo):
+    return extremo.rsplit(":", 1)[0].strip("[]")
+
+
+def clasificar(texto):
+    # El panel puede registrar datos del cliente. El prefijo identifica al emisor
+    # y solo el nivel declarado del JSON decide si es una advertencia.
+    msg = texto.decode(errors="replace").lower()
+    if msg.startswith("[hbbs]"):
+        comp = "hbbs"
+    elif msg.startswith("[hbbr]"):
+        comp = "hbbr"
+    elif "{" in msg:
+        try:
+            nivel = json.loads(msg[msg.index("{") :]).get("level")
+        except (ValueError, AttributeError, RecursionError):
+            nivel = None
+        return "Panel", nivel or "", nivel in ("warn", "error", "fatal", "panic")
+    else:
+        comp = "hbbs" if "hbbs" in msg else "hbbr" if "hbbr" in msg else "Panel"
+    return comp, msg, bool(re.search(r"\b(warn|error|fatal|panic)\b", msg))
+
+
+class Detalle:
+    def __init__(self, base):
+        self.base = base
+        self.clave = (base / "origen.key").read_bytes()
+        if len(self.clave) != 32:
+            raise ValueError()
+        self.path = base / "detalle.json"
+        self.estado = json.loads(self.path.read_bytes()) if self.path.exists() else {}
+        self.filas = []
+        self.fin = int(time.time() * 1000)
+        self.recorte = False
+        self.relay = {
+            k: v for k, v in self.estado.get("relay", {}).items() if v[0] > self.fin - 86400000
+        }
+
+    def agregar(self, t, codigo, addr=""):
+        if type(t) != int or not self.fin - 400000 <= t <= int(time.time() * 1000) + 500:
+            self.recorte = True
+            return
+        if len(self.filas) >= 192:
+            self.recorte = True
+            return
+        self.filas.append([t, codigo, alias(self.clave, addr)])
+
+    def registros(self, datos):
+        self.estado["cursores"], filas = datos
+        for t, k, addr in filas:
+            self.agregar(t, k, addr)
+
+    def nginx(self, campos):
+        codigo = campos[2]
+        if codigo in ("401", "403", "429") or codigo.startswith("5"):
+            self.agregar(int(float(campos[0]) * 1000), "5xx" if codigo.startswith("5") else codigo)
+
+    def motor(self, linea, clasificacion=None):
+        marca, _, texto = linea.partition(b" ")
+        t = int(
+            datetime.datetime.fromisoformat(marca.decode().replace("Z", "+00:00")).timestamp()
+            * 1000
+        )
+        comp, msg, aviso = clasificacion or clasificar(texto)
+        if comp == "hbbr":
+            inicio = re.search(r"\brelayrequest (\S+) from (\S+)", msg)
+            cierre = re.search(r"\brelay of (\S+) closed", msg)
+            if inicio or cierre:
+                extremo = inicio[2] if inicio else cierre[1]
+                clave = hmac.new(
+                    self.clave, b"relay:" + extremo.encode(), hashlib.sha256
+                ).hexdigest()[:20]
+                if inicio:
+                    if "probe" not in inicio[1]:
+                        self.agregar(t, "inicio", direccion(extremo))
+                        self.relay[clave] = [t, alias(self.clave, direccion(extremo))]
+                elif self.relay.pop(clave, None):
+                    self.agregar(t, "fin", direccion(extremo))
+        if not aviso:
+            return
+        m = re.search(r"\bfrom (\S+)", msg)
+        addr = direccion(m[1]) if m else ""
+        if comp == "hbbs" and "must_login rejected" in msg:
+            codigo = "sin_token" if "no token" in msg else "requiere_login"
+        elif comp == "hbbs" and re.search(r"\b(register|registration)\b", msg):
+            codigo = "registro"
+        else:
+            codigo = comp + (
+                "_protocolo" if "protocol" in msg else "_warn" if "warn" in msg else "_error"
+            )
+        self.agregar(t, codigo, addr)
+
+    def cerrar(self, t):
+        # Priorizar el acceso y la administración frente a una ráfaga HTTP.
+        filas = sorted(self.filas, key=lambda x: (x[1] in ("401", "403", "429", "5xx"), -x[0]))
+        if len(filas) > 96 or self.recorte:
+            filas = filas[:95] + [[t * 1000, "rd_motor_recorte", "-"]]
+        actual = [t, sorted(filas)]
+        anterior = self.estado.get("anterior")
+        self.estado.update(anterior=actual, relay=dict(list(self.relay.items())[-256:]))
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.estado))
+        os.replace(tmp, self.path)
+        if anterior and t - 120 <= anterior[0] < t:
+            return [anterior, actual]
+        return [actual]

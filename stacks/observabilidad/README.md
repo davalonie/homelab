@@ -8,11 +8,11 @@ Grafana, Prometheus, Uptime Kuma, PVE Exporter, Alloy, Loki y el archivo energé
 
 [Ampliar el diagrama](docs/Arquitectura%20de%20observabilidad.png) · [Arquitectura general del homelab](../../README.md#arquitectura) · [Mapa de paneles](docs/arquitectura.md)
 
-El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 26 vistas activas. Desde **06 · Red** abre [06b · DNS](colectores/envio/README.md) para comparar consultas, bloqueos, caché y errores de Pi-hole.
+El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 27 vistas activas. Desde **06 · Red** abre [06b · DNS](colectores/envio/README.md) para comparar consultas, bloqueos, caché y errores de Pi-hole.
 
 Las flechas moradas siguen el flujo de los datos. Prometheus consulta periódicamente Node Exporter en Proxmox y Debian, cAdvisor en la VM, PVE Exporter y Uptime Kuma. Grafana consulta Prometheus y muestra también el informe histórico que el proceso diario genera a partir de los cierres de energía guardados en SQLite.
 
-El ámbar discontinuo refleja la planificación original del diagrama. [Proxy, VPN, aplicaciones, identidad y eventos](docs/servicios-activos.md) ya están activos. Desde **08** se abren **08b · Seguridad de RustDesk** y **08c · Nginx**. Un único Alloy lee eventos filtrados de Caddy, RustDesk y Nginx y los entrega a Loki. La integración de las copias y la lectura SMART del futuro HDD siguen pendientes.
+El ámbar discontinuo refleja la planificación original del diagrama. [Proxy, VPN, aplicaciones, identidad y eventos](docs/servicios-activos.md) ya están activos. Desde **08** se abren **08b · Seguridad de RustDesk**, **08c · Nginx** y **08d · Registro de actividad**. Un único Alloy lee eventos filtrados de Caddy, RustDesk y Nginx y los entrega a Loki. La integración de las copias y la lectura SMART del futuro HDD siguen pendientes.
 
 ## Centro de control
 

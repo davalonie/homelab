@@ -19,7 +19,16 @@ lector = puente.lector
 LIMITE = 16384
 BASE = Path("/var/lib/homelab-lotes")
 SOCKET = Path("/run/homelab-lotes/entrada.sock")
-DNS = ("total", "blocked", "cached", "forwarded", "unique_domains", "nxdomain", "servfail", "refused")
+DNS = (
+    "total",
+    "blocked",
+    "cached",
+    "forwarded",
+    "unique_domains",
+    "nxdomain",
+    "servfail",
+    "refused",
+)
 
 
 def version(claves):
@@ -103,9 +112,16 @@ def publicar(config, lote, ahora, base=BASE):
     seguridad = config.get("seguridad") and config["motor"] == "rustdesk"
     if seguridad and isinstance(lote, dict) and "seguridad" in lote:
         campos.add("seguridad")
+        if "actividad" in lote:
+            campos.add("actividad")
     if identidad and isinstance(lote, dict) and "identidad" in lote:
         campos.add("identidad")
-    if not isinstance(lote, dict) or set(lote) != campos or type(lote["v"]) is not int or lote["v"] != 1:
+    if (
+        not isinstance(lote, dict)
+        or set(lote) != campos
+        or type(lote["v"]) is not int
+        or lote["v"] != 1
+    ):
         raise ValueError()
     fecha = lote["t"]
     if type(fecha) is not int or not 0 <= ahora - fecha <= 40:
@@ -151,7 +167,12 @@ def publicar(config, lote, ahora, base=BASE):
             datos = dict.fromkeys(SEGURIDAD)
             texto += render(motor, datos, fecha)
         try:
-            eventos(base, datos, fecha, "rustdesk")
+            if "actividad" in lote:
+                import actividad
+
+                actividad.guardar(base, datos, fecha, lote["actividad"])
+            else:
+                eventos(base, datos, fecha, "rustdesk")
         except (OSError, ValueError):
             # La entrega de Docker y RD Panel es independiente del registro.
             print("Fallo al registrar eventos de RustDesk", file=sys.stderr)

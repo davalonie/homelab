@@ -1,0 +1,290 @@
+"""Contrato cerrado entre el emisor de RustDesk, el receptor y Grafana."""
+
+import ipaddress
+import hashlib
+import hmac
+import json
+import os
+import re
+from statistics import mean
+
+# servicio, componente, categoría, resultado, gravedad, mensaje fijo.
+CATALOGO = {}
+
+
+def grupo(servicio, componente, categoria, filas):
+    for codigo, resultado, nivel, mensaje in filas:
+        CATALOGO[codigo] = (servicio, componente, categoria, resultado, nivel, mensaje)
+
+
+grupo(
+    "rd_panel",
+    "Panel",
+    "Acceso",
+    [
+        ("login", "Correcto", "info", "Acceso correcto"),
+        ("credenciales", "Rechazado", "aviso", "Credenciales incorrectas"),
+        ("desconocido", "Rechazado", "aviso", "Usuario desconocido"),
+        ("fallo", "Rechazado", "aviso", "Inicio de sesión rechazado"),
+        ("limite", "Limitado", "aviso", "Límite de intentos alcanzado"),
+        ("token", "Rechazado", "aviso", "Solicitud de API rechazada"),
+    ],
+)
+grupo(
+    "rd_admin",
+    "Admin",
+    "Administración",
+    [
+        (k, "Registrado", nivel, msg)
+        for k, nivel, msg in [
+            ("alta", "info", "Usuario creado"),
+            ("baja", "aviso", "Usuario eliminado"),
+            ("editar", "info", "Usuario modificado"),
+            ("clave", "aviso", "Contraseña modificada"),
+            ("reset", "aviso", "Contraseña restablecida"),
+            ("ajuste", "info", "Configuración modificada"),
+            ("grupo", "info", "Cambio de grupo de usuarios"),
+            ("equipo", "info", "Cambio de dispositivos"),
+            ("agenda", "info", "Cambio en la agenda"),
+            ("comando", "info", "Comando de servidor"),
+            ("admin", "info", "Otra acción administrativa"),
+        ]
+    ],
+)
+grupo(
+    "rd_motor",
+    "hbbs",
+    "Conexión",
+    [
+        ("sin_token", "Rechazado", "aviso", "Conexión rechazada sin token de acceso"),
+        (
+            "requiere_login",
+            "Rechazado",
+            "aviso",
+            "Conexión rechazada por autenticación obligatoria",
+        ),
+        ("registro", "Rechazado", "aviso", "Error de registro del dispositivo"),
+    ],
+)
+grupo(
+    "rd_motor",
+    "hbbr",
+    "Relay",
+    [
+        ("inicio", "Inicio", "info", "Inicio de sesión de relay"),
+        ("fin", "Fin", "info", "Fin de sesión de relay"),
+    ],
+)
+for c in ("hbbs", "hbbr", "Panel"):
+    grupo(
+        "rd_motor",
+        c,
+        "Servicio",
+        [
+            (c + "_warn", "Aviso", "aviso", "Advertencia del servicio"),
+            (c + "_error", "Fallo", "error", "Error del servicio"),
+            (c + "_protocolo", "Fallo", "error", "Error de protocolo"),
+        ],
+    )
+grupo(
+    "rd_panel",
+    "Panel",
+    "Auditoría",
+    [
+        ("conexiones", "Registrado", "info", "Actividad de conexiones"),
+        ("transferencias", "Registrado", "info", "Actividad de transferencias"),
+        ("alarmas", "Aviso", "aviso", "Alarma recibida"),
+        ("rechazadas", "Rechazado", "aviso", "Auditoría rechazada"),
+        ("errores", "Fallo", "error", "Error de auditoría"),
+    ],
+)
+grupo(
+    "nginx",
+    "Nginx",
+    "HTTP",
+    [
+        ("401", "Rechazado", "aviso", "HTTP 401 · autenticación requerida"),
+        ("403", "Rechazado", "aviso", "HTTP 403 · acceso denegado"),
+        ("429", "Limitado", "aviso", "HTTP 429 · límite de peticiones"),
+        ("5xx", "Fallo", "error", "HTTP 5xx · error de servidor"),
+        ("ausentes", "Aviso", "aviso", "Ráfaga de respuestas HTTP 404"),
+    ],
+)
+grupo(
+    "rd_firewall",
+    "Firewall",
+    "Tráfico",
+    [
+        ("aviso", "Anomalía", "aviso", "Descartes por encima del nivel habitual"),
+        ("alto", "Anomalía", "alto", "Tasa alta de descartes"),
+        ("critico", "Anomalía", "critico", "Tasa crítica de descartes"),
+        ("normal", "Recuperado", "info", "Descartes dentro del nivel habitual"),
+    ],
+)
+LECTORES = {
+    "rd_motor": "Docker",
+    "rd_panel": "Panel",
+    "rd_admin": "Admin",
+    "nginx": "Nginx",
+    "rd_firewall": "Firewall",
+}
+for servicio, componente in LECTORES.items():
+    grupo(
+        servicio,
+        componente,
+        "Recogida",
+        [
+            (servicio + "_caida", "Fallo", "error", "Fallo de lectura"),
+            (servicio + "_vuelta", "Recuperado", "info", "Lectura recuperada"),
+            (servicio + "_recorte", "Aviso", "aviso", "Registro parcial por límite de lectura"),
+        ],
+    )
+
+
+def alias(clave, origen):
+    """Solo la IP que observó el servicio, sin puertos, usuarios ni cabeceras."""
+    try:
+        ip = ipaddress.ip_address(origen.strip("[]").split("%")[0])
+    except (ValueError, AttributeError):
+        return "-"
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return "o-" + hmac.new(clave, ip.packed, hashlib.sha256).hexdigest()[:12]
+
+
+def validar(eventos, fecha):
+    if not isinstance(eventos, list) or len(eventos) > 96:
+        raise ValueError()
+    for fila in eventos:
+        if not isinstance(fila, list) or len(fila) != 3:
+            raise ValueError()
+        t, codigo, origen = fila
+        if (
+            type(t) != int
+            or not (fecha - 540) * 1000 <= t < (fecha + 1) * 1000
+            or not isinstance(codigo, str)
+            or codigo not in CATALOGO
+            or not isinstance(origen, str)
+            or not re.fullmatch(r"-|o-[0-9a-f]{12}", origen)
+        ):
+            raise ValueError()
+
+
+def incidente(estado, anterior, actual, segundos):
+    """Una transición por cambio. Congelar la referencia durante un incidente."""
+    if anterior is None or actual is None or actual < anterior or not 45 <= segundos <= 90:
+        estado.pop("racha", None)
+        estado.pop("normal", None)
+        return
+    tasa = (actual - anterior) * 60 / segundos
+    historia = estado.setdefault("tasas", [])
+    limite = max(15, 3 * mean(historia)) if historia else 15
+    estado["racha"] = estado.get("racha", 0) + 1 if tasa >= limite else 0
+    previo = estado.get("nivel")
+    nivel = None
+    if tasa >= 200:
+        nivel = "critico"
+    elif tasa >= 50:
+        nivel = "alto"
+    elif tasa >= limite and (estado["racha"] >= 2 or previo):
+        nivel = "aviso"
+    if tasa >= min(limite, 50):
+        estado["normal"] = 0
+    elif previo:
+        estado["normal"] = estado.get("normal", 0) + 1
+        if estado["normal"] >= 5:
+            nivel = "normal"
+    else:
+        historia.append(tasa)
+        del historia[:-60]
+    if nivel and nivel != previo:
+        estado["nivel"] = None if nivel == "normal" else nivel
+        return nivel, round(tasa)
+
+
+def transiciones(estado, datos, fecha):
+    antes = estado.get("datos", {})
+    for k, fila in datos.items():
+        previa = antes.get(k)
+        if fila is None:
+            if k not in antes or previa is not None:
+                yield k + "_caida", 0
+        elif previa is None:
+            if k in antes:
+                yield k + "_vuelta", 0
+        else:
+            if fila.get("truncado", 0) > previa.get("truncado", 0):
+                yield k + "_recorte", 0
+            if k == "rd_panel":
+                for campo in (
+                    "conexiones",
+                    "transferencias",
+                    "alarmas",
+                    "rechazadas",
+                    "errores",
+                    "tokens_fallidos",
+                    "limitados",
+                ):
+                    delta = fila[campo] - previa[campo]
+                    if delta > 0:
+                        yield (
+                            {"tokens_fallidos": "token", "limitados": "limite"}.get(campo, campo),
+                            delta,
+                        )
+            if k == "nginx":
+                delta = fila["ausente"] - previa["ausente"]
+                if delta >= 10:
+                    yield "ausentes", delta
+    cambio = incidente(
+        estado,
+        (antes.get("rd_firewall") or {}).get("descartados"),
+        (datos.get("rd_firewall") or {}).get("descartados"),
+        fecha - estado.get("t", fecha),
+    )
+    if cambio:
+        yield cambio
+    estado.update(datos=datos, t=fecha)
+
+
+def linea(t, codigo, origen, indice, cifra=0):
+    servicio, comp, categoria, resultado, nivel, msg = CATALOGO[codigo]
+    if categoria == "Tráfico":
+        msg += f" · {cifra} paq/min"
+    elif cifra:
+        msg += f" · {cifra} en la ronda"
+    return (
+        f"{t} {servicio} {nivel} {comp} · {categoria} · {resultado} · {origen} · {indice} · {msg}\n"
+    )
+
+
+def guardar(base, datos, fecha, lotes):
+    carpeta = base / "eventos"
+    if not carpeta.is_dir():
+        return
+    path = base / "estado/actividad.json"
+    estado = json.loads(path.read_bytes()) if path.exists() else {}
+    lineas = []
+    if not isinstance(lotes, list) or len(lotes) > 2:
+        raise ValueError()
+    for envio in lotes:
+        if not isinstance(envio, list) or len(envio) != 2:
+            raise ValueError()
+        marca, eventos = envio
+        if type(marca) != int or not fecha - 120 <= marca <= fecha:
+            raise ValueError()
+        if marca <= estado.get("marca", 0):
+            continue
+        validar(eventos, fecha)
+        lineas.extend(linea(t, k, o, i) for i, (t, k, o) in enumerate(eventos))
+        estado["marca"] = marca
+    for i, (k, n) in enumerate(transiciones(estado, datos, fecha)):
+        lineas.append(linea(fecha * 1000, k, "-", i + 100, n))
+    if lineas:
+        f = carpeta / "actividad.log"
+        if f.exists() and f.stat().st_size >= 524288:
+            os.replace(f, carpeta / "actividad.anterior")
+        with f.open("a", encoding="utf-8") as salida:
+            os.fchmod(salida.fileno(), 0o640)
+            salida.writelines(sorted(lineas))
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(estado))
+    tmp.replace(path)

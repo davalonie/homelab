@@ -54,7 +54,7 @@ Ejemplos de estructura del receptor y de los dos ficheros independientes de los 
 Añadir el campo `servicio` de la tabla al objeto del emisor **y** al registro de su huella en el receptor. Cada origen necesita su propio par de claves. Usar alias de motor distintos y reservar los nombres `mssql`, `rdpanel` y `pihole` para los ficheros específicos. Instalar junto a `puente.py` los módulos siguientes.
 
 - En el centro, `rdpanel.py` y `sql_canal.py` para validar y representar las respuestas.
-- En RustDesk, `rdpanel.py`. La lectura se hace dentro del único servicio Compose de panel, mediante loopback. Solo se aceptan los nueve valores agregados de la lista permitida.
+- En RustDesk, `rdpanel.py`. La lectura se hace dentro del único servicio Compose de panel, mediante loopback. El contrato de métricas de RD Panel mantiene los nueve valores agregados. La opción de [seguridad y actividad](../../docs/servicios-activos.md#rustdesk-y-nginx) añade el envío de eventos filtrados en la misma ronda.
 - En SQL Server, `sql_local.py` y `sql_canal.py`. Se reutilizan el [lector restringido](../sql.md) y sus procedimientos firmados. La credencial permanece en el LXC de SQL. Verificar los dos grupos de valores antes de incluirlos en el lote.
 
 Un fallo de lectura de la aplicación permite enviar Docker y viceversa. El receptor rechaza un lote mal formado antes de actualizar la instantánea. Cada fichero se sustituye de forma atómica. SQL conserva las 15 series anteriores. El nuevo nombre de las once señales de RD Panel empieza por `homelab_docker_rdpanel_`. Se aprovecha el filtro privado existente. Con el inventario verificado, el canal pasa de 204 a 215 muestras de 256. Las once señales antiguas dejan de entrar por el agente del host.

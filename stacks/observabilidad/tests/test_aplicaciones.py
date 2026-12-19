@@ -298,8 +298,8 @@ class Aplicaciones(unittest.TestCase):
         for _ in range(2):
             vistas.generar(self.base)
         self.assertEqual(len(json.loads((self.base / "red.json").read_text())["links"]), 2)
-        self.assertEqual(len(list(self.base.glob("*.json"))), 12)
-        self.assertEqual(len(json.loads((self.base / "rustdesk.json").read_text())["links"]), 3)
+        self.assertEqual(len(list(self.base.glob("*.json"))), 13)
+        self.assertEqual(len(json.loads((self.base / "rustdesk.json").read_text())["links"]), 4)
         self.assertEqual(
             vistas.logs().d["templating"]["list"][0]["query"].split(","),
             ["caddy"] + ["http_" + k for k in a.PROXY] + list(a.SEGURIDAD),
