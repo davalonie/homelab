@@ -1,6 +1,8 @@
 """Genera las vistas opcionales sobre las métricas acotadas del canal apps-local."""
 
 import json
+import os
+import re
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -700,7 +702,7 @@ def lista(v, titulo, expr, alto, ayuda, limite=250):
     v.y += alto
 
 
-def registro_rd():
+def registro_rd(investigar=False, panel=None):
     v = Vista(
         "registro-rd",
         "Actividad de RustDesk y Nginx durante las últimas 72 h. El alias pertenece al origen observado, que puede ser un proxy compartido.",
@@ -732,12 +734,63 @@ def registro_rd():
         variables.append(
             dict(type="textbox", name=k, label=t, query="", current={"text": "", "value": ""})
         )
+    if investigar:
+        variables[-2]["label"] = "IP o alias"
+        variables.append(
+            dict(
+                type="textbox",
+                name="pais",
+                label="País",
+                query="",
+                current={"text": "", "value": ""},
+            )
+        )
+        if panel:
+            if not re.fullmatch(r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?", panel):
+                raise ValueError("Se requiere el origen HTTPS de RD Panel")
+            for tab, titulo in [
+                ("logins", "Usuarios · RD Panel"),
+                ("admin", "Acciones · RD Panel"),
+            ]:
+                v.d["links"].append(
+                    dict(
+                        type="link",
+                        title=titulo,
+                        url=panel + "/audit?tab=" + tab,
+                        targetBlank=True,
+                        includeVars=False,
+                        keepTime=False,
+                        icon="external link",
+                    )
+                )
+        v.d["description"] = (
+            "Actividad de las últimas 72 h. IP observada y país estimado por IPtoASN. El origen puede ser un proxy compartido. La auditoría de usuarios requiere permisos de administración en RD Panel."
+        )
     v.d["templating"]["list"] = variables
+    fuente = "rd_detalle" if investigar else "rustdesk"
+    patron = PATRON
+    formato = FORMATO
+    filtro = ' | origen=~`.*${origen:regex}.*`'
+    if investigar:
+        patron = PATRON[:-1] + ' | ip=<ip> pais=<pais> motivo=<motivo>"'
+        filtro = (
+            ' | (origen=~`.*${origen:regex}.*` or ip=~`.*${origen:regex}.*`)'
+            ' | pais=~`(?i).*${pais:regex}.*`'
+        )
+        formato = (
+            " | line_format `"
+            + GRAVEDAD
+            + ' · {{.componente}} · {{.mensaje}}{{if ne .ip "-"}} · {{.ip}}{{if ne .pais "-"}} ({{.pais}}){{end}}{{end}}'
+            + '{{if ne .origen "-"}} · {{.origen}}{{end}}`'
+        )
     expr = (
-        '{aplicacion="rustdesk",nivel=~"$nivel"} |= "$buscar"'
-        + PATRON
+        '{aplicacion="'
+        + fuente
+        + '",nivel=~"$nivel"} |= "$buscar"'
+        + patron
         + ' | componente=~"$componente" | categoria=~"$categoria" | resultado=~"$resultado"'
-        ' | origen=~".*${origen:regex}.*" | mensaje!=""'
+        + filtro
+        + ' | mensaje!=""'
     )
 
     def total(criterio):
@@ -762,9 +815,11 @@ def registro_rd():
     lista(
         v,
         "Actividad · últimas 250 entradas",
-        expr + FORMATO,
+        expr + formato,
         15,
-        "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes. La búsqueda distingue mayúsculas. Se indica la hora del suceso o de la ronda para los resúmenes.",
+        "Despliega una línea para consultar motivo, resultado y origen. País aproximado según IPtoASN (código de dos letras). LOCAL identifica una dirección privada. La IP puede ser compartida. Los usuarios se consultan en RD Panel."
+        if investigar
+        else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes. La búsqueda distingue mayúsculas. Se indica la hora del suceso o de la ronda para los resúmenes.",
     )
     return v
 
@@ -1052,7 +1107,12 @@ def generar(carpeta):
         registro_rd,
         logs,
     ):
-        vista = construir().d
+        if construir is registro_rd:
+            vista = registro_rd(
+                os.environ.get("RD_INVESTIGAR") == "1", os.environ.get("RD_PANEL_URL")
+            ).d
+        else:
+            vista = construir().d
         (carpeta / (vista["uid"].removeprefix("homelab-") + ".json")).write_text(
             json.dumps(vista, ensure_ascii=False, indent=2) + "\n"
         )

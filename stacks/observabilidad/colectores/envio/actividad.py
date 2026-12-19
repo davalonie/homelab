@@ -141,13 +141,19 @@ for servicio, componente in LECTORES.items():
     )
 
 
-def alias(clave, origen):
-    """Solo la IP que observó el servicio, sin puertos, usuarios ni cabeceras."""
+def direccion_ip(origen):
+    """Normaliza la dirección sin zona, puerto ni cabeceras reenviadas."""
     try:
         ip = ipaddress.ip_address(origen.strip("[]").split("%")[0])
     except (ValueError, AttributeError):
+        return None
+    return getattr(ip, "ipv4_mapped", None) or ip
+
+
+def alias(clave, origen):
+    ip = direccion_ip(origen)
+    if ip is None:
         return "-"
-    ip = getattr(ip, "ipv4_mapped", None) or ip
     return "o-" + hmac.new(clave, ip.packed, hashlib.sha256).hexdigest()[:12]
 
 
@@ -155,9 +161,13 @@ def validar(eventos, fecha):
     if not isinstance(eventos, list) or len(eventos) > 96:
         raise ValueError()
     for fila in eventos:
-        if not isinstance(fila, list) or len(fila) != 3:
+        if not isinstance(fila, list) or len(fila) not in (3, 4):
             raise ValueError()
-        t, codigo, origen = fila
+        t, codigo, origen = fila[:3]
+        if len(fila) == 4:
+            ip = direccion_ip(fila[3])
+            if ip is None or str(ip) != fila[3] or origen == "-":
+                raise ValueError()
         if (
             type(t) != int
             or not (fecha - 540) * 1000 <= t < (fecha + 1) * 1000
@@ -256,6 +266,44 @@ def linea(t, codigo, origen, indice, cifra=0):
     )
 
 
+# Campos recuperados de los motivos de rechazo. Nada de texto libre del cliente.
+MOTIVO = {
+    "sin_token": "MUST_LOGIN_no_token",
+    "requiere_login": "MUST_LOGIN",
+    "credenciales": "bad_credentials",
+    "desconocido": "unknown_user",
+    "limite": "rate_limited",
+    "login": "success",
+    "alta": "user.create",
+    "baja": "user.delete",
+    "reset": "user.password_reset",
+    "clave": "user.password_change",
+}
+
+
+def ampliar(resumen, codigo, addr, indice):
+    from paises import pais
+
+    motivo = MOTIVO.get(codigo, codigo)
+    return f"{resumen.rstrip()} | ip={addr} pais={pais(indice, addr)} motivo={motivo}\n"
+
+
+def escribir_detalle(carpeta, lineas, fecha):
+    # Limitar también la permanencia en tránsito cuando hay poco tráfico.
+    actual = carpeta / "investigacion.log"
+    anterior = carpeta / "investigacion.anterior"
+    if anterior.exists() and fecha - anterior.stat().st_mtime >= 3600:
+        anterior.unlink()
+    if actual.exists():
+        stat = actual.stat()
+        if stat.st_size >= 524288 or fecha // 3600 != int(stat.st_mtime) // 3600:
+            os.replace(actual, anterior)
+    if lineas:
+        with actual.open("a", encoding="utf-8") as salida:
+            os.fchmod(salida.fileno(), 0o640)
+            salida.writelines(sorted(lineas))
+
+
 def guardar(base, datos, fecha, lotes):
     carpeta = base / "eventos"
     if not carpeta.is_dir():
@@ -263,6 +311,9 @@ def guardar(base, datos, fecha, lotes):
     path = base / "estado/actividad.json"
     estado = json.loads(path.read_bytes()) if path.exists() else {}
     lineas = []
+    investigar = (base / "investigar").is_file()
+    detalle = []
+    indice = base / "paises.bin"
     if not isinstance(lotes, list) or len(lotes) > 2:
         raise ValueError()
     for envio in lotes:
@@ -274,10 +325,18 @@ def guardar(base, datos, fecha, lotes):
         if marca <= estado.get("marca", 0):
             continue
         validar(eventos, fecha)
-        lineas.extend(linea(t, k, o, i) for i, (t, k, o) in enumerate(eventos))
+        for i, fila in enumerate(eventos):
+            t, k, o = fila[:3]
+            resumen = linea(t, k, o, i)
+            lineas.append(resumen)
+            if investigar:
+                detalle.append(ampliar(resumen, k, fila[3] if len(fila) == 4 else "-", indice))
         estado["marca"] = marca
     for i, (k, n) in enumerate(transiciones(estado, datos, fecha)):
-        lineas.append(linea(fecha * 1000, k, "-", i + 100, n))
+        resumen = linea(fecha * 1000, k, "-", i + 100, n)
+        lineas.append(resumen)
+        if investigar:
+            detalle.append(ampliar(resumen, k, "-", indice))
     if lineas:
         f = carpeta / "actividad.log"
         if f.exists() and f.stat().st_size >= 524288:
@@ -285,6 +344,7 @@ def guardar(base, datos, fecha, lotes):
         with f.open("a", encoding="utf-8") as salida:
             os.fchmod(salida.fileno(), 0o640)
             salida.writelines(sorted(lineas))
+    escribir_detalle(carpeta, detalle, fecha)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(estado))
     tmp.replace(path)

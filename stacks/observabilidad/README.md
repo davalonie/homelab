@@ -12,7 +12,7 @@ El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docke
 
 Las flechas moradas siguen el flujo de los datos. Prometheus consulta periódicamente Node Exporter en Proxmox y Debian, cAdvisor en la VM, PVE Exporter y Uptime Kuma. Grafana consulta Prometheus y muestra también el informe histórico que el proceso diario genera a partir de los cierres de energía guardados en SQLite.
 
-El ámbar discontinuo refleja la planificación original del diagrama. [Proxy, VPN, aplicaciones, identidad y eventos](docs/servicios-activos.md) ya están activos. Desde **08** se abren **08b · Seguridad de RustDesk**, **08c · Nginx** y **08d · Registro de actividad**. Un único Alloy lee eventos filtrados de Caddy, RustDesk y Nginx y los entrega a Loki. La integración de las copias y la lectura SMART del futuro HDD siguen pendientes.
+El ámbar discontinuo refleja la planificación original del diagrama. [Proxy, VPN, aplicaciones, identidad y eventos](docs/servicios-activos.md) ya están activos. Desde **08** se abren **08b · Seguridad de RustDesk**, **08c · Nginx** y **08d · Registro de actividad**. [La investigación en 08d](docs/servicios-activos.md#detalle-opcional-con-ip-y-país) permite filtrar por IP, alias y país y abrir la auditoría de RD Panel. Un único Alloy lee eventos filtrados de Caddy, RustDesk y Nginx y los entrega a Loki. La integración de las copias y la lectura SMART del futuro HDD siguen pendientes.
 
 ## Centro de control
 

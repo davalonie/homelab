@@ -292,6 +292,31 @@ class Aplicaciones(unittest.TestCase):
                 [10, 10, 20],
             )
 
+    def test_investigacion(self):
+        v = vistas.registro_rd(True, "https://panel.example").d
+        self.assertEqual(
+            [x["url"] for x in v["links"][-2:]],
+            ["https://panel.example/audit?tab=logins", "https://panel.example/audit?tab=admin"],
+        )
+        self.assertTrue(all(not x["includeVars"] for x in v["links"][-2:]))
+        self.assertEqual(v["templating"]["list"][-1]["name"], "pais")
+        for panel in v["panels"][1:]:
+            expr = panel["targets"][0]["expr"]
+            for texto in (
+                'aplicacion="rd_detalle"',
+                "ip=<ip>",
+                "pais=<pais>",
+                "motivo=<motivo>",
+                "${origen:regex}",
+                "${pais:regex}",
+            ):
+                self.assertIn(texto, expr)
+            if panel["type"] == "stat":
+                self.assertIn("keep nivel", expr)
+        with self.assertRaises(ValueError):
+            vistas.registro_rd(True, "https://panel.example/privado")
+        self.assertNotIn("rd_detalle", str(vistas.registro_rd().d))
+
     def test_gravedad_solo_en_el_registro(self):
         for generar in (vistas.seguridad, vistas.nginx, vistas.registro_rd, vistas.logs):
             vista = generar().d

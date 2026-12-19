@@ -39,9 +39,37 @@ En 08b, 08c, 08d y 14, Grafana muestra **INFO** en azul, **AVISO** en naranja y 
 Seleccionar un intervalo de hasta 72 h y filtrar por componente, gravedad, categoría, resultado, alias de origen o texto. La vista abre seis horas por defecto. Los contadores cubren todo el periodo seleccionado y la lista muestra las últimas 250 entradas. Para investigar un intento sin iniciar sesión, elegir **hbbs** y **Rechazado**. Una denegación sin token solo se clasifica así cuando el motor indica ese motivo. Los fallos de credenciales del panel tienen su propia categoría de acceso.
 
 - [El emisor](../colectores/envio/detalle.py) lee las nuevas filas de acceso y administración mediante cursores locales. El primer ciclo establece el punto de partida. Las horas de RD Panel, Docker y Nginx se conservan en milisegundos. El relay registra inicios y cierres emparejados, excluidas las sondas reconocidas. El registro de relay no cubre las conexiones directas.
-- El alias de origen se calcula localmente mediante HMAC de la dirección observada con una clave privada. Se conserva en el texto y se extrae durante la consulta. Un proxy puede agrupar clientes. Cuando falta la dirección, se omite el alias. El registro numérico de Nginx carece de direcciones. El receptor solo acepta el [catálogo de eventos](../colectores/envio/actividad.py), horas y alias válidos. Quedan fuera los mensajes originales, usuarios, direcciones, tokens, destinos y rutas.
+- El alias de origen se calcula localmente mediante HMAC de la dirección observada con una clave privada. Se conserva en el texto y se extrae durante la consulta. Un proxy puede agrupar clientes. Cuando falta la dirección, se omite el alias. Por defecto, el registro numérico de Nginx y el flujo de actividad solo transmiten cifras, códigos del [catálogo de eventos](../colectores/envio/actividad.py), horas y alias válidos. El detalle opcional añade la dirección observada. Se excluyen los mensajes originales, usuarios, tokens, destinos y rutas.
 - Cada ronda admite hasta 96 eventos individuales, con aviso de recorte si faltan entradas. El emisor puede repetir la ronda previa dentro del límite de 16 KiB. El receptor recuerda la última marca procesada. Una interrupción prolongada puede producir huecos. Los cambios de contadores de auditoría, rechazos de API y ráfagas HTTP se fechan en la ronda. Nginx conserva cada 401, 403, 429 y 5xx y agrupa los 404 a partir de diez por ronda. Caddy registra incrementos de 4xx a partir de diez por ronda y cada ronda con errores o 5xx.
 - Los descartes se normalizan a paquetes por minuto entre lecturas consecutivas de 45 a 90 segundos. Se usa la media de hasta 60 rondas normales y se congela durante un incidente. El aviso exige al menos 15 paquetes/min y tres veces la media en dos rondas consecutivas. El nivel alto comienza con 50 y el crítico con 200 en una sola ronda. Se registra cada cambio de nivel y la recuperación tras cinco rondas normales consecutivas. Un reinicio o un hueco rompe la racha. Estos límites afectan al registro. Las gráficas y reglas de Prometheus conservan todos los contadores.
+
+### Detalle opcional con IP y país
+
+En el despliegue privado, **08d** consulta el flujo `rd_detalle` de Loki. Despliega la entrada para ver el código de motivo, la categoría y el resultado. Puedes combinar **IP o alias** con **País** y **Buscar**. Por ejemplo, `MUST_LOGIN_no_token` identifica un rechazo explícito de hbbs por ausencia de token. Una sola entrada se muestra aunque no dispare ninguna alerta. Por sí sola no identifica un escaneo. Los contadores se refieren a eventos. Nginx y el panel pueden registrar la misma petición.
+
+- El dato es la IP observada por cada servicio. Una VPN, un proxy o una NAT pueden agrupar a varios usuarios. La anotación «IP correlacionada con Nginx» indica una coincidencia histórica por segundo, operación y respuesta. El alias histórico sigue siendo el del origen que vio el servicio. Los resúmenes sin dirección no reciben una IP inventada.
+- **Usuarios · RD Panel** y **Acciones · RD Panel** abren la auditoría bajo sus permisos administrativos. Busca por la hora del suceso. El nombre del usuario permanece allí. Los enlaces no pasan filtros de Grafana.
+- [IPtoASN](https://iptoasn.com/) aporta el país aproximado de la red. El receptor consulta un índice local IPv4 e IPv6 sin enviar direcciones a terceros. `LOCAL` identifica direcciones privadas y `-` un dato ausente. El índice se actualiza manualmente y los cambios solo afectan a eventos posteriores.
+- El flujo habitual `rustdesk` continúa con alias en 08b, 08c y 14. Las IP del detalle se extraen al consultar y nunca se usan como etiquetas de ingesta ni de Prometheus. La retención configurada en Loki es de 72 h. Los registros locales de Nginx y RD Panel tienen sus propias políticas. Evita compartir capturas o enlaces con filtros sensibles.
+- **Control de acceso.** Activa el detalle solo si todas las personas con acceso a Loki están autorizadas a consultar IP. Revisa los [permisos de la fuente](https://grafana.com/docs/grafana/latest/administration/data-source-management/) antes de añadir usuarios. Ocultar 08d no restringe las consultas a Loki.
+
+#### Activación y mantenimiento
+
+1. Prepara la [confianza en los proxies de RD Panel](../../rustdesk/rdpanel/README.md#ip-de-origen-en-la-auditoría). Para añadir IP a las respuestas 401, 403, 429 y 5xx de Nginx usa [la variante de investigación](../colectores/envio/nginx-investigacion.conf) en lugar del registro numérico habitual. Comprueba permisos y rotación. Ejecuta `nginx -t` antes de recargar. El lector actualizado admite ambos formatos.
+2. En un directorio privado, descarga las tablas y genera el índice desde la carpeta de observabilidad. Repite al actualizar. La preparación valida el formato y el orden de los rangos antes de sustituir el fichero.
+
+```bash
+umask 077
+priv=${DIRECTORIO_PRIVADO:?}
+for v in 4 6; do
+  curl -fsS "https://iptoasn.com/data/ip2country-v$v.tsv.gz" -o "$priv/v$v.gz" || exit 1
+done
+python3 -B colectores/envio/paises.py "$priv/v4.gz" "$priv/v6.gz" "$priv/paises.bin"
+```
+
+3. Instala `paises.py` junto a `actividad.py` en el receptor. Instala el índice como `/var/lib/homelab-lotes/paises.bin` con modo 0600 para el usuario del receptor. Actualiza el receptor y Alloy antes del emisor. Activa los ficheros de marca vacíos `/var/lib/homelab-lotes/investigar` en el centro y `/var/lib/homelab-seguridad/investigar` en RustDesk. Restringe a root la modificación de las marcas. El fichero de tránsito `investigacion.log` rota al cambiar la hora o alcanzar 512 KiB, con una copia anterior. El emisor conserva la última ronda para reintentar el envío. Si falta espacio en el lote se descarta primero la repetición y después el campo IP.
+4. Genera en privado con `RD_INVESTIGAR=1 RD_PANEL_URL=https://panel.example python3 -B colectores/vistas_servicios.py "$DIRECTORIO_PRIVADO"`. Sustituye el origen HTTPS de ejemplo o deja fuera la variable de los enlaces. Publica solo `registro-rd.json`. Comprueba los recuentos, los filtros y el siguiente acceso real. La variante sin marcas y sin variables mantiene el flujo con alias.
+5. Para volver al flujo habitual, restaura la vista previa y el registro numérico simple, retira primero la marca del emisor y después la del receptor. Comprueba dos rondas y los alias. El detalle ya ingerido queda sujeto a la retención de Loki.
 
 ### Instalación
 

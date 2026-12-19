@@ -137,6 +137,10 @@ def preparar(config):
             lote["actividad"] = lotes_eventos
             if len(json.dumps(lote, separators=(",", ":")).encode()) > lotes.LIMITE:
                 lote["actividad"] = lotes_eventos[-1:]
+            # Con IPv6 o un inventario grande se recorta únicamente el detalle.
+            if len(json.dumps(lote, separators=(",", ":")).encode()) > lotes.LIMITE:
+                marca, filas = lote["actividad"][-1]
+                lote["actividad"] = [[marca, [f[:3] for f in filas]]]
     elif "servicio" in config:
         lote["servicio"] = lectura(servicio, config["servicio"])
     if config.get("identidad"):

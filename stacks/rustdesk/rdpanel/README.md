@@ -10,6 +10,12 @@ El [proyecto Compose](compose.yaml) reúne el panel, la API, el servidor de ID y
 4. Prepara `data/` con permisos de escritura para el usuario configurado en Compose. La plantilla usa `RDPANEL_HBBS_AUTHZ_FAIL_CLOSED=true`. Revisa esta opción antes de actualizar una instalación existente.
 5. Ejecuta `docker compose config --quiet`, `docker compose up -d` y `docker compose ps`. Comprueba la identidad del servidor antes de distribuir su clave pública.
 
+## IP de origen en la auditoría
+
+Por defecto el panel solo confía en la IPv4 de Caddy. Si también recibe peticiones de Nginx, indica en `NGINX_IP` exclusivamente la IPv4 de ese salto vista por RD Panel. Verifica antes que Nginx sustituye la cabecera recibida mediante `proxy_set_header X-Forwarded-For $remote_addr;` y que ningún cliente puede presentarse al panel desde esa dirección. No confíes en una subred entera. En un proxy local esta IP puede coincidir con `BIND_IP`. Confírmalo en la auditoría antes de configurarlo.
+
+Tras el siguiente acceso legítimo, compara la hora y dirección en Nginx y en la auditoría. El cambio no reescribe los registros anteriores. La [investigación de actividad en Grafana](../../observabilidad/docs/servicios-activos.md#cómo-investigar-en-08d) es opcional.
+
 ## Comprobaciones y recuperación
 
 El endpoint `GET /healthz` permite comprobar el estado de la aplicación y su base de datos. Para [monitorizarlo](../../observabilidad/README.md#disponibilidad-con-kuma), limita el acceso a la ruta y los orígenes necesarios. Verifica una conexión de cliente por separado.

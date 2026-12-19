@@ -8,7 +8,7 @@ import os
 import re
 import time
 
-from actividad import alias
+from actividad import alias, direccion_ip
 
 ADMIN = {
     "user.create": "alta",
@@ -91,6 +91,7 @@ def clasificar(texto):
 class Detalle:
     def __init__(self, base):
         self.base = base
+        self.investigar = (base / "investigar").is_file()
         self.clave = (base / "origen.key").read_bytes()
         if len(self.clave) != 32:
             raise ValueError()
@@ -110,7 +111,11 @@ class Detalle:
         if len(self.filas) >= 192:
             self.recorte = True
             return
-        self.filas.append([t, codigo, alias(self.clave, addr)])
+        fila = [t, codigo, alias(self.clave, addr)]
+        ip = direccion_ip(addr)
+        if self.investigar and ip is not None:
+            fila.append(str(ip))
+        self.filas.append(fila)
 
     def registros(self, datos):
         self.estado["cursores"], filas = datos
@@ -120,7 +125,11 @@ class Detalle:
     def nginx(self, campos):
         codigo = campos[2]
         if codigo in ("401", "403", "429") or codigo.startswith("5"):
-            self.agregar(int(float(campos[0]) * 1000), "5xx" if codigo.startswith("5") else codigo)
+            self.agregar(
+                int(float(campos[0]) * 1000),
+                "5xx" if codigo.startswith("5") else codigo,
+                campos[7] if len(campos) == 8 else "",
+            )
 
     def motor(self, linea, clasificacion=None):
         marca, _, texto = linea.partition(b" ")
@@ -169,5 +178,7 @@ class Detalle:
         tmp.write_text(json.dumps(self.estado))
         os.replace(tmp, self.path)
         if anterior and t - 120 <= anterior[0] < t:
+            if not self.investigar:
+                anterior = [anterior[0], [f[:3] for f in anterior[1]]]
             return [anterior, actual]
         return [actual]
