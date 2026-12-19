@@ -4,7 +4,18 @@
 
 Antes del piloto, 5 760 intervalos de 15 s en 24 horas dieron 11,89 W de media y 16,07 W en el percentil 95 de CPU y DRAM con RAPL. Una ejecución del lector anterior de Authentik consumió 1,57 s de CPU frente a 0,14 s del emisor local. El de Pi-hole consumió 0,15 s. Caddy y el receptor ocuparon juntos entre 71 y 74 MiB de memoria proporcional. El coste de los servicios compartidos se mide aparte. Queda comparar otro día completo de carga similar y separar el tiempo del despliegue.
 
-## Qué se ahorra
+## Primeras lecturas después del cambio
+
+El 19 de diciembre se compararon dos ventanas de siete minutos, fuera del despliegue. Cada una contiene 28 intervalos de 15 segundos. Se usaron las diferencias de los contadores RAPL de CPU y DRAM, antes de agrupar los máximos para la gráfica de picos.
+
+| Hora de Madrid | Potencia media | Mediana | Intervalos por encima de 13 W |
+| --- | ---: | ---: | ---: |
+| 19:14–19:21 · antes del piloto | 11,94 W | 10,87 W | 8 de 28 |
+| 20:03–20:10 · tras migrar todos los lectores | 11,00 W | 10,82 W | 2 de 28 |
+
+La media bajó unos 0,95 W (7,9 % con los valores sin redondear) y la mediana apenas varió. Desapareció el patrón de picos cada minuto, aunque hubo picos aislados. La carga de las aplicaciones varió entre ventanas. Para estimar el efecto sostenido queda comparar 24 horas con actividad similar y comprobar la cobertura. RAPL mide aquí CPU y DRAM. El consumo del equipo completo requiere una medición aparte.
+
+## Coste de los lectores
 
 Antes del piloto, Proxmox entraba en tres LXC para leer Docker y volvía a entrar en observabilidad por cada entrega. El lector interno de SQL requería otros dos accesos y RD Panel uno más. En total, nueve ejecuciones de `pct exec` por minuto, unas 12 960 al día. El [puente](../colectores/puente.py) ya serializa los tres motores mediante un bloqueo. Varios trabajos consecutivos pueden caer en la misma ventana de energía de 15 s.
 
