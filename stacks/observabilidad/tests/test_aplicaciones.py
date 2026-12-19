@@ -303,8 +303,9 @@ class Aplicaciones(unittest.TestCase):
         for panel in v["panels"][1:]:
             expr = panel["targets"][0]["expr"]
             for texto in (
-                'aplicacion="rd_detalle"',
+                'aplicacion="rd_actividad"',
                 "ip=<ip>",
+                "<orden>",
                 "pais=<pais>",
                 "motivo=<motivo>",
                 "${origen:regex}",
@@ -313,15 +314,20 @@ class Aplicaciones(unittest.TestCase):
                 self.assertIn(texto, expr)
             if panel["type"] == "stat":
                 self.assertIn("keep nivel", expr)
+        indicadores = [p for p in v["panels"] if p["type"] == "stat"]
+        self.assertEqual(len(indicadores), 6)
+        self.assertIn('categoria="Acceso"', indicadores[1]["targets"][0]["expr"])
+        self.assertIn('mensaje!~"HTTP 401 .*"', v["panels"][-2]["targets"][0]["expr"])
+        self.assertIn('mensaje=~"HTTP 401 .*"', v["panels"][-1]["targets"][0]["expr"])
         with self.assertRaises(ValueError):
             vistas.registro_rd(True, "https://panel.example/privado")
-        self.assertNotIn("rd_detalle", str(vistas.registro_rd().d))
+        self.assertNotIn("rd_actividad", str(vistas.registro_rd().d))
 
     def test_gravedad_solo_en_el_registro(self):
         for generar in (vistas.seguridad, vistas.nginx, vistas.registro_rd, vistas.logs):
             vista = generar().d
             registros = [p for p in vista["panels"] if p["type"] == "logs"]
-            self.assertEqual(len(registros), 1)
+            self.assertEqual(len(registros), 2 if generar is vistas.registro_rd else 1)
             for panel in vista["panels"]:
                 for consulta in panel.get("targets", []):
                     expr = consulta["expr"]

@@ -92,7 +92,7 @@ def actualizar(nombre, funcion):
 
 def acumular_nginx(total, linea):
     campos = linea.split()
-    if len(campos) not in (7, 8):
+    if len(campos) not in (7, 8, 10):
         raise ValueError()
     _, puerto, codigo, enviado, recibido, duracion, cabecera = campos[:7]
     if puerto not in ("80", "443") or not re.fullmatch(r"[1-5]\d\d", codigo):

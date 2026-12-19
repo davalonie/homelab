@@ -7,6 +7,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -94,6 +95,53 @@ class Actividad(unittest.TestCase):
                 actividad.validar([[T * 1000, "login", "o-abcdef012345", ip]], T)
         with self.assertRaises(ValueError):
             actividad.validar([[T * 1000, "login", "-", "192.0.2.1"]], T)
+
+    @patch("detalle.time.time", return_value=T)
+    def test_una_denegacion_y_cuatro_respuestas(self, _):
+        d = detalle.Detalle(self.base)
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("CREATE TABLE login_events(id, created_at, result, failure_reason, ip)")
+            db.execute("CREATE TABLE admin_audit(id, created_at, action, actor_ip)")
+            db.execute(
+                "INSERT INTO login_events VALUES(1,?, 'failure','no_password','192.0.2.1')",
+                (T * 1000,),
+            )
+            d.registros(detalle.auditoria(db, {"login_events": 0}, T * 1000))
+        for op in ("sesion", "aprobaciones", "informacion", "login"):
+            d.nginx([str(T), "443", "401", "1", "1", "1", "1", "192.0.2.1", op, "42"])
+        self.assertEqual(
+            [x[1] for x in d.filas],
+            ["sin_clave", "401_sesion", "401_aprobaciones", "401_informacion", "401_login"],
+        )
+        self.assertEqual(sum(actividad.CATALOGO[x[1]][2] == "Acceso" for x in d.filas), 1)
+        self.assertEqual(
+            [actividad.CATALOGO[x[1]][4] for x in d.filas],
+            ["aviso", "info", "info", "info", "aviso"],
+        )
+        d.nginx([str(T), "443", "401", "1", "1", "1", "1", "192.0.2.1", "contenido_libre", "42"])
+        self.assertEqual(d.filas[-1][1], "401")
+        d.motor(
+            b"2026-01-01T00:00:00.000Z [hbbs] WARN Authentication failed from 192.0.2.1:2345 for peer privado - invalid key"
+        )
+        self.assertEqual(d.filas[-1][1], "clave_invalida")
+        self.assertNotRegex(json.dumps(d.filas), "privado|contenido_libre|192[.]0")
+
+    def test_causa_502_solo_con_evidencia(self):
+        campos = [str(T), "443", "502", "1", "1", "0", "-", "192.0.2.1", "-", "42"]
+        archivo = self.base / "error.log"
+        self.assertEqual(detalle.codigo_http(campos, detalle.rechazos_upstream(archivo)), "502")
+        fecha = time.strftime("%Y/%m/%d %H:%M:%S", time.localtime(T))
+        archivo.write_text(
+            fecha
+            + ' [error] 1#1: *42 connect() failed (111: Connection refused) while connecting to upstream, client: 192.0.2.1, server: local, request: "GET /privado HTTP/1.1", upstream: "http://192.0.2.20:21114/privado"\n'
+        )
+        rechazos = detalle.rechazos_upstream(archivo)
+        self.assertNotIn("privado", str(rechazos))
+        self.assertEqual(detalle.codigo_http(campos, rechazos), "502_rechazo")
+        for indice, valor in ((0, str(T + 60)), (7, "192.0.2.2"), (9, "43")):
+            otros = campos.copy()
+            otros[indice] = valor
+            self.assertEqual(detalle.codigo_http(otros, rechazos), "502")
 
     def test_descartes(self):
         estado = {}

@@ -767,15 +767,16 @@ def registro_rd(investigar=False, panel=None):
             "Actividad de las últimas 72 h. IP observada y país estimado por IPtoASN. El origen puede ser un proxy compartido. La auditoría de usuarios requiere permisos de administración en RD Panel."
         )
     v.d["templating"]["list"] = variables
-    fuente = "rd_detalle" if investigar else "rustdesk"
-    patron = PATRON
+    fuente = "rd_actividad" if investigar else "rustdesk"
+    # El orden distingue dos entradas del mismo milisegundo al aplicar line_format.
+    patron = PATRON.replace("<_>", "<orden>")
     formato = FORMATO
-    filtro = ' | origen=~`.*${origen:regex}.*`'
+    filtro = " | origen=~`.*${origen:regex}.*`"
     if investigar:
-        patron = PATRON[:-1] + ' | ip=<ip> pais=<pais> motivo=<motivo>"'
+        patron = patron[:-1] + ' | ip=<ip> pais=<pais> motivo=<motivo>"'
         filtro = (
-            ' | (origen=~`.*${origen:regex}.*` or ip=~`.*${origen:regex}.*`)'
-            ' | pais=~`(?i).*${pais:regex}.*`'
+            " | (origen=~`.*${origen:regex}.*` or ip=~`.*${origen:regex}.*`)"
+            " | pais=~`(?i).*${pais:regex}.*`"
         )
         formato = (
             " | line_format `"
@@ -801,12 +802,29 @@ def registro_rd(investigar=False, panel=None):
             + " | keep nivel [${__range_s}s])) or vector(0)"
         )
 
-    ayuda = "Eventos del periodo y filtros elegidos. La retención es de 72 h. Cuando falta un lector, los recuentos pueden ser parciales."
+    ayuda = "Registros en ambos listados, incluidos los HTTP 401. Una misma operación puede generar varias entradas."
     v.indicadores(
         ("Eventos", total(""), "short", ayuda),
-        ("Rechazos y límites", total(' | resultado=~"Rechazado|Limitado"'), "short", ayuda),
+        (
+            "Fallos · RD Panel",
+            total(' | componente="Panel" | categoria="Acceso" | resultado=~"Rechazado|Limitado"'),
+            "short",
+            "Cada rechazo o límite en la auditoría de acceso cuenta una vez. Los estados HTTP se cuentan por separado.",
+        ),
+        (
+            "Rechazos · hbbs",
+            total(' | componente="hbbs" | resultado="Rechazado"'),
+            "short",
+            "Rechazos del servidor de identificación de RustDesk.",
+        ),
+        (
+            "HTTP 401 · Nginx",
+            total(' | componente="Nginx" | mensaje=~"HTTP 401 .*"'),
+            "short",
+            "Respuestas HTTP 401. Incluye consultas sin sesión y envíos de credenciales. Detalle al pie de la vista.",
+        ),
         ("Administración", total(' | categoria="Administración"'), "short", ayuda),
-        ("Gravedad alta o crítica", total(' | nivel=~"alto|critico"'), "short", ayuda),
+        ("Alta o crítica", total(' | nivel=~"alto|critico"'), "short", ayuda),
     )
     for p in v.d["panels"][1:]:
         p["datasource"] = LOKI
@@ -814,12 +832,19 @@ def registro_rd(investigar=False, panel=None):
             t.update(datasource=LOKI, queryType="instant")
     lista(
         v,
-        "Actividad · últimas 250 entradas",
-        expr + formato,
-        15,
-        "Despliega una línea para consultar motivo, resultado y origen. País aproximado según IPtoASN (código de dos letras). LOCAL identifica una dirección privada. La IP puede ser compartida. Los usuarios se consultan en RD Panel."
+        "Actividad · excepto HTTP 401",
+        expr + ' | mensaje!~"HTTP 401 .*"' + formato,
+        12,
+        "Últimas 250 entradas. Despliega una línea para consultar motivo, resultado y origen. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Los usuarios se consultan en RD Panel. Los HTTP 401 se muestran debajo."
         if investigar
-        else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes. La búsqueda distingue mayúsculas. Se indica la hora del suceso o de la ronda para los resúmenes.",
+        else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes. Los HTTP 401 se muestran debajo.",
+    )
+    lista(
+        v,
+        "Nginx · respuestas HTTP 401",
+        expr + ' | componente="Nginx" | mensaje=~"HTTP 401 .*"' + formato,
+        8,
+        "Últimas 250 respuestas. Una consulta GET puede devolver 401 al cargar el panel sin sesión. Un POST al inicio de sesión puede generar también un rechazo en la auditoría de RD Panel. Para contar los intentos fallidos usa Fallos · RD Panel.",
     )
     return v
 

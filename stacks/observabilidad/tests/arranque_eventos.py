@@ -31,7 +31,7 @@ def comprobar(carpeta):
         config.replace("/eventos/", f"{eventos}/").replace(":3100/", f":{http}/")
     )
     url = f"http://127.0.0.1:{http}"
-    query = urlencode({"query": '{aplicacion=~"rustdesk|rd_detalle|caddy"}', "since": "5m"})
+    query = urlencode({"query": '{aplicacion=~"rustdesk|rd_actividad|caddy"}', "since": "5m"})
 
     def leer():
         with HTTP.open(url + "/loki/api/v1/query_range?" + query, timeout=5) as r:
@@ -83,7 +83,7 @@ def comprobar(carpeta):
                 with (eventos / "actividad.log").open("a") as f:
                     f.write(simple)
                 detalle.write_text(extra)
-                for flujo, mensaje in (("rustdesk", simple), ("rd_detalle", extra)):
+                for flujo, mensaje in (("rustdesk", simple), ("rd_actividad", extra)):
                     esperados.append((flujo, mensaje.rstrip().split(" ", 3)[3]))
                 for _ in range(25):
                     time.sleep(1)

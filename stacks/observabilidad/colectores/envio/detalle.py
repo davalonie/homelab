@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 
 from actividad import alias, direccion_ip
 
@@ -20,6 +21,7 @@ ADMIN = {
     "server.command": "comando",
 }
 MOTIVOS = {
+    "no_password": "sin_clave",
     "bad_credentials": "credenciales",
     "unknown_user": "desconocido",
     "rate_limited": "limite",
@@ -88,6 +90,41 @@ def clasificar(texto):
     return comp, msg, bool(re.search(r"\b(warn|error|fatal|panic)\b", msg))
 
 
+def rechazos_upstream(archivo=Path("/var/log/nginx/error.log")):
+    """Lee una vez por ronda con 502. Solo conserva claves de cotejo en memoria."""
+    try:
+        with archivo.open("rb") as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - 65536))
+            texto = f.read(65536).decode(errors="replace")
+    except OSError:
+        return set()
+    patron = (
+        r"^([0-9/]{10} [0-9:]{8}) \[error\] \d+#\d+: \*(\d+) "
+        r"connect\(\) failed \(111: Connection refused\) while connecting to upstream, client: "
+        r'([0-9a-fA-F.:]+), server: [^,\n]*, request: "[^"\n]*", upstream: "https?://[^/,"\s]+:21114/'
+    )
+    return set(re.findall(patron, texto, re.M))
+
+
+def codigo_http(campos, rechazos):
+    codigo = campos[2]
+    if (
+        codigo == "401"
+        and len(campos) == 10
+        and campos[8] in ("sesion", "aprobaciones", "informacion", "login")
+    ):
+        return "401_" + campos[8]
+    if codigo == "502" and len(campos) == 10:
+        fin = int(float(campos[0]))
+        for t in (fin, fin - 1):
+            instante = time.strftime("%Y/%m/%d %H:%M:%S", time.localtime(t))
+            if (instante, campos[9], campos[7]) in rechazos:
+                return "502_rechazo"
+    if codigo.startswith("5") and codigo not in ("500", "502", "503", "504"):
+        return "5xx"
+    return codigo
+
+
 class Detalle:
     def __init__(self, base):
         self.base = base
@@ -98,6 +135,7 @@ class Detalle:
         self.path = base / "detalle.json"
         self.estado = json.loads(self.path.read_bytes()) if self.path.exists() else {}
         self.filas = []
+        self.rechazos = None
         self.fin = int(time.time() * 1000)
         self.recorte = False
         self.relay = {
@@ -124,11 +162,13 @@ class Detalle:
 
     def nginx(self, campos):
         codigo = campos[2]
+        if codigo == "502" and len(campos) == 10 and self.rechazos is None:
+            self.rechazos = rechazos_upstream()
         if codigo in ("401", "403", "429") or codigo.startswith("5"):
             self.agregar(
                 int(float(campos[0]) * 1000),
-                "5xx" if codigo.startswith("5") else codigo,
-                campos[7] if len(campos) == 8 else "",
+                codigo_http(campos, self.rechazos),
+                campos[7] if len(campos) >= 8 else "",
             )
 
     def motor(self, linea, clasificacion=None):
@@ -156,7 +196,11 @@ class Detalle:
             return
         m = re.search(r"\bfrom (\S+)", msg)
         addr = direccion(m[1]) if m else ""
-        if comp == "hbbs" and "must_login rejected" in msg:
+        if comp == "hbbs" and re.search(
+            r"\bauthentication failed from \S+ for peer .+ - invalid key\s*$", msg
+        ):
+            codigo = "clave_invalida"
+        elif comp == "hbbs" and "must_login rejected" in msg:
             codigo = "sin_token" if "no token" in msg else "requiere_login"
         elif comp == "hbbs" and re.search(r"\b(register|registration)\b", msg):
             codigo = "registro"
@@ -168,7 +212,7 @@ class Detalle:
 
     def cerrar(self, t):
         # Priorizar el acceso y la administración frente a una ráfaga HTTP.
-        filas = sorted(self.filas, key=lambda x: (x[1] in ("401", "403", "429", "5xx"), -x[0]))
+        filas = sorted(self.filas, key=lambda x: (x[1][0].isdigit(), -x[0]))
         if len(filas) > 96 or self.recorte:
             filas = filas[:95] + [[t * 1000, "rd_motor_recorte", "-"]]
         actual = [t, sorted(filas)]

@@ -25,6 +25,7 @@ grupo(
         ("login", "Correcto", "info", "Acceso correcto"),
         ("credenciales", "Rechazado", "aviso", "Credenciales incorrectas"),
         ("desconocido", "Rechazado", "aviso", "Usuario desconocido"),
+        ("sin_clave", "Rechazado", "aviso", "Cuenta sin contraseña local"),
         ("fallo", "Rechazado", "aviso", "Inicio de sesión rechazado"),
         ("limite", "Limitado", "aviso", "Límite de intentos alcanzado"),
         ("token", "Rechazado", "aviso", "Solicitud de API rechazada"),
@@ -56,6 +57,7 @@ grupo(
     "hbbs",
     "Conexión",
     [
+        ("clave_invalida", "Rechazado", "aviso", "Autenticación rechazada por clave inválida"),
         ("sin_token", "Rechazado", "aviso", "Conexión rechazada sin token de acceso"),
         (
             "requiere_login",
@@ -103,9 +105,23 @@ grupo(
     "Nginx",
     "HTTP",
     [
+        ("401_sesion", "Rechazado", "info", "HTTP 401 · GET · consulta de sesión"),
+        ("401_aprobaciones", "Rechazado", "info", "HTTP 401 · GET · consulta de aprobaciones"),
+        ("401_informacion", "Rechazado", "info", "HTTP 401 · GET · información del servidor"),
+        ("401_login", "Rechazado", "aviso", "HTTP 401 · POST · inicio de sesión"),
         ("401", "Rechazado", "aviso", "HTTP 401 · autenticación requerida"),
         ("403", "Rechazado", "aviso", "HTTP 403 · acceso denegado"),
         ("429", "Limitado", "aviso", "HTTP 429 · límite de peticiones"),
+        ("500", "Fallo", "error", "HTTP 500 · error interno del servidor"),
+        ("502", "Fallo", "error", "HTTP 502 · respuesta no válida del servidor de destino"),
+        (
+            "502_rechazo",
+            "Fallo",
+            "error",
+            "HTTP 502 · RD Panel rechazó la conexión (111 · Connection refused)",
+        ),
+        ("503", "Fallo", "error", "HTTP 503 · servicio no disponible"),
+        ("504", "Fallo", "error", "HTTP 504 · tiempo de espera del servidor agotado"),
         ("5xx", "Fallo", "error", "HTTP 5xx · error de servidor"),
         ("ausentes", "Aviso", "aviso", "Ráfaga de respuestas HTTP 404"),
     ],
@@ -268,6 +284,9 @@ def linea(t, codigo, origen, indice, cifra=0):
 
 # Campos recuperados de los motivos de rechazo. Nada de texto libre del cliente.
 MOTIVO = {
+    "sin_clave": "no_password",
+    "clave_invalida": "invalid_key",
+    "502_rechazo": "upstream_connection_refused_111",
     "sin_token": "MUST_LOGIN_no_token",
     "requiere_login": "MUST_LOGIN",
     "credenciales": "bad_credentials",
