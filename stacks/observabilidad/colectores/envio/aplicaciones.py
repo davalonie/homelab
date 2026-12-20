@@ -50,6 +50,9 @@ SEGURIDAD = {
     "rd_firewall": "tcp udp web tls descartados".split(),
     "nginx": "http https c2 c3 c4 c5 no_autorizado prohibido ausente limitado enviados recibidos duracion upstream ttfb truncado".split(),
 }
+# El receptor acepta también el lote anterior completo durante el despliegue.
+TIPOS_2XX = ("api", "html", "estaticos", "otros")
+CAMPOS_2XX = ["c2_" + tipo for tipo in TIPOS_2XX]
 CONTRATO = {
     "rustdesk": SEGURIDAD,
     "caddy": {**{"http_" + k: HTTP for k in PROXY}, "caddy": CADDY},
@@ -75,6 +78,8 @@ def render(motor, datos, fecha):
         )
         if fila is None:
             continue
+        if servicio == "nginx" and isinstance(fila, dict) and "c2_api" in fila:
+            claves = claves + CAMPOS_2XX
         if not isinstance(fila, dict) or set(fila) != set(claves):
             raise ValueError()
         for i, k in enumerate(claves):

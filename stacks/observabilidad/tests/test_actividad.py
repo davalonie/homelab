@@ -275,15 +275,17 @@ class Actividad(unittest.TestCase):
                 hora = time.strftime("%d/%b/%Y:%H:%M:%S %z", time.localtime(t))
                 ruta = "/.env" if i == 119 else f"/privado/{i}"
                 f.write(f'{ip} - - [{hora}] "GET {ruta}?x=secreto HTTP/1.1" {codigo} 51 "-" "-"\n')
-                d.nginx([str(t), "443", codigo, "1", "2", "0.1", "-", ip, "-", str(i)])
-        grupos = original.rafagas(d.http, registro)
+                clase = "estaticos" if i < 62 else "html" if i < 78 else "-"
+                d.nginx([str(t), "443", codigo, "1", "2", "0.1", "-", ip, clase, str(i)])
+        grupos = original.rafagas(d.http, registro, tipos=d.tipos)
         self.assertEqual(len(grupos), 1)
         self.assertEqual(grupos[0][0], ip)
         texto = grupos[0][1]
         self.assertEqual(
             texto,
             "Posible escaneo automatizado · 122 peticiones en 2 s · 122 rutas"
-            " · 2xx 78 · 404 43 · 401 1 · rutas sensibles",
+            " · 2xx 78 · 404 43 · 401 1 · rutas sensibles"
+            " · 2xx por tipo · API 0 · HTML 16 · estáticos 62 · otros 0",
         )
         with patch("original.rafagas", return_value=grupos):
             lotes = d.cerrar(T)
@@ -310,6 +312,19 @@ class Actividad(unittest.TestCase):
         self.assertNotRegex(privado.splitlines()[-1].replace("rutas sensibles", "secreto"), patron)
         with self.assertRaises(ValueError):
             actividad.validar([[T * 1000, "ausentes", "o-abcdef012345", ip, texto + " secreto"]], T)
+
+    def test_desglose_sin_cruzar_origenes(self):
+        from collections import Counter
+
+        filas = [(T, "200", "/"), (T, "204", "/api"), (T, "401", "/otra")]
+        tipos = {(T, "200"): Counter(html=2), (T, "204"): Counter(api=1)}
+        self.assertEqual(
+            original.desglose(filas, tipos),
+            " · 2xx por tipo · API 1 · HTML 1 · estáticos 0 · otros 0",
+        )
+        tipos[T, "200"] = Counter(html=1, api=1)
+        self.assertEqual(original.desglose(filas, tipos), "")
+        self.assertEqual(original.desglose(filas, {}), "")
 
     def test_rafagas_por_origen(self):
         registro = self.base / "access.log"

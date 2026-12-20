@@ -90,6 +90,12 @@ def actualizar(nombre, funcion):
     return estado["total"]
 
 
+def tipo_2xx(campos):
+    from aplicaciones import TIPOS_2XX
+
+    return campos[8] if len(campos) == 10 and campos[8] in TIPOS_2XX else "otros"
+
+
 def acumular_nginx(total, linea):
     campos = linea.split()
     if len(campos) not in (7, 8, 10):
@@ -100,6 +106,8 @@ def acumular_nginx(total, linea):
     total["http" if puerto == "80" else "https"] += 1
     if "c" + codigo[0] in total:
         total["c" + codigo[0]] += 1
+    if codigo.startswith("2"):
+        total["c2_" + tipo_2xx(campos)] += 1
     estado = {"401": "no_autorizado", "403": "prohibido", "404": "ausente", "429": "limitado"}.get(
         codigo
     )
@@ -114,9 +122,11 @@ def acumular_nginx(total, linea):
 
 
 def nginx(estado, detalle=None):
-    from aplicaciones import SEGURIDAD
+    from aplicaciones import CAMPOS_2XX, SEGURIDAD
 
     total = estado.setdefault("total", dict.fromkeys(SEGURIDAD["nginx"], 0))
+    for k in CAMPOS_2XX:
+        total.setdefault(k, 0)
 
     def procesar(path, offset):
         with path.open("rb") as f:

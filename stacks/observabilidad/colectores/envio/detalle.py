@@ -140,6 +140,7 @@ class Detalle:
         self.rechazos = None
         self.accesos = None
         self.http = Counter()
+        self.tipos = {}
         self.fin = int(time.time() * 1000)
         self.recorte = False
         self.relay = {
@@ -171,7 +172,12 @@ class Detalle:
     def nginx(self, campos):
         codigo = campos[2]
         if self.investigar:
-            self.http[int(float(campos[0])), codigo] += 1
+            clave = int(float(campos[0])), codigo
+            self.http[clave] += 1
+            if codigo.startswith("2"):
+                from seguridad import tipo_2xx
+
+                self.tipos.setdefault(clave, Counter())[tipo_2xx(campos)] += 1
         if codigo == "502" and len(campos) == 10 and self.rechazos is None:
             self.rechazos = rechazos_upstream()
         if codigo in ("401", "403", "429") or codigo.startswith("5"):
@@ -239,7 +245,7 @@ class Detalle:
             filas = filas[:95] + [[t * 1000, "rd_motor_recorte", "-"]]
         # No desplazar accesos individuales por avisos agregados.
         if self.http and len(filas) < 96 and min(self.http)[0] >= t - 90:
-            grupos = original.rafagas(self.http)
+            grupos = original.rafagas(self.http, tipos=self.tipos)
             if len(grupos) <= 96 - len(filas):
                 for ip, texto in grupos:
                     filas.append([t * 1000, "ausentes", alias(self.clave, ip), ip, texto])

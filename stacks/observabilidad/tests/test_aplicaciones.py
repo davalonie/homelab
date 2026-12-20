@@ -159,6 +159,17 @@ class Aplicaciones(unittest.TestCase):
     def test_presupuesto(self):
         total = "".join(a.render(m, ceros(m), 1) for m in a.CONTRATO)
         self.assertEqual(len(total.splitlines()), 362)
+        actual = ceros("rustdesk")
+        anterior = a.render("rustdesk", actual, 1)
+        actual["nginx"].update(dict.fromkeys(a.CAMPOS_2XX, 0))
+        nuevo = a.render("rustdesk", actual, 1)
+        self.assertEqual(len(nuevo.splitlines()) - len(anterior.splitlines()), 4)
+        for campo in a.CAMPOS_2XX:
+            self.assertIn(f'campo="{campo}"', nuevo)
+            del actual["nginx"][campo]
+            with self.assertRaises(ValueError):
+                a.render("rustdesk", actual, 1)
+            actual["nginx"][campo] = 0
         self.assertEqual(total.count("homelab_app_success{"), 38)
         self.assertEqual(total.count("bucket{"), 2 * len(a.CORTES))
         self.assertIn("== 38)", (STACK / "propuestas/alertas.yaml").read_text())
@@ -249,6 +260,26 @@ class Aplicaciones(unittest.TestCase):
         self.assertEqual(logs.count("incremento_fallos"), 1)
         self.assertEqual(logs.count("incremento_conexiones"), 1)
 
+    def test_tipos_nginx(self):
+        f = self.base / "homelab.log"
+        with patch.object(seguridad, "NGINX", f):
+            previo = ceros("rustdesk")["nginx"]
+            previo["c2"] = 110
+            estado = {"total": previo}
+            f.write_text("0 443 200 1 4 0.1 -\n" + "".join(
+                f"1 443 {codigo} 1 4 0.1 - - {tipo} 1\n"
+                for codigo, tipo in [(204, "api"), (200, "html"), (200, "estaticos"),
+                                     (206, "estaticos"), (200, "otros"), (200, "extra"),
+                                     (401, "api"), (404, "html"), (502, "-")]
+            ))
+            for _ in range(2):
+                seguridad.nginx(estado)
+            total = estado["total"]
+            self.assertEqual(total["c2"], 117)
+            self.assertEqual([total[k] for k in a.CAMPOS_2XX], [1, 1, 2, 3])
+            self.assertEqual(total["truncado"], 0)
+            self.assertEqual(total["c4"], 2)
+
     def test_rotacion_nginx(self):
         f = self.base / "homelab.log"
         with patch.object(seguridad, "NGINX", f):
@@ -338,7 +369,7 @@ class Aplicaciones(unittest.TestCase):
             if "5 min" in p["title"] or p["title"] == "Integridad del registro"
             for t in p["targets"]
         ]
-        self.assertEqual(len(consultas), 14)
+        self.assertEqual(len(consultas), 18)
         for q in consultas:
             self.assertNotIn("increase(", q)
             self.assertIn("offset 5m", q)

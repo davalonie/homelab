@@ -836,7 +836,7 @@ def registro_rd(investigar=False, panel=None):
         "Actividad · últimas 250 entradas",
         expr + formato,
         15,
-        "Despliega una línea y busca mensaje_original en los campos analizados. Muestra el fragmento técnico filtrado o los campos de auditoría disponibles. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Las ráfagas atribuidas resumen una IP por ronda. «Posible escaneo» indica un patrón de peticiones, no un acceso confirmado. Los usuarios se consultan en RD Panel."
+        "Despliega una línea y busca mensaje_original en los campos analizados. Muestra el fragmento técnico filtrado o los campos de auditoría disponibles. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Las ráfagas resumen una IP por ronda. El desglose de respuestas 2xx se omite si hay ambigüedad entre orígenes. Una respuesta de API puede ser pública. «Posible escaneo» indica un patrón de peticiones, no un acceso confirmado. Los usuarios se consultan en RD Panel."
         if investigar
         else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes.",
     )
@@ -1083,6 +1083,23 @@ def nginx():
     )
     v.bloque(
         (
+            "Respuestas 2xx por tipo · 5 min",
+            [
+                (nombre, recuento("c2_" + tipo))
+                for nombre, tipo in [
+                    ("API", "api"),
+                    ("HTML", "html"),
+                    ("Estáticos", "estaticos"),
+                    ("Otros", "otros"),
+                ]
+            ],
+            "short",
+            ayuda + " La ruta /api tiene prioridad. El resto se clasifica por el tipo de contenido de la respuesta. Otros incluye respuestas sin tipo conocido. Un 2xx de API puede corresponder a datos públicos. Consulta las ráfagas por origen en 08d.",
+        ),
+    )
+    desglose = v.d["panels"][-1]
+    v.bloque(
+        (
             "Respuestas 4xx · 5 min",
             [
                 (k, recuento(campo))
@@ -1124,6 +1141,11 @@ def nginx():
         ),
     )
     registro(v, "Eventos de Nginx", "nginx")
+    # Reservar el ID nuevo para el desglose y mantener los enlaces a los demás paneles.
+    for panel in v.d["panels"]:
+        if panel["id"] > desglose["id"]:
+            panel["id"] -= 1
+    desglose["id"] = len(v.d["panels"])
     return v
 
 

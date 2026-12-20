@@ -11,6 +11,7 @@ STACK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STACK / "colectores/envio"))
 import lotes
 import origen
+import rdpanel
 
 
 class Lotes(unittest.TestCase):
@@ -134,9 +135,26 @@ class Lotes(unittest.TestCase):
             )
         self.assertEqual(previo, (sql.read_text(), docker.read_text()))
 
-    def test_restricciones_por_emisor(self):
-        import rdpanel
+    def test_nginx_transicion_de_lotes(self):
+        import aplicaciones
 
+        config = self.motor | {"motor": "rustdesk", "servicio": "rdpanel", "seguridad": True}
+        datos = {k: dict.fromkeys(v, 0) for k, v in aplicaciones.SEGURIDAD.items()}
+        lote = {"v": 1, "datos": self.datos, "servicio": None, "seguridad": datos}
+        destino = self.base / "salida/rustdesk.prom"
+        lotes.publicar(config, lote | {"t": 100}, 100, self.base)
+        self.assertIn('homelab_app_success{servicio="nginx"} 1', destino.read_text())
+        self.assertNotIn('campo="c2_api"', destino.read_text())
+        datos["nginx"].update(c2=4, c2_api=1, c2_html=1, c2_estaticos=2, c2_otros=0)
+        lotes.publicar(config, lote | {"t": 160}, 160, self.base)
+        for campo in aplicaciones.CAMPOS_2XX:
+            self.assertIn(f'campo="{campo}"}} {datos["nginx"][campo]}\n', destino.read_text())
+        datos["nginx"]["c2_desconocido"] = 1
+        lotes.publicar(config, lote | {"t": 220}, 220, self.base)
+        self.assertIn('homelab_app_success{servicio="nginx"} 0', destino.read_text())
+        self.assertNotIn("c2_desconocido", destino.read_text())
+
+    def test_restricciones_por_emisor(self):
         config = self.motor | {"servicio": "rdpanel"}
         datos = dict.fromkeys(rdpanel.NAMES, 1)
         lote = {"v": 1, "t": 100, "datos": self.datos, "servicio": datos}

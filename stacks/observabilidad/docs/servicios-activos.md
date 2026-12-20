@@ -49,7 +49,20 @@ Seleccionar un intervalo de hasta 72 h y filtrar por componente, gravedad, categ
 
 En **08c** los recuentos de cinco minutos se calculan restando los contadores de seis muestras consecutivas que delimitan cinco intervalos. Se comprueba que las lecturas sean distintas, cubran 300 s con una tolerancia de 5 s y no haya reinicios de contador. Si falta continuidad se deja un hueco. Los tiempos medios y el tráfico conservan sus tasas. La hora de la gráfica corresponde al final de la ventana.
 
+La gráfica **Respuestas 2xx por tipo · 5 min** de **08c** cuenta todo el tráfico de Nginx. Cada respuesta satisfactoria pertenece a un solo grupo.
+
+| Grupo | Criterio |
+| --- | --- |
+| API | Ruta normalizada `/api` o bajo `/api/`, sea cual sea el tipo de contenido |
+| HTML | Páginas `text/html`, incluida la página inicial que puede servir la interfaz en varias rutas |
+| Estáticos | JavaScript, CSS, WebAssembly, imágenes, fuentes, audio y vídeo |
+| Otros | Contenido restante, sin tipo reconocido o leído en el formato anterior |
+
+Los cuatro recuentos deben sumar el total 2xx de la misma ventana. Un 2xx de la API puede ser una consulta pública o una respuesta sin contenido. Para comprobar un acceso, contrasta los eventos de autenticación y la auditoría de RD Panel. La gráfica necesita seis muestras desde la activación. Los intervalos anteriores quedan sin datos.
+
 En **08d** el aviso general se activa a partir de diez respuestas 404 en una ronda. Si está activo el detalle privado, el [lector](../colectores/envio/original.py) compara las cifras por segundo y estado con los últimos 512 KiB del registro de acceso. Solo cuando cuadran muestra una fila por IP que alcance diez 404. La duración es la diferencia entre el primer y el último segundo de actividad de ese origen en la ronda. Las rutas se cuentan sin los parámetros. El receptor recibe cifras y una indicación de rutas sensibles, sin las rutas solicitadas. Las IP se mantienen fuera de las etiquetas y de Prometheus.
+
+Cuando la ráfaga incluye respuestas 2xx, **08d** desglosa las de esa IP durante la ronda, que puede ser más corta que la ventana de **08c**. Por ejemplo, `2xx 12 · 404 14 · 401 1 · 2xx por tipo · API 0 · HTML 2 · estáticos 10 · otros 0`. La correlación usa segundo y estado HTTP. Si varios orígenes comparten ambos y reciben tipos diferentes, se conserva el resumen sin el desglose. La ausencia del desglose no equivale a cero respuestas de API.
 
 - **Ráfaga HTTP 404** puede corresponder a una aplicación que repite la petición de un recurso ausente.
 - **Posible escaneo automatizado** exige al menos diez rutas distintas con 404 y que la actividad dure como máximo diez segundos o incluya solicitudes de archivos de entorno o de control de versiones. El aviso es orientativo. Una IP puede representar varios clientes y un 200 puede ser la página de inicio.
@@ -86,7 +99,11 @@ Para leer el detalle, abre **08d → Actividad → fila del evento → Parsed fi
 
 #### Activación y mantenimiento
 
-1. Prepara la [confianza en los proxies de RD Panel](../../rustdesk/rdpanel/README.md#ip-de-origen-en-la-auditoría). Para añadir IP a las respuestas 401, 403, 429 y 5xx de Nginx usa [la variante de investigación](../colectores/envio/nginx-investigacion.conf) en lugar del registro numérico habitual. Comprueba permisos y rotación. Ejecuta `nginx -t` antes de recargar. El lector admite el formato numérico de siete campos, la variante previa de ocho y la actual de diez. Actualiza el lector antes de recargar Nginx.
+1. Prepara la [confianza en los proxies de RD Panel](../../rustdesk/rdpanel/README.md#ip-de-origen-en-la-auditoría). Para añadir IP a las respuestas 401, 403, 429 y 5xx de Nginx usa [la variante de investigación](../colectores/envio/nginx-investigacion.conf) en lugar del registro numérico habitual. Comprueba permisos y rotación. Ejecuta `nginx -t` antes de recargar. El lector admite los formatos previos de siete u ocho campos y el actual de diez. En las dos plantillas, el noveno campo distingue el tipo de respuesta 2xx. La variante de investigación mantiene los códigos de operación para 401. La variante numérica deja guiones en los campos de dirección y conexión.
+
+   Para actualizar, instala primero el contrato de `aplicaciones.py`, el validador de `original.py` y el filtro de Alloy en el receptor. El receptor admite el conjunto anterior y el ampliado completo. Actualiza después `aplicaciones.py`, `seguridad.py`, `detalle.py` y `original.py` en el emisor antes de recargar la plantilla de Nginx. Conserva los contadores y el cursor del lector. Regenera las vistas de Nginx y actividad. Comprueba el incremento de cuatro muestras y la primera ventana completa. Para volver a la versión anterior, restaura primero el emisor con el temporizador en pausa, retira solo los cuatro campos `c2_*` del objeto `total` de su estado de Nginx y reanuda el temporizador. Espera dos rondas antes de restaurar el receptor y las vistas.
+
+   Para probar ambas plantillas en un socket Unix temporal, ejecuta `python3 -B -m unittest discover -s tests -p test_nginx.py` desde la carpeta de observabilidad. Si Nginx está fuera de PATH, indica su ejecutable en `NGINX_BIN`.
 2. En un directorio privado, descarga las tablas y genera el índice desde la carpeta de observabilidad. Repite al actualizar. La preparación valida el formato y el orden de los rangos antes de sustituir el fichero.
 
 ```bash
@@ -172,7 +189,7 @@ El ensayo de registros requiere LOKI y ALLOY con las rutas locales de los binari
 
 ## Presupuesto y reversión
 
-La comprobación con 38 fuentes dio 362 muestras por minuto sobre 416 en apps-local y 237 sobre 256 en docker-local. El incremento conjunto de 384 muestras por minuto equivale a unos 47–95 MiB de datos comprimidos en 90 días a 1–2 bytes por muestra, antes de índices, series automáticas y registro de escritura. Los últimos bloques previos rondaban 40 MiB/día. Reservando nueve días de compactación y 0,35 GiB de escritura se superaría el objetivo de 4 GiB si se mantuviese ese ritmo. Revisar al cerrar bloques y comparar una semana completa. El límite de tamaño puede reducir el periodo efectivo.
+La comprobación con 38 fuentes dio 366 muestras por minuto sobre 416 en apps-local tras incorporar cuatro contadores de respuestas 2xx y 237 sobre 256 en docker-local. El incremento conjunto de 388 muestras por minuto equivale a unos 48–96 MiB de datos comprimidos en 90 días a 1–2 bytes por muestra, antes de índices, series automáticas y registro de escritura. Los últimos bloques previos rondaban 40 MiB/día. Reservando nueve días de compactación y 0,35 GiB de escritura se superaría el objetivo de 4 GiB si se mantuviese ese ritmo. Revisar al cerrar bloques y comparar una semana completa. El límite de tamaño puede reducir el periodo efectivo.
 
 Para revertir solo 08d, restaurar el emisor antes que el receptor, recuperar la configuración de Alloy y las cuatro vistas anteriores de 08, 08b, 08c y 14. Retirar el JSON de 08d y verificar las 26 vistas previas sin borrar históricos.
 

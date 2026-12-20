@@ -175,10 +175,33 @@ RAFAGA = (
     r"(Posible escaneo automatizado|Ráfaga HTTP 404) · [0-9]{1,5} peticiones en (<1|[0-9]{1,3}) s"
     r" · [0-9]{1,5} rutas · 2xx [0-9]{1,5} · 404 [0-9]{1,5} · 401 [0-9]{1,5}"
     r"( · otras [0-9]{1,5})?( · rutas sensibles)?"
+    r"( · 2xx por tipo · API [0-9]{1,5} · HTML [0-9]{1,5} · estáticos [0-9]{1,5} · otros [0-9]{1,5})?"
 )
 
 
-def rafagas(conteos, path=Path("/var/log/nginx/access.log")):
+def desglose(filas, tipos):
+    """No repartir arbitrariamente los tipos entre IP que compartan segundo y estado."""
+    from collections import Counter
+
+    totales = Counter()
+    exitos = Counter((t, e) for t, e, _ in filas if e.startswith("2"))
+    for clave, n in exitos.items():
+        conjunto = tipos.get(clave)
+        if not conjunto or conjunto.total() < n:
+            return ""
+        if conjunto.total() == n:
+            totales.update(conjunto)
+        elif len(conjunto) == 1:
+            totales[next(iter(conjunto))] += n
+        else:
+            return ""
+    return (
+        f" · 2xx por tipo · API {totales['api']} · HTML {totales['html']}"
+        f" · estáticos {totales['estaticos']} · otros {totales['otros']}"
+    )
+
+
+def rafagas(conteos, path=Path("/var/log/nginx/access.log"), *, tipos=None):
     """Cotejar la ronda por segundo y estado. Ante ambigüedad queda el aviso global."""
     from collections import Counter
     from urllib.parse import unquote
@@ -248,5 +271,7 @@ def rafagas(conteos, path=Path("/var/log/nginx/access.log")):
             resumen += f" · otras {otras}"
         if sensibles:
             resumen += " · rutas sensibles"
+        if correctas and tipos is not None:
+            resumen += desglose(filas, tipos)
         resultado.append((ip, resumen))
     return resultado
