@@ -92,13 +92,35 @@ python3 -B colectores/envio/paises.py "$priv/v4.gz" "$priv/v6.gz" "$priv/paises.
 4. Antes de publicar, recupera los eventos previos de `rd_detalle` o `rd_actividad` sin etiqueta de formato que aún estén dentro de la retención. Coteja su hora, servicio, orden y motivo con las fuentes. Conserva los originales y añade solo las entradas ausentes en `rd_actividad` con `formato="original"` y el campo `mensaje_original` validado. Si falta el texto, usa el valor de ausencia del catálogo. Comprueba que se mantienen los recuentos. Genera en privado con `RD_INVESTIGAR=1 RD_PANEL_URL=https://panel.example python3 -B colectores/vistas_servicios.py "$DIRECTORIO_PRIVADO"`. Sustituye el origen HTTPS de ejemplo o deja fuera la variable de los enlaces. Publica solo `registro-rd.json`. Comprueba los recuentos, los filtros y el siguiente acceso real. La variante sin marcas y sin variables mantiene el flujo con alias.
 5. Para volver al flujo habitual, restaura la vista previa y el registro numérico simple, retira primero la marca del emisor y después la del receptor. Comprueba dos rondas y los alias. El detalle ya ingerido queda sujeto a la retención de Loki.
 
+### Permisos del registro de Nginx
+
+Antes de activar cualquiera de los dos formatos, prepara el archivo con los mismos permisos que utiliza la rotación de Nginx. En Debian con trabajadores `www-data`, grupo de lectura `adm` y `create 0640 www-data adm` en `/etc/logrotate.d/nginx`, ejecuta como root lo siguiente. El comando de creación se usa solo si el archivo falta para conservar el contenido y el cursor del lector.
+
+```bash
+set -eu
+registro=/var/log/nginx/homelab.log
+test ! -L "$registro"
+if test -e "$registro"; then
+    test -f "$registro"
+    chown www-data:adm "$registro"
+    chmod 0640 "$registro"
+else
+    install -o www-data -g adm -m 0640 /dev/null "$registro"
+fi
+logrotate --debug /etc/logrotate.d/nginx
+```
+
+El servicio tiene `SupplementaryGroups=adm` y capacidades limitadas. Si el primer archivo se crea como `root:root` con modo `0600`, Nginx puede cambiar el propietario al reabrir los registros y dejar al emisor sin lectura antes de la primera rotación de ese archivo. La regla de Debian ya crea los archivos siguientes con el grupo adecuado. Evita añadir una segunda regla sobre la misma ruta.
+
+Tras la instalación, comprueba los permisos antes y después de `invoke-rc.d nginx rotate` en Debian. Esta acción reabre los descriptores sin reiniciar Nginx. Verifica dos rondas de `homelab_app_success{servicio="nginx"}` a 1 y el avance de la marca del archivo de estado. Un lote completo puede llegar aunque falle una fuente. Si se recupera una lectura atrasada, se actualizan los acumulados disponibles y queda un hueco en las series del intervalo.
+
 ### Instalación
 
 Para reproducir el despliegue, comprobar los nombres de las métricas y adaptar la configuración de cada origen en privado.
 
 1. En el LXC que ejecuta Nginx con systemd, conservar el registro existente. Incorporar el [registro numérico](../colectores/envio/nginx-numerico.conf) en el mismo contexto HTTP. Validar con `nginx -t`, recargar y verificar ambos registros y su rotación. El fichero adicional omite direcciones, identidades, dominios y rutas. Comprobar la herencia en cada servidor virtual. La lectura continúa en el fichero rotado si conserva el inodo anterior. Solo se procesan hasta 1 MiB por fichero y ronda. El motor local consulta hasta 1 001 líneas y marca recortes al rebasar 1 000 o diez minutos. Los avisos se clasifican por texto. Las sondas de relay se cuentan por separado.
 2. Instalar [cortafuegos.py](../colectores/envio/cortafuegos.py) junto al emisor y su [unidad auxiliar](../colectores/envio/homelab-contadores.service). En `/etc/homelab-envio/contadores.json` de root con modo 0600 indicar `tabla` de la familia inet, `cadena`, `tcp` como par de extremos del rango y `udp` como número. Contrastar las cinco reglas con los contadores de la máquina. Solo la unidad auxiliar necesita CAP_NET_ADMIN. Consulta la tabla y deja cinco cifras y su hora en un directorio restringido. No modifica reglas. El lector descarta la lectura si faltan contadores, si son ambiguos o si han pasado 40 s.
-3. Activar `seguridad` solo en la pareja del emisor de RustDesk y su entrada del receptor. Instalar el lector y añadir al servicio emisor una unidad complementaria como la siguiente. Sustituir la ruta de ejemplo por el directorio que contiene la base de datos del panel. El directorio y los ficheros deben compartir propietario sin privilegios. El subproceso consulta recuentos y nuevas acciones en modo de lectura. Instalar `actividad.py` en ambos extremos y `detalle.py` junto a `seguridad.py` en RustDesk. Crear una sola vez `/var/lib/homelab-seguridad/origen.key` con 32 bytes aleatorios, propietario root y modo 0600. Mantener la clave local para conservar los alias. Actualizar primero el receptor y Alloy. Verificar los cursores y el estado de actividad tras dos rondas. Adaptar el grupo al del registro de Nginx tras la rotación.
+3. Activar `seguridad` solo en la pareja del emisor de RustDesk y su entrada del receptor. Instalar el lector y añadir al servicio emisor una unidad complementaria como la siguiente. Sustituir la ruta de ejemplo por el directorio que contiene la base de datos del panel. El directorio y los ficheros deben compartir propietario sin privilegios. El subproceso consulta recuentos y nuevas acciones en modo de lectura. Instalar `actividad.py` y `original.py` en ambos extremos y `detalle.py` junto a `seguridad.py` en RustDesk. Crear una sola vez `/var/lib/homelab-seguridad/origen.key` con 32 bytes aleatorios, propietario root y modo 0600. Mantener la clave local para conservar los alias. Actualizar primero el receptor y Alloy. Verificar los cursores y el estado de actividad tras dos rondas. Adaptar el grupo al del registro de Nginx tras la rotación.
 
 ```ini
 [Unit]
