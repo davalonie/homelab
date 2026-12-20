@@ -330,6 +330,23 @@ class Aplicaciones(unittest.TestCase):
             vistas.registro_rd(True, "https://panel.example/privado")
         self.assertNotIn("rd_actividad", str(vistas.registro_rd().d))
 
+    def test_recuento_nginx_sin_extrapolar(self):
+        paneles = vistas.nginx().d["panels"]
+        consultas = [
+            t["expr"]
+            for p in paneles
+            if "5 min" in p["title"] or p["title"] == "Integridad del registro"
+            for t in p["targets"]
+        ]
+        self.assertEqual(len(consultas), 14)
+        for q in consultas:
+            self.assertNotIn("increase(", q)
+            self.assertIn("offset 5m", q)
+            self.assertIn("count_over_time(", q)
+            self.assertIn("resets(", q)
+            self.assertIn("changes(", q)
+            self.assertIn(vistas.FRESCO, q)
+
     def test_gravedad_solo_en_el_registro(self):
         for generar in (vistas.seguridad, vistas.nginx, vistas.registro_rd, vistas.logs):
             vista = generar().d

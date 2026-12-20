@@ -261,6 +261,78 @@ class Actividad(unittest.TestCase):
         self.assertEqual(max(estado["tasas"]), 6)
         self.assertIsNone(ronda(300, 180))
 
+    @patch("detalle.time.time", return_value=T)
+    def test_rafaga_privada(self, _):
+        # Tres segundos de reloj, con una diferencia de dos entre extremos.
+        ip = "192.0.2.18"
+        (self.base / "investigar").touch()
+        d = detalle.Detalle(self.base)
+        registro = self.base / "access.log"
+        codigos = ["200"] * 78 + ["401"] + ["404"] * 43
+        with registro.open("w") as f:
+            for i, codigo in enumerate(codigos):
+                t = T - 17 + i // 60
+                hora = time.strftime("%d/%b/%Y:%H:%M:%S %z", time.localtime(t))
+                ruta = "/.env" if i == 119 else f"/privado/{i}"
+                f.write(f'{ip} - - [{hora}] "GET {ruta}?x=secreto HTTP/1.1" {codigo} 51 "-" "-"\n')
+                d.nginx([str(t), "443", codigo, "1", "2", "0.1", "-", ip, "-", str(i)])
+        grupos = original.rafagas(d.http, registro)
+        self.assertEqual(len(grupos), 1)
+        self.assertEqual(grupos[0][0], ip)
+        texto = grupos[0][1]
+        self.assertEqual(
+            texto,
+            "Posible escaneo automatizado · 122 peticiones en 2 s · 122 rutas"
+            " · 2xx 78 · 404 43 · 401 1 · rutas sensibles",
+        )
+        with patch("original.rafagas", return_value=grupos):
+            lotes = d.cerrar(T)
+        actividad.guardar(self.base, {"nginx": {"ausente": 10}}, T - 60, [])
+        for _ in range(2):
+            actividad.guardar(self.base, {"nginx": {"ausente": 53}}, T, lotes)
+            os.utime(self.base / "eventos/investigacion.log", (T, T))
+        privado = (self.base / "eventos/investigacion.log").read_text()
+        publico = (self.base / "eventos/actividad.log").read_text()
+        self.assertEqual(len(privado.splitlines()), 2)
+        self.assertIn(texto, privado)
+        self.assertIn("HTTP 401", privado)
+        self.assertIn("ip=" + ip, privado)
+        self.assertIn("43 en la ronda", publico)
+        self.assertNotIn(ip, publico)
+        self.assertNotIn("escaneo", publico)
+        for dato in ("privado", ".env", "secreto"):
+            self.assertNotIn(dato, privado + publico)
+        ruta = Path(__file__).resolve().parents[1] / "colectores/eventos/proxy.alloy"
+        selector = next(l for l in ruta.read_text().splitlines() if "selector =" in l and "rd_actividad" in l)
+        patron = json.loads(json.loads(selector.split("selector = ")[1]).split(" !~ ")[1])
+        for linea in privado.splitlines():
+            self.assertRegex(linea, patron)
+        self.assertNotRegex(privado.splitlines()[-1].replace("rutas sensibles", "secreto"), patron)
+        with self.assertRaises(ValueError):
+            actividad.validar([[T * 1000, "ausentes", "o-abcdef012345", ip, texto + " secreto"]], T)
+
+    def test_rafagas_por_origen(self):
+        registro = self.base / "access.log"
+        hora = time.strftime("%d/%b/%Y:%H:%M:%S %z", time.localtime(T))
+        def escribir(n):
+            return "".join(
+                f'192.0.2.{i % 2 + 1} - - [{hora}] "GET /falta?v={i} HTTP/1.1" 404 5 "-" "-"\n'
+                for i in range(n)
+            )
+
+        registro.write_text(escribir(18))
+        self.assertEqual(original.rafagas({(T, "404"): 18}, registro), [])
+        registro.write_text(escribir(20))
+        self.assertEqual(original.rafagas({(T, "404"): 21}, registro), [])
+        self.assertEqual(original.rafagas({(T, "404"): 19}, registro), [])
+        grupos = original.rafagas({(T, "404"): 20}, registro)
+        self.assertEqual(len(grupos), 2)
+        for _, mensaje in grupos:
+            self.assertIn("Ráfaga HTTP 404", mensaje)
+            self.assertIn("10 peticiones", mensaje)
+            self.assertNotIn("escaneo", mensaje)
+            self.assertRegex(mensaje, original.RAFAGA)
+
     def test_recogida_sin_latidos_y_404(self):
         estado = {}
 

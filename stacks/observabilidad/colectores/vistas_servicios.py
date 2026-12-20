@@ -836,7 +836,7 @@ def registro_rd(investigar=False, panel=None):
         "Actividad · últimas 250 entradas",
         expr + formato,
         15,
-        "Despliega una línea y busca mensaje_original en los campos analizados. Muestra el fragmento técnico filtrado o los campos de auditoría disponibles. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Los usuarios se consultan en RD Panel."
+        "Despliega una línea y busca mensaje_original en los campos analizados. Muestra el fragmento técnico filtrado o los campos de auditoría disponibles. País aproximado según IPtoASN. LOCAL identifica una dirección privada. Las ráfagas atribuidas resumen una IP por ronda. «Posible escaneo» indica un patrón de peticiones, no un acceso confirmado. Los usuarios se consultan en RD Panel."
         if investigar
         else "Usa el alias de origen para relacionar eventos. Un proxy puede agrupar clientes.",
     )
@@ -1045,23 +1045,38 @@ def nginx():
     def media(s, n):
         return tasa(s) + " / (" + tasa(n) + " > 0)"
 
-    ayuda = "Estimación en cinco minutos para todas las peticiones del Nginx local. Incluye respuestas de las rutas predeterminadas."
+    def recuento(campos):
+        # Seis muestras delimitan cinco intervalos. Evitar extrapolaciones y huecos.
+        m = f'homelab_app_valor{{servicio="nginx",campo=~"{campos}"}}'
+        marca = 'homelab_app_timestamp_seconds{servicio="nginx"}'
+        return (
+            f"sum(({m} - {m} offset 5m)"
+            f" and (count_over_time({m}[6m]) == 6) and (resets({m}[6m]) == 0)"
+            f" and on(servicio) (changes({marca}[6m]) == 5)"
+            f" and on(servicio) (abs({marca} - {marca} offset 5m - 300) <= 5)"
+            f" and on(servicio) {FRESCO})"
+        )
+
+    ayuda = (
+        "Diferencia entre los contadores de hace cinco rondas y los actuales, sin extrapolar. "
+        "Se deja un hueco si faltan muestras, hay reinicios o la ventana está incompleta."
+    )
     v.indicadores(
         ("Recogida", activo("nginx"), "short", AYUDA, ESTADO),
-        ("Peticiones · 5 min", actividad("nginx", "http|https"), "short", ayuda),
-        ("401 y 403 · 5 min", actividad("nginx", "no_autorizado|prohibido"), "short", ayuda),
-        ("Errores 5xx · 5 min", actividad("nginx", "c5"), "short", ayuda),
+        ("Peticiones · 5 min", recuento("http|https"), "short", ayuda),
+        ("401 y 403 · 5 min", recuento("no_autorizado|prohibido"), "short", ayuda),
+        ("Errores 5xx · 5 min", recuento("c5"), "short", ayuda),
     )
     v.bloque(
         (
             "Web y API · 5 min",
-            [(k.upper(), actividad("nginx", k)) for k in ("http", "https")],
+            [(k.upper(), recuento(k)) for k in ("http", "https")],
             "short",
             ayuda,
         ),
         (
             "Respuestas · 5 min",
-            [(f"{i}xx", actividad("nginx", "c" + str(i))) for i in range(2, 6)],
+            [(f"{i}xx", recuento("c" + str(i))) for i in range(2, 6)],
             "short",
             ayuda,
         ),
@@ -1070,7 +1085,7 @@ def nginx():
         (
             "Respuestas 4xx · 5 min",
             [
-                (k, actividad("nginx", campo))
+                (k, recuento(campo))
                 for k, campo in [
                     ("401", "no_autorizado"),
                     ("403", "prohibido"),
@@ -1079,7 +1094,7 @@ def nginx():
                 ]
             ],
             "short",
-            "Un código 404 también puede corresponder a una ruta inexistente. Los fallos de login se comprueban en 08b.",
+            ayuda + " Un código 404 también puede corresponder a una ruta inexistente. Los fallos de login se comprueban en 08b.",
         ),
         (
             "Tiempos medios",
@@ -1103,7 +1118,7 @@ def nginx():
         ),
         (
             "Integridad del registro",
-            [("Recortes o descartes", actividad("nginx", "truncado"))],
+            [("Recortes o descartes", recuento("truncado"))],
             "short",
             "Incidencias en los últimos cinco minutos por líneas incompletas, formato inesperado o rotación sin continuidad.",
         ),

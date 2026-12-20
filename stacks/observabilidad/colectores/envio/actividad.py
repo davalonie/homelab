@@ -183,7 +183,14 @@ def validar(eventos, fecha):
         if len(fila) == 5:
             import original
 
-            if not original.permitido(fila[4]):
+            if codigo == "ausentes":
+                if (
+                    fila[3] == "-"
+                    or not isinstance(fila[4], str)
+                    or not re.fullmatch(original.RAFAGA, fila[4])
+                ):
+                    raise ValueError()
+            elif not original.permitido(fila[4]):
                 raise ValueError()
         if len(fila) >= 4:
             if len(fila) == 5 and fila[3] == "-":
@@ -280,9 +287,11 @@ def transiciones(estado, datos, fecha):
     estado.update(datos=datos, t=fecha)
 
 
-def linea(t, codigo, origen, indice, cifra=0):
+def linea(t, codigo, origen, indice, cifra=0, rafaga=None):
     servicio, comp, categoria, resultado, nivel, msg = CATALOGO[codigo]
-    if categoria == "Tráfico":
+    if codigo == "ausentes" and rafaga:
+        msg = rafaga
+    elif categoria == "Tráfico":
         msg += f" · {cifra} paq/min"
     elif cifra:
         msg += f" · {cifra} en la ronda"
@@ -347,6 +356,7 @@ def guardar(base, datos, fecha, lotes):
     indice = base / "paises.bin"
     if not isinstance(lotes, list) or len(lotes) > 2:
         raise ValueError()
+    rafagas = []
     for envio in lotes:
         if not isinstance(envio, list) or len(envio) != 2:
             raise ValueError()
@@ -358,6 +368,14 @@ def guardar(base, datos, fecha, lotes):
         validar(eventos, fecha)
         for i, fila in enumerate(eventos):
             t, k, o = fila[:3]
+            if k == "ausentes":
+                # El canal de alias conserva una sola transición por ronda.
+                if investigar and len(fila) == 5:
+                    import original
+
+                    resumen = linea(t, k, o, i, rafaga=fila[4])
+                    rafagas.append(ampliar(resumen, k, fila[3], indice, original.SIN_TEXTO))
+                continue
             resumen = linea(t, k, o, i)
             lineas.append(resumen)
             if investigar:
@@ -377,7 +395,9 @@ def guardar(base, datos, fecha, lotes):
         if investigar:
             import original
 
-            detalle.append(ampliar(resumen, k, "-", indice, original.SIN_TEXTO))
+            if k != "ausentes" or not rafagas:
+                detalle.append(ampliar(resumen, k, "-", indice, original.SIN_TEXTO))
+    detalle.extend(rafagas)
     if lineas:
         f = carpeta / "actividad.log"
         if f.exists() and f.stat().st_size >= 524288:

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+from collections import Counter
 from pathlib import Path
 
 import original
@@ -138,6 +139,7 @@ class Detalle:
         self.filas = []
         self.rechazos = None
         self.accesos = None
+        self.http = Counter()
         self.fin = int(time.time() * 1000)
         self.recorte = False
         self.relay = {
@@ -168,6 +170,8 @@ class Detalle:
 
     def nginx(self, campos):
         codigo = campos[2]
+        if self.investigar:
+            self.http[int(float(campos[0])), codigo] += 1
         if codigo == "502" and len(campos) == 10 and self.rechazos is None:
             self.rechazos = rechazos_upstream()
         if codigo in ("401", "403", "429") or codigo.startswith("5"):
@@ -233,6 +237,12 @@ class Detalle:
         filas = sorted(self.filas, key=lambda x: (x[1][0].isdigit(), -x[0]))
         if len(filas) > 96 or self.recorte:
             filas = filas[:95] + [[t * 1000, "rd_motor_recorte", "-"]]
+        # No desplazar accesos individuales por avisos agregados.
+        if self.http and len(filas) < 96 and min(self.http)[0] >= t - 90:
+            grupos = original.rafagas(self.http)
+            if len(grupos) <= 96 - len(filas):
+                for ip, texto in grupos:
+                    filas.append([t * 1000, "ausentes", alias(self.clave, ip), ip, texto])
         actual = [t, sorted(filas)]
         anterior = self.estado.get("anterior")
         self.estado.update(anterior=actual, relay=dict(list(self.relay.items())[-256:]))

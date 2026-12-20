@@ -168,3 +168,85 @@ class Accesos:
         if codigo in RUTAS:
             posibles = {v for v in posibles if v.startswith('"' + RUTAS[codigo] + " ")}
         return next(iter(posibles)) if len(posibles) == 1 else OCULTO
+
+
+# Solo cifras y frases del catálogo. La dirección viaja en su campo habitual.
+RAFAGA = (
+    r"(Posible escaneo automatizado|Ráfaga HTTP 404) · [0-9]{1,5} peticiones en (<1|[0-9]{1,3}) s"
+    r" · [0-9]{1,5} rutas · 2xx [0-9]{1,5} · 404 [0-9]{1,5} · 401 [0-9]{1,5}"
+    r"( · otras [0-9]{1,5})?( · rutas sensibles)?"
+)
+
+
+def rafagas(conteos, path=Path("/var/log/nginx/access.log")):
+    """Cotejar la ronda por segundo y estado. Ante ambigüedad queda el aviso global."""
+    from collections import Counter
+    from urllib.parse import unquote
+
+    from actividad import direccion_ip
+
+    if sum(n for (_, estado), n in conteos.items() if estado == "404") < 10:
+        return []
+    inicio, fin = min(conteos)[0], max(conteos)[0]
+    if fin - inicio > 90:
+        return []
+    try:
+        with path.open("rb") as f:
+            f.seek(max(0, f.seek(0, 2) - 524288))
+            if f.tell():
+                f.readline(524288)
+            datos = f.read(524288)
+    except OSError:
+        return []
+    tiempos = {
+        time.strftime("%d/%b/%Y:%H:%M:%S %z", time.localtime(t)): t for t in range(inicio, fin + 1)
+    }
+    leidos = Counter()
+    grupos = {}
+    for linea in datos.splitlines():
+        m = re.match(
+            rb'^(\S+) \S+ \S+ \[([^\]]+)\] "[A-Z]+ ([^ ?"]+)(?:\?[^ "]*)? HTTP/[0-9.]+" ([0-9]{3}) ',
+            linea,
+        )
+        if not m:
+            continue
+        t = tiempos.get(m[2].decode(errors="replace"))
+        if t is None:
+            continue
+        estado = m[4].decode()
+        leidos[t, estado] += 1
+        if leidos[t, estado] > conteos.get((t, estado), 0):
+            return []
+        ip = direccion_ip(m[1].decode(errors="replace"))
+        if ip is None:
+            return []
+        ruta = unquote(m[3].decode(errors="replace"))
+        grupos.setdefault(str(ip), []).append((t, estado, ruta))
+    if leidos != conteos:
+        return []
+
+    resultado = []
+    for ip, filas in grupos.items():
+        estados = Counter(e for _, e, _ in filas)
+        if estados["404"] < 10:
+            continue
+        rutas = {r for _, _, r in filas}
+        fallidas = {r.lower() for _, e, r in filas if e == "404"}
+        sensibles = any(
+            re.search(r"/(?:[.]env(?:[.][^/]*)?|[.]git(?:/.*)?)$", r.lower()) for r in rutas if r
+        )
+        segundos = max(f[0] for f in filas) - min(f[0] for f in filas)
+        escaneo = len(fallidas) >= 10 and (segundos <= 10 or sensibles)
+        titulo = "Posible escaneo automatizado" if escaneo else "Ráfaga HTTP 404"
+        correctas = sum(n for e, n in estados.items() if e.startswith("2"))
+        otras = len(filas) - correctas - estados["404"] - estados["401"]
+        resumen = (
+            f"{titulo} · {len(filas)} peticiones en {segundos or '<1'} s · {len(rutas)} rutas"
+            f" · 2xx {correctas} · 404 {estados['404']} · 401 {estados['401']}"
+        )
+        if otras:
+            resumen += f" · otras {otras}"
+        if sensibles:
+            resumen += " · rutas sensibles"
+        resultado.append((ip, resumen))
+    return resultado

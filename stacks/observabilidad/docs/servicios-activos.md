@@ -45,6 +45,16 @@ Seleccionar un intervalo de hasta 72 h y filtrar por componente, gravedad, categ
 - El orden de la ronda se extrae durante la consulta para distinguir mensajes iguales con la misma marca temporal. En Nginx solo se clasifican operaciones de un catálogo fijo. Los 401 sin operación conocida conservan el aviso genérico.
 - Se distinguen HTTP 500, 502, 503 y 504. En rondas con un 502 del nuevo formato, el lector contrasta localmente hasta 64 KiB de `error.log`. Solo identifica una conexión rechazada por RD Panel cuando coinciden conexión, dirección, instante y el diagnóstico de Nginx para ese destino. Del error solo conserva la frase técnica reconocida. El resto de los 502 mantiene el mensaje genérico.
 
+#### Cómo interpretar una ráfaga de Nginx
+
+En **08c** los recuentos de cinco minutos se calculan restando los contadores de seis muestras consecutivas que delimitan cinco intervalos. Se comprueba que las lecturas sean distintas, cubran 300 s con una tolerancia de 5 s y no haya reinicios de contador. Si falta continuidad se deja un hueco. Los tiempos medios y el tráfico conservan sus tasas. La hora de la gráfica corresponde al final de la ventana.
+
+En **08d** el aviso general se activa a partir de diez respuestas 404 en una ronda. Si está activo el detalle privado, el [lector](../colectores/envio/original.py) compara las cifras por segundo y estado con los últimos 512 KiB del registro de acceso. Solo cuando cuadran muestra una fila por IP que alcance diez 404. La duración es la diferencia entre el primer y el último segundo de actividad de ese origen en la ronda. Las rutas se cuentan sin los parámetros. El receptor recibe cifras y una indicación de rutas sensibles, sin las rutas solicitadas. Las IP se mantienen fuera de las etiquetas y de Prometheus.
+
+- **Ráfaga HTTP 404** puede corresponder a una aplicación que repite la petición de un recurso ausente.
+- **Posible escaneo automatizado** exige al menos diez rutas distintas con 404 y que la actividad dure como máximo diez segundos o incluya solicitudes de archivos de entorno o de control de versiones. El aviso es orientativo. Una IP puede representar varios clientes y un 200 puede ser la página de inicio.
+- Si faltan datos, la ronda es demasiado antigua, no hay una IP que alcance el umbral o se supera el presupuesto del lote, queda el aviso agregado. Las rondas son independientes. Los 401 se incluyen en el desglose y conservan su propia entrada en el listado. La cifra de eventos de 08d cuenta entradas de registro. Para contar peticiones utiliza 08c.
+
 #### Límites de la recogida
 
 - [El emisor](../colectores/envio/detalle.py) lee las nuevas filas de acceso y administración mediante cursores locales. El primer ciclo establece el punto de partida. Las horas de RD Panel, Docker y Nginx se conservan en milisegundos. El relay registra inicios y cierres emparejados, excluidas las sondas reconocidas. El registro de relay no cubre las conexiones directas.
