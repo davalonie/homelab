@@ -1,5 +1,5 @@
 # Versiones de las fuentes e imágenes del stack de música.
 requiem.source=e80c2ac58117d686a80ab98882b5b5b8ed002470
-requiem.image=ghcr.io/davalonie/requiem:1.0.0-rc.1@sha256:54eadf98f50daa1b10e1b8c4c380153ca6a0b8eee3a8ce2d82ff9c21f829724f
+requiem.image=ghcr.io/davalonie/requiem:1.0.0-rc.2@sha256:9a94998ef82c4bafd5817d52a4bbdf0437c33618cd005f700807816254f7a85e
 navidrome.image=deluan/navidrome:0.64.2@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52
 navidrome.source=101145742f4762164202cb4858c9126258bdc463

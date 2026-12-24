@@ -1,4 +1,4 @@
-# compose.yaml de Requiem 1.0.0-rc.1 (release v1.0.0-rc.1). Solo cambia la imagen, fijada también por digest (versions.lock).
+# compose.yaml de Requiem 1.0.0-rc.2 (release v1.0.0-rc.2). Solo cambia la imagen, fijada también por digest (versions.lock).
 # Requiem's full stack (#91): Requiem and Navidrome with published, pinned images. Only Requiem's port is published.
 # It works without a .env file. Options, updating and backups: docs/installation.md. To build from a checkout add
 # compose.dev.yaml; to use the Navidrome you already have, compose.minimo.yaml.
@@ -20,7 +20,7 @@ services:
   # First start (#19): folders with the configured owner and Navidrome's technical key in runtime/keys. It changes
   # nothing that already exists, so it runs on every `up` and ends at once.
   init:
-    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:1.0.0-rc.1@sha256:54eadf98f50daa1b10e1b8c4c380153ca6a0b8eee3a8ce2d82ff9c21f829724f}
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:1.0.0-rc.2@sha256:9a94998ef82c4bafd5817d52a4bbdf0437c33618cd005f700807816254f7a85e}
     command: [setup, /srv]
     user: "0:0"
     environment:
@@ -42,7 +42,7 @@ services:
     <<: *restricted
     depends_on:
       init: {condition: service_completed_successfully}
-    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:1.0.0-rc.1@sha256:54eadf98f50daa1b10e1b8c4c380153ca6a0b8eee3a8ce2d82ff9c21f829724f}
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:1.0.0-rc.2@sha256:9a94998ef82c4bafd5817d52a4bbdf0437c33618cd005f700807816254f7a85e}
     entrypoint: [requiem-convert]
     command: [--from, /srv/music-app, --to, /srv/data, --if-present]
     network_mode: none
@@ -54,7 +54,7 @@ services:
     <<: *restricted
     depends_on:
       convert: {condition: service_completed_successfully}
-    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:1.0.0-rc.1@sha256:54eadf98f50daa1b10e1b8c4c380153ca6a0b8eee3a8ce2d82ff9c21f829724f}
+    image: ${MUSIC_IMAGE:-ghcr.io/davalonie/requiem:1.0.0-rc.2@sha256:9a94998ef82c4bafd5817d52a4bbdf0437c33618cd005f700807816254f7a85e}
     # Collects what a stopped helper leaves behind (ffmpeg, Deno).
     init: true
     ports: ["${MUSIC_BIND:-127.0.0.1}:${MUSIC_PORT:-8000}:8000"]

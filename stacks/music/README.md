@@ -2,7 +2,7 @@
 
 Requiem sirve la web y la API y prepara las recomendaciones, y Navidrome guarda las bibliotecas. Compose solo publica Requiem, en `MUSIC_BIND:MUSIC_PORT`. El móvil entra por el origen HTTPS privado de la instalación.
 
-Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La plantilla fija la imagen por digest y toma las direcciones de la red OIDC del entorno privado. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/authentik.md).
+Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La plantilla fija la imagen por digest y toma las direcciones de la red OIDC del entorno privado. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/authentik.md).
 
 ## Instalar
 
@@ -44,7 +44,7 @@ docker compose start music
 - El ID de Navidrome aparece como `userId` en `/api/me` cuando esa persona entra con su contraseña.
 - El comando pide la contraseña de esa cuenta.
 
-[Configuración completa de Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/authentik.md)
+[Configuración completa de Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/authentik.md)
 
 ## Actualizar
 
@@ -58,7 +58,7 @@ docker compose up -d --wait
 
 Antes de actualizar, detén Requiem y copia la carpeta `data` del runtime: una versión anterior no vuelve a abrir una base de datos ya migrada.
 
-El paso de la 0.9.1 a la 1.0 cambia de base de datos y tiene su propio procedimiento, con vuelta atrás: [de 0.X a 1.0](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/installation.md#from-0x-to-10). La 1.0 solo lee la carpeta `music-app` de la 0.9.1.
+El paso de la 0.9.1 a la 1.0 cambia de base de datos y tiene su propio procedimiento, con vuelta atrás: [de 0.X a 1.0](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/installation.md#from-0x-to-10). La 1.0 solo lee la carpeta `music-app` de la 0.9.1.
 
 ## Copias
 
