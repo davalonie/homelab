@@ -1,8 +1,8 @@
 # Stack de música
 
-Requiem sirve la web y la API, Navidrome guarda las bibliotecas y Aurral prepara las recomendaciones. Compose solo publica Requiem, en `MUSIC_BIND:MUSIC_PORT`. El móvil entra por el origen HTTPS privado de la instalación.
+Requiem sirve la web y la API y prepara las recomendaciones, y Navidrome guarda las bibliotecas. Compose solo publica Requiem, en `MUSIC_BIND:MUSIC_PORT`. El móvil entra por el origen HTTPS privado de la instalación.
 
-Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La plantilla fija la imagen por digest y toma las direcciones de la red OIDC del entorno privado. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v0.9.1/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v0.9.1/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v0.9.1/docs/authentik.md).
+Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La plantilla fija la imagen por digest y toma las direcciones de la red OIDC del entorno privado. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/authentik.md).
 
 ## Instalar
 
@@ -12,9 +12,7 @@ En la VM Debian necesitas Docker Engine y Compose v2. La imagen es para Linux am
    - Pon en `MUSIC_RUNTIME_DIR` una ruta absoluta en el disco de datos, fuera del repositorio. Ahí van la música, las bases de datos, las claves y la caché. Tiene que estar entera en un mismo sistema de archivos.
    - Ajusta `MUSIC_UID` y `MUSIC_GID` a la cuenta sin privilegios propietaria de los datos.
 2. Define `MUSIC_PUBLIC_ORIGIN`, `MUSIC_BIND` y `MUSIC_PORT` según el [procedimiento de DNS privado y Caddy](../../docs/tailscale.md).
-3. Elige los overlays en `COMPOSE_FILE`:
-   - `compose.metadata.yaml` para [Last.fm](#lastfm).
-   - `compose.authentik.yaml` para [Authentik](#authentik).
+3. Si quieres entrar con [Authentik](#authentik), añade `compose.authentik.yaml` a `COMPOSE_FILE`.
 4. Arranca:
 
    ```sh
@@ -24,20 +22,9 @@ En la VM Debian necesitas Docker Engine y Compose v2. La imagen es para Linux am
    ```
 
    En el primer arranque, el servicio `init` crea las carpetas y las claves técnicas dentro del runtime. No reemplaza nada que ya exista.
-5. Abre el origen HTTPS y crea enseguida la **cuenta de administrador**. Mientras no exista, cualquiera que llegue al servidor puede crearla. Las demás cuentas se crean desde **Más → Ajustes y cuenta → Cuentas**. Cada cuenta tiene su biblioteca privada y su cuenta de Aurral.
+5. Abre el origen HTTPS y crea enseguida la **cuenta de administrador**. Mientras no exista, cualquiera que llegue al servidor puede crearla. Las demás cuentas se crean desde **Más → Ajustes y cuenta → Cuentas**. Cada cuenta tiene su biblioteca privada.
 
 `config/sources.json` es opcional: es el catálogo de fuentes externas, y tienes un ejemplo en `config/sources.example.json`.
-
-## Last.fm
-
-Crea una cuenta de Last.fm, inicia sesión, registra tu aplicación y copia el campo **API key**. El **shared secret** no hace falta. [Registro de aplicaciones](https://www.last.fm/api/account/create)
-
-Guarda la clave en `secrets/lastfm-api.key`, con permisos 600 y como propietario `MUSIC_UID`. Puedes escribirla sin que se vea en pantalla ni quede en el historial:
-
-```sh
-install -d -m 700 secrets
-python3 -c 'from getpass import getpass; from pathlib import Path; p=Path("secrets/lastfm-api.key"); p.write_text(getpass("API key de Last.fm: ").strip()+"\n"); p.chmod(0o600)'
-```
 
 ## Authentik
 
@@ -48,14 +35,16 @@ Si activas esta variante, define las tres variables de red en `.env`. Elige una 
 Una identidad de Authentik solo entra si está enlazada a una cuenta. Crea primero la cuenta desde el panel y enlázala una vez:
 
 ```sh
-docker compose exec music python -m tools.bind_oidc --subject UUID_DE_AUTHENTIK --user-id ID_DE_NAVIDROME --username usuario
+docker compose stop music
+docker compose run --rm music bind-oidc USUARIO ID_DE_NAVIDROME UUID_DE_AUTHENTIK
+docker compose start music
 ```
 
 - El UUID está en la ficha del usuario en Authentik.
 - El ID de Navidrome aparece como `userId` en `/api/me` cuando esa persona entra con su contraseña.
 - El comando pide la contraseña de esa cuenta.
 
-[Configuración completa de Authentik](https://github.com/davalonie/requiem/blob/v0.9.1/docs/authentik.md)
+[Configuración completa de Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/authentik.md)
 
 ## Actualizar
 
@@ -67,7 +56,9 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-Antes de actualizar, copia la carpeta `music-app` del runtime: una versión anterior no vuelve a abrir una base de datos ya migrada.
+Antes de actualizar, detén Requiem y copia la carpeta `data` del runtime: una versión anterior no vuelve a abrir una base de datos ya migrada.
+
+El paso de la 0.9.1 a la 1.0 cambia de base de datos y tiene su propio procedimiento, con vuelta atrás: [de 0.X a 1.0](https://github.com/davalonie/requiem/blob/v1.0.0-rc.1/docs/installation.md#from-0x-to-10). La 1.0 solo lee la carpeta `music-app` de la 0.9.1.
 
 ## Copias
 

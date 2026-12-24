@@ -17,7 +17,7 @@ Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar l
 | Servicio | Qué incluye |
 | --- | --- |
 | [Authentik](stacks/authentik/README.md) | Identidad y autenticación con PostgreSQL. |
-| [Música](stacks/music/README.md) | Requiem, Navidrome y Aurral, con [Last.fm](stacks/music/README.md#lastfm) opcional. |
+| [Música](stacks/music/README.md) | Requiem y Navidrome, con [Authentik](stacks/music/README.md#authentik) opcional. |
 | [Media](stacks/media/README.md) | Jellyfin, Seerr y herramientas de gestión de bibliotecas. |
 | [Immich](stacks/immich/README.md) | Fototeca y procesamiento de imágenes. |
 | [Vaultwarden](stacks/vaultwarden/README.md) | Gestor de contraseñas con SQLite. |
