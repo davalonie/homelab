@@ -10,6 +10,12 @@ Para cada servicio, anota en privado los datos que se deben recuperar, la frecue
 
 Guarda una copia cifrada en un destino independiente. Incluye los secretos necesarios para la recuperación en un almacén privado. No incluyas volcados, registros de restauración ni credenciales en Git.
 
+## Disco externo de la VM
+
+La copia del disco virtual de la VM deja fuera los archivos del USB entregado por passthrough. Conserva los originales de Immich en un destino independiente y sincroniza su recuperación con PostgreSQL. Los volcados automáticos de la base en el HDD solo contienen la base de datos. Incluye los perfiles del SSD. Las miniaturas se pueden regenerar.
+
+Para Requiem y Navidrome conserva bases, cuentas, listas, configuración y claves. Para Media conserva configuraciones y el estado que necesites restaurar. Si excluyes música, películas y series recuperables, una restauración de la VM no recupera esos archivos. Conserva por separado cualquier original irreemplazable.
+
 ## Ensayo de restauración
 
 1. Prepara un entorno aislado con volúmenes vacíos y las versiones de la copia.

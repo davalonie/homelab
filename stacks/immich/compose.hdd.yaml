@@ -1,0 +1,20 @@
+# Los originales, vídeos y volcados usan el HDD. Miniaturas y perfiles usan el SSD.
+services:
+  immich-server:
+    restart: "on-failure:5"
+    volumes:
+      - type: bind
+        source: ${UPLOAD_LOCATION:?Define la fototeca en el disco montado}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${THUMB_LOCATION:?Define la ruta local de las miniaturas}
+        target: /data/thumbs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROFILE_LOCATION:?Define la ruta local de los perfiles}
+        target: /data/profile
+        bind:
+          create_host_path: false

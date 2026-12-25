@@ -4,11 +4,27 @@ Proxmox VE aloja siete contenedores LXC y una máquina virtual Debian con Docker
 
 ## Arquitectura
 
-[![Arquitectura del homelab con los siete LXC, la VM Debian, el almacenamiento y las copias previstas](Homelab%20completo.png)](Homelab%20completo.png)
+```mermaid
+flowchart TD
+    PVE[Proxmox VE] --> LXC[Contenedores LXC]
+    PVE --> VM[VM Debian con Docker Compose]
+    LXC --> Access[Tailscale · Pi-hole · Caddy · Authentik]
+    LXC --> Tools[Observabilidad · RustDesk · SQL Server]
+    VM --> Apps[Overleaf · Vaultwarden · cAdvisor]
+    VM --> Music[Requiem · Navidrome]
+    VM --> Media[Jellyfin y gestión multimedia]
+    VM --> Photos[Immich]
+    Music -->|Canciones| USB[HDD USB en la VM]
+    Media -->|Biblioteca y descargas| USB
+    Photos -->|Originales y vídeos| USB
+    VM -->|Sistemas, bases, cachés y miniaturas| SSD[NVMe]
+```
 
-[Ampliar el diagrama](Homelab%20completo.png) · [Arquitectura de observabilidad](stacks/observabilidad/README.md#arquitectura-de-observabilidad) · [Diagrama original](docs/arquitectura-original.png)
+Consulta el [esquema de almacenamiento](docs/discos.md) y la [arquitectura de observabilidad](stacks/observabilidad/README.md#arquitectura-de-observabilidad). Los [diagramas anteriores](Homelab%20completo.png) y el [diseño original](docs/arquitectura-original.png) se conservan como referencia histórica.
 
-Los bloques en **ámbar con borde discontinuo** indican ampliaciones previstas. El plan de copias contempla un HDD local y, como posible destino externo, Amazon S3 para fotos, configuraciones y otros datos críticos. La copia externa excluiría las películas, series y música recuperables. Queda por elegir entre Restic y Kopia.
+La VM recibe el disco USB mediante passthrough. Cada proyecto inicia los servicios que necesitan el disco después de comprobar el montaje.
+
+El disco de bibliotecas contiene datos de uso diario. Para las [copias independientes](docs/copias.md) se contempla otro dispositivo y un destino externo cifrado para fotos, configuraciones y datos críticos. Las colecciones multimedia recuperables quedan fuera de ese plan.
 
 ## Servicios
 

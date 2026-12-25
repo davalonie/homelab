@@ -2,14 +2,15 @@
 
 Requiem sirve la web y la API y prepara las recomendaciones, y Navidrome guarda las bibliotecas. Compose solo publica Requiem, en `MUSIC_BIND:MUSIC_PORT`. El móvil entra por el origen HTTPS privado de la instalación.
 
-Los `compose*.yaml` son los de la versión publicada de Requiem que indica `versions.lock`. La plantilla fija la imagen por digest y toma las direcciones de la red OIDC del entorno privado. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/authentik.md).
+El Compose base corresponde a la versión publicada de Requiem que indica `versions.lock`. La variante de almacenamiento es propia del homelab. La plantilla fija la imagen por digest y toma las direcciones de la red OIDC del entorno privado. La documentación completa está en el repositorio de Requiem: [instalación](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/installation.md), [cuentas y archivos](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/access.md) y [Authentik](https://github.com/davalonie/requiem/blob/v1.0.0-rc.2/docs/authentik.md).
 
 ## Instalar
 
 En la VM Debian necesitas Docker Engine y Compose v2. La imagen es para Linux amd64. Ejecuta los pasos desde `stacks/music/`.
 
 1. Crea el entorno privado con `install -m 600 .env.example .env`.
-   - Pon en `MUSIC_RUNTIME_DIR` una ruta absoluta en el disco de datos, fuera del repositorio. Ahí van la música, las bases de datos, las claves y la caché. Tiene que estar entera en un mismo sistema de archivos.
+   - Usa `MUSIC_RUNTIME_DIR` para bases, claves y caché en el SSD, fuera del repositorio. La música se guarda por defecto en su subcarpeta `music`.
+   - Para separar la música, prepara `MUSIC_DIR` en el HDD y añade [compose.hdd.yaml](compose.hdd.yaml) al final de `COMPOSE_FILE`, después de Authentik si lo usas. Mantén juntos `.store`, `shared` y los directorios de cada cuenta. Requiem escribe y Navidrome solo lee ese árbol. Sigue la [guía de montaje y arranque](../../docs/discos.md).
    - Ajusta `MUSIC_UID` y `MUSIC_GID` a la cuenta sin privilegios propietaria de los datos.
 2. Define `MUSIC_PUBLIC_ORIGIN`, `MUSIC_BIND` y `MUSIC_PORT` según el [procedimiento de DNS privado y Caddy](../../docs/tailscale.md).
 3. Si quieres entrar con [Authentik](#authentik), añade `compose.authentik.yaml` a `COMPOSE_FILE`.
@@ -64,8 +65,8 @@ El paso de la 0.9.1 a la 1.0 cambia de base de datos y tiene su propio procedimi
 
 Para crear una copia manual, sigue estos pasos.
 
-1. Detén el stack con `docker compose stop`.
-2. Copia `MUSIC_RUNTIME_DIR` conservando los enlaces duros, con `cp -a` o `rsync -aH`. Sin eso, cada canción guardada por varias personas se copiaría varias veces.
+1. Si usas la unidad del HDD, detén el proyecto con `systemctl stop homelab-music.service`. En una instalación sin la unidad usa `docker compose stop`.
+2. Copia el estado local de `MUSIC_RUNTIME_DIR` y conserva las claves de cifrado. Si quieres incluir las canciones, copia el árbol musical completo, también cuando `MUSIC_DIR` esté en otro disco. Usa `cp -a` o `rsync -aH` para conservar los enlaces duros. Si excluyes las canciones tendrás que recuperar los archivos por separado.
 3. Guarda también `.env` y `secrets/`.
 
-Vuelve a arrancar con `docker compose up -d --wait`.
+Vuelve a arrancar con `systemctl start homelab-music.service` o, en una instalación sin la unidad, con `docker compose up -d --wait`.

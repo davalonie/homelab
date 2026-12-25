@@ -2,6 +2,12 @@
 
 Seerr recibe peticiones, Radarr y Sonarr organizan películas y series, Prowlarr gestiona los indexadores, Bazarr añade subtítulos y Jellyfin reproduce la biblioteca. El stack funciona con cuentas locales.
 
+## Bibliotecas en un disco externo
+
+Añade [compose.hdd.yaml](compose.hdd.yaml) al final de `COMPOSE_FILE` y define `MEDIA_DATA_DIR` en el HDD montado. Conserva `MEDIA_CONFIG_DIR` y `MEDIA_CACHE_DIR` en el SSD. Radarr y Sonarr ven el árbol completo en `/data`. qBittorrent solo recibe `/data/torrents`. Bazarr escribe subtítulos en `/data/library` y Jellyfin lee esa biblioteca. Revisa la ruta temporal de qBittorrent si almacena incompletos aparte.
+
+La [guía de almacenamiento](../../docs/discos.md) incluye la unidad de arranque para la variante sin VPN y una condición para el temporizador de limpieza. Seerr, Prowlarr y FlareSolverr mantienen su política de reinicio independiente. No actives la limpieza durante una migración.
+
 ## Descargas sin VPN (opcional)
 
 Si quieres que qBittorrent utilice la red normal de Docker, selecciona [esta variante](compose.sin-vpn.yaml) en `.env`.
@@ -64,6 +70,8 @@ Comprueba cada tres horas. Para que se ejecute tras reiniciar la VM aunque no ab
 Selecciona `COMPOSE_FILE=compose.yaml` en el `.env`. Crea `secrets/` con `install -d -m 700 secrets`, copia el perfil con `install -m 600 /ruta/al/perfil.conf secrets/wg0.conf` y arranca con `docker compose up -d --wait`. Puedes usar otra ruta mediante `MEDIA_WG_FILE`. Usa un túnel completo con `AllowedIPs = 0.0.0.0/0` y un `Endpoint` con IP y puerto. Omite el paso `python3 scripts/vpnbook.py` en esta modalidad. Si habías habilitado el temporizador, desactívalo con `systemctl --user disable --now "$timer"`. [Proveedor WireGuard personalizado en Gluetun](https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/custom.md)
 
 ## Compartir y retirar torrents
+
+Si usas el HDD, instala primero las [condiciones de montaje y arranque](../../docs/discos.md#arranque-condicionado-al-montaje) antes de habilitar el temporizador. Comprueba en la simulación que los torrents todavía presentes en la biblioteca se conservan.
 
 qBittorrent comparte sin límite global y, si un torrent tiene límite propio, lo detiene al alcanzarlo sin borrarlo. Cada indexador de Prowlarr fija su criterio en **Torrent Settings**, y Prowlarr lo transmite a Radarr y Sonarr. En los públicos, `Seed Ratio` y `Seed Time` a `0` detienen el torrent al completarse. Radarr o Sonarr lo importan y después lo retiran con **Remove Completed**. En los privados, deja ambos campos vacíos para que sigan compartiendo.
 

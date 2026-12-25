@@ -1,0 +1,34 @@
+# Radarr y Sonarr necesitan un único montaje para enlazar descargas y biblioteca.
+x-data-hdd: &data-hdd
+  type: bind
+  source: ${MEDIA_DATA_DIR:?Define el directorio de datos en el disco montado}
+  target: /data
+  bind:
+    create_host_path: false
+
+x-library-hdd: &library-hdd
+  <<: *data-hdd
+  source: ${MEDIA_DATA_DIR:?Define el directorio de datos en el disco montado}/library
+  target: /data/library
+
+services:
+  jellyfin:
+    restart: "on-failure:5"
+    volumes:
+      - <<: *library-hdd
+        read_only: true
+  radarr:
+    restart: "on-failure:5"
+    volumes: [*data-hdd]
+  sonarr:
+    restart: "on-failure:5"
+    volumes: [*data-hdd]
+  bazarr:
+    restart: "on-failure:5"
+    volumes: [*library-hdd]
+  qbittorrent:
+    restart: "on-failure:5"
+    volumes:
+      - <<: *data-hdd
+        source: ${MEDIA_DATA_DIR:?Define el directorio de datos en el disco montado}/torrents
+        target: /data/torrents

@@ -1,0 +1,22 @@
+# Añadir al final de COMPOSE_FILE. El mismo árbol contiene .store y las bibliotecas.
+x-library: &library
+  type: bind
+  source: ${MUSIC_DIR:?Define el directorio de música en el disco montado}
+  target: /music
+  bind:
+    create_host_path: false
+
+services:
+  init:
+    volumes:
+      - <<: *library
+        target: /srv/music
+  music:
+    restart: "on-failure:5"
+    volumes:
+      - *library
+  navidrome:
+    restart: "on-failure:5"
+    volumes:
+      - <<: *library
+        read_only: true
