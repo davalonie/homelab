@@ -11,7 +11,7 @@ En **06 · Red** están DNS, Proxy inverso y VPN. Desde **Explorar** se accede a
 | 08b · Seguridad de RustDesk | Autenticación del panel, auditoría, paquetes, avisos y eventos | La presencia de un visitante en el formulario de acceso no acredita un intento de inicio de sesión. Las auditorías dependen del envío de los clientes. |
 | 08c · Nginx | HTTP y HTTPS, clases de respuesta, tiempos de cabecera y petición, bits/s, recortes y eventos | Incluye los servidores virtuales que heredan el registro. Las conexiones nativas de RustDesk se observan en 08b. |
 | 08d · Registro de actividad | Accesos, administración, motor, Nginx y episodios del cortafuegos | Los filtros afectan a los seis contadores y al listado. Las entradas agrupadas representan una ronda de recogida. |
-| 11 · Multimedia | Catálogo de Jellyfin y Navidrome, lectura, CPU y RAM de los cuatro servicios, monitores de Kuma | Los recuentos proceden de SQLite. La lectura de Requiem y Aurral comprueba HTTP. Las sesiones de reproducción requieren una fuente autorizada adicional. |
+| 11 · Multimedia | Catálogo de Jellyfin y Navidrome, lectura, CPU y RAM de los tres servicios, monitores de Kuma | Los recuentos proceden de SQLite. La lectura de Requiem comprueba HTTP. Las sesiones de reproducción requieren una fuente autorizada adicional. |
 | 11b · Gestión multimedia | Solicitudes de Seerr, colas, alertas y faltantes de Radarr y Sonarr, estados de Prowlarr y subtítulos pendientes de Bazarr | Los avisos y errores de cola son indicadores binarios. Los estados de indexadores cuentan las entradas que devuelve la API. |
 | 11c · Descargas | Estado y red compartida de Gluetun, reanudaciones persistidas, acceso a la API de qBittorrent, FlareSolverr y contadores de Docker | La red compartida por sí sola no acredita la salida por VPN. Las reanudaciones incluyen elementos detenidos. El tráfico y la E/S corresponden al contenedor entero. |
 | 12 · Aplicaciones | Immich, Overleaf y Vaultwarden. PostgreSQL, MongoDB, Redis y Valkey se observan junto a su aplicación | Los recuentos excluyen nombres y contenido. Las conexiones incluyen al lector. Cada caché se identifica por su proyecto. |
@@ -187,9 +187,19 @@ bash tests/logs.sh
 
 El ensayo de registros requiere LOKI y ALLOY con las rutas locales de los binarios. Se comprobó el borrado físico del bloque sintético de 96 h y la conservación del de 1 h. Se evaluaron trece reglas sin configurar entregas externas. Los avisos de disponibilidad siguen en Kuma.
 
+## Retirada de una aplicación
+
+Comprueba el destino real del proxy y si el nombre DNS pertenece a una regla compartida. Retira solo la ruta y las variables exclusivas. Valida la configuración antes de recargar Caddy. Comprueba el código del nombre retirado y la disponibilidad de los servicios vecinos.
+
+El emisor y el receptor exigen las mismas claves en cada lote. Para retirar una sonda, coordina el cambio del mapa privado de hosts, el contrato de ambos extremos, el filtro de Alloy y la regla de inventario. El receptor carga el contrato en memoria y necesita reiniciarse al cambiarlo. Comprueba dos rondas completas, la edad de las muestras y las alertas. Conserva los eventos históricos hasta el vencimiento de su retención.
+
+Un intervalo puede generar dos eventos por la misma petición si suben tanto el contador de respuestas 5xx como el de errores del proxy. Para contar respuestas consulta los incrementos de los contadores por servicio. Para investigar el motivo consulta el registro local del proxy sin publicar solicitudes, direcciones ni cabeceras.
+
 ## Presupuesto y reversión
 
-La comprobación con 38 fuentes dio 366 muestras por minuto sobre 416 en apps-local tras incorporar cuatro contadores de respuestas 2xx y 237 sobre 256 en docker-local. El incremento conjunto de 388 muestras por minuto equivale a unos 48–96 MiB de datos comprimidos en 90 días a 1–2 bytes por muestra, antes de índices, series automáticas y registro de escritura. Los últimos bloques previos rondaban 40 MiB/día. Reservando nueve días de compactación y 0,35 GiB de escritura se superaría el objetivo de 4 GiB si se mantuviese ese ritmo. Revisar al cerrar bloques y comparar una semana completa. El límite de tamaño puede reducir el periodo efectivo.
+El inventario actual reúne 36 fuentes. Se retiraron una sonda de multimedia y una ruta del proxy. El máximo teórico de apps-local es de 351 muestras por ronda con los contadores 2xx. Los eventos antiguos permanecen disponibles durante el plazo normal de retención.
+
+La comprobación anterior con 38 fuentes dio 366 muestras por minuto sobre 416 en apps-local tras incorporar cuatro contadores de respuestas 2xx y 237 sobre 256 en docker-local. El incremento conjunto de 388 muestras por minuto equivale a unos 48–96 MiB de datos comprimidos en 90 días a 1–2 bytes por muestra, antes de índices, series automáticas y registro de escritura. Los últimos bloques previos rondaban 40 MiB/día. Reservando nueve días de compactación y 0,35 GiB de escritura se superaría el objetivo de 4 GiB si se mantuviese ese ritmo. Revisar al cerrar bloques y comparar una semana completa. El límite de tamaño puede reducir el periodo efectivo.
 
 Para revertir solo 08d, restaurar el emisor antes que el receptor, recuperar la configuración de Alloy y las cuatro vistas anteriores de 08, 08b, 08c y 14. Retirar el JSON de 08d y verificar las 26 vistas previas sin borrar históricos.
 

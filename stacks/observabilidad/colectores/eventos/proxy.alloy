@@ -10,7 +10,7 @@ loki.source.file "proxy" {
 
 loki.process "filtro" {
 	stage.match {
-		selector = "{aplicacion=\"caddy\"} !~ \"^[0-9]{10} (caddy|http_(proxmox|authentik|requiem|jellyfin|seerr|vaultwarden|immich|overleaf|grafana|kuma|adicional|rdpanel)) (info lectura_(correcta|recuperada)|error fallo_lectura|aviso incremento_c4|error incremento_(c5|errores))$\""
+		selector = "{aplicacion=\"caddy\"} !~ \"^[0-9]{10} (caddy|http_(proxmox|authentik|requiem|jellyfin|seerr|vaultwarden|immich|overleaf|grafana|kuma|rdpanel)) (info lectura_(correcta|recuperada)|error fallo_lectura|aviso incremento_c4|error incremento_(c5|errores))$\""
 		action   = "drop"
 	}
 

@@ -429,7 +429,7 @@ def multimedia():
             "short",
         ),
     )
-    v.recursos("jellyfin|requiem|aurral|navidrome", "jellyfin|music|aurral|navidrome")
+    v.recursos("jellyfin|requiem|navidrome", "jellyfin|music|navidrome")
     v.kuma("Jellyfin|Requiem")
     return v
 

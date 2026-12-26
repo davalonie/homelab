@@ -3,7 +3,7 @@
 import math
 import os
 
-PROXY = "proxmox authentik requiem jellyfin seerr vaultwarden immich overleaf grafana kuma adicional rdpanel".split()
+PROXY = "proxmox authentik requiem jellyfin seerr vaultwarden immich overleaf grafana kuma rdpanel".split()
 CORTES = ("0.005", "0.01", "0.025", "0.05", "0.1", "0.25", "0.5", "1", "2.5", "5", "10", "+Inf")
 HTTP = "c2 c3 c4 c5 errores segundos entrada salida primero respuestas".split()
 VPN = "activo conocidos online anunciadas aprobadas avisos entrada salida entrada_directa salida_directa entrada_derp salida_derp entrada_relay salida_relay descartados".split()
@@ -12,7 +12,6 @@ APPS = {
     "jellyfin": "peliculas episodios",
     "navidrome": "pistas albumes artistas",
     "requiem": "",
-    "aurral": "",
     "flaresolverr": "",
     "immich": "elementos conexiones bytes",
     "overleaf": "",

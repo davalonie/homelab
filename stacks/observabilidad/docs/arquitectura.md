@@ -26,7 +26,7 @@
 | 08d | Registro de actividad | Accesos, administración, motor, Nginx y episodios de descartes. Filtros de origen y resultado | Activa |
 | 09 | Disponibilidad | Sondas de Uptime Kuma | Activa |
 | 10 | Bases de datos | SQL Server y futuros motores de uso propio | Activa en SQL Server |
-| 11 | Multimedia | Jellyfin, Navidrome, Requiem y Aurral | Activa |
+| 11 | Multimedia | Jellyfin, Navidrome y Requiem | Activa |
 | 11b | Gestión multimedia | Seerr, Radarr, Sonarr, Prowlarr y Bazarr | Activa |
 | 11c | Descargas | qBittorrent, estado de Gluetun y FlareSolverr | Activa |
 | 12 | Aplicaciones | Immich, Overleaf, Vaultwarden y otras herramientas personales | Activa |

@@ -290,7 +290,6 @@ def app(k, cs):
         "immich": (2283, "/api/server/ping"),
         "overleaf": (80, "/status"),
         "requiem": (8000, "/health"),
-        "aurral": (3001, "/"),
         "flaresolverr": (8191, "/"),
         "vaultwarden": (80, "/alive"),
     }[k]

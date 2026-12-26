@@ -1,6 +1,7 @@
 """Contratos de los lectores y navegación entre paneles sin datos privados."""
 
 import json
+import re
 import sqlite3
 import sys
 import tempfile
@@ -158,7 +159,7 @@ class Aplicaciones(unittest.TestCase):
 
     def test_presupuesto(self):
         total = "".join(a.render(m, ceros(m), 1) for m in a.CONTRATO)
-        self.assertEqual(len(total.splitlines()), 362)
+        self.assertEqual(len(total.splitlines()), 347)
         actual = ceros("rustdesk")
         anterior = a.render("rustdesk", actual, 1)
         actual["nginx"].update(dict.fromkeys(a.CAMPOS_2XX, 0))
@@ -170,9 +171,9 @@ class Aplicaciones(unittest.TestCase):
             with self.assertRaises(ValueError):
                 a.render("rustdesk", actual, 1)
             actual["nginx"][campo] = 0
-        self.assertEqual(total.count("homelab_app_success{"), 38)
+        self.assertEqual(total.count("homelab_app_success{"), 36)
         self.assertEqual(total.count("bucket{"), 2 * len(a.CORTES))
-        self.assertIn("== 38)", (STACK / "propuestas/alertas.yaml").read_text())
+        self.assertIn("== 36)", (STACK / "propuestas/alertas.yaml").read_text())
         self.assertIn("sample_limit: 416", (STACK / "colectores/apps-local.yaml").read_text())
 
     def test_filtrado(self):
@@ -195,6 +196,18 @@ class Aplicaciones(unittest.TestCase):
         self.assertIn('success{servicio="jellyfin"} 0', txt)
         self.assertNotIn('servicio="jellyfin",campo=', txt)
         self.assertIn('success{servicio="immich"} 1', txt)
+
+    def test_inventario_proxy(self):
+        archivo = STACK / "colectores/eventos/proxy.alloy"
+        aliases = re.findall(r"http_\(([^)]+)\)", archivo.read_text())
+        self.assertEqual(aliases, ["|".join(a.PROXY)])
+        hosts = {k + ".invalid": k for k in a.PROXY}
+        muestra = b'caddy_http_request_duration_seconds_count{handler="subroute",host="retirado.invalid",code="502"} 1\n'
+        self.assertEqual(fuentes.proxy(muestra, hosts), ceros("caddy"))
+        with self.assertRaises(ValueError):
+            fuentes.proxy(muestra, {**hosts, "retirado.invalid": "retirado"})
+        with self.assertRaises(ValueError):
+            a.render("apps", {**ceros("apps"), "retirado": None}, 60)
 
     def test_http_y_eventos(self):
         hosts = {k + ".invalid": k for k in a.PROXY}

@@ -86,7 +86,7 @@ groups:
       - alert: AplicacionesIncompletas
         expr: |
           (up{job="apps-local"} == 1)
-          unless on () (count(homelab_app_success{job="apps-local"}) == 38)
+          unless on () (count(homelab_app_success{job="apps-local"}) == 36)
         for: 5m
         labels: {nivel: aviso}
         annotations:
