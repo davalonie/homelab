@@ -74,9 +74,15 @@ class Storage(unittest.TestCase):
     def test_immich(self):
         services = self.config("immich", UPLOAD_LOCATION="/test/immich", DB_PASSWORD="example",
                                THUMB_LOCATION="/test/thumbs", PROFILE_LOCATION="/test/profile",
-                               DB_DATA_LOCATION="/test/db")
+                               DB_DATA_LOCATION="/test/db", SERVER_CACHE_LOCATION="/test/cache")
         server = services["immich-server"]
         self.bind(server, "/data", "/test/immich")
+        self.bind(server, "/cache", "/test/cache")
+        ml = services["immich-machine-learning"]
+        self.assertEqual([(v["type"], v["source"], v["target"]) for v in ml["volumes"]],
+                         [("volume", "model-cache", "/cache")])
+        self.assertEqual(server["image"].split(":")[1], ml["image"].split(":")[1])
+        self.assertNotIn("-upgrade", services["database"]["image"])
         for name in ("thumbs", "profile"):
             self.bind(server, f"/data/{name}", f"/test/{name}")
         self.bind(services["database"], "/var/lib/postgresql/data", "/test/db")

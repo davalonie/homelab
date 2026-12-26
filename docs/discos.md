@@ -12,14 +12,14 @@ flowchart LR
     HDD --> V[Películas, series y descargas]
     HDD --> I[Fototeca, vídeos y volcados]
     Local --> A[Aplicaciones, bases de datos y cachés]
-    Local --> P[Miniaturas y perfiles de Immich]
+    Local --> P[Miniaturas, perfiles y caché de Immich]
 ```
 
 | Proyecto | Disco externo | Disco local |
 | --- | --- | --- |
 | [Música](../stacks/music/README.md) | `MUSIC_DIR` completo, incluidos `.store` y los enlaces de cada cuenta | `MUSIC_RUNTIME_DIR` con bases de datos, claves, caché y estado de Navidrome |
 | [Media](../stacks/media/README.md) | `MEDIA_DATA_DIR` con `library` y `torrents` | `MEDIA_CONFIG_DIR` y `MEDIA_CACHE_DIR` |
-| [Immich](../stacks/immich/README.md) | `UPLOAD_LOCATION` con originales, vídeos y volcados | PostgreSQL, modelos, `THUMB_LOCATION` y `PROFILE_LOCATION` |
+| [Immich](../stacks/immich/README.md) | `UPLOAD_LOCATION` con originales, vídeos y volcados | PostgreSQL, modelos, `SERVER_CACHE_LOCATION`, `THUMB_LOCATION` y `PROFILE_LOCATION` |
 
 ## Montaje en Debian
 
@@ -63,6 +63,7 @@ UPLOAD_LOCATION=/mnt/bibliotecas/immich
 THUMB_LOCATION=/srv/local/immich/thumbs
 PROFILE_LOCATION=/srv/local/immich/profile
 DB_DATA_LOCATION=/srv/local/immich/postgres
+SERVER_CACHE_LOCATION=/srv/local/immich/cache
 ```
 
 Conserva las demás variables privadas. Valida en cada directorio con `docker compose config --quiet`. Evita compartir la salida completa de `config`, que puede contener credenciales. Mantén los UID y GID de los procesos y respeta los permisos de las carpetas privadas. Los montajes externos exigen rutas existentes. Jellyfin y Navidrome solo pueden leer sus bibliotecas.
