@@ -35,6 +35,8 @@ Valida con `findmnt --verify`, recarga systemd y arranca la unidad de montaje. C
 
 Para SMART, prueba primero el acceso desde Debian. Solo si el puente lo requiere, configura la excepción de UAS para su modelo concreto en la VM y comprueba su inclusión en el initramfs. Si la unidad de smartmontools excluye máquinas virtuales, usa un override limitado al dispositivo por WWN. La opción `-n standby,q` evita sondeos periódicos durante el reposo. El registro inicial del disco puede despertarlo. Revisa la actividad de ext4 y los escaneos de las aplicaciones antes de decidir una política de reposo.
 
+La [monitorización del HDD](../stacks/observabilidad/colectores/hdd.md) cubre el montaje, la capacidad, la actividad y SMART en las vistas 07 y 07c.
+
 ## Configuración privada de Compose
 
 Cada proyecto tiene una variante opcional `compose.hdd.yaml`. Añádela al final de `COMPOSE_FILE` en su propio `.env`. Los proyectos que usan únicamente almacenamiento local pueden seguir con la configuración base. Ejemplos para tres proyectos distintos:

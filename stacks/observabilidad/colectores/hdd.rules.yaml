@@ -1,0 +1,60 @@
+groups:
+  - name: bibliotecas_usb
+    interval: 1m
+    rules:
+      - alert: HDDRecogidaInterrumpida
+        expr: |
+          absent(homelab_hdd_fs_timestamp_seconds{job="node",host="debian"})
+          or time() - homelab_hdd_fs_timestamp_seconds{job="node",host="debian"} > 180
+          or homelab_hdd_fs_success{job="node",host="debian"} == 0
+        for: 3m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Falta una muestra válida del montaje de bibliotecas"
+      - alert: HDDMontajeNoDisponible
+        expr: homelab_hdd_mount_state{job="node",host="debian"} != 1
+        for: 2m
+        labels: {nivel: critico}
+        annotations:
+          summary: "El HDD está ausente, sin montar o en solo lectura"
+      - alert: HDDSinMargen
+        expr: homelab_hdd_avail_bytes{job="node",host="debian"} / (homelab_hdd_size_bytes{job="node",host="debian"} > 0) < 0.05
+        for: 15m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Queda menos del 5 % del HDD"
+      - alert: HDDSondeoSMART
+        expr: |
+          (absent(homelab_hdd_smart_timestamp_seconds{job="node",host="debian"})
+          or time() - homelab_hdd_smart_timestamp_seconds{job="node",host="debian"} > 1300
+          or homelab_hdd_smart_success{job="node",host="debian"} == 0)
+          and on(job,host) (homelab_hdd_present{job="node",host="debian"} == 1)
+        for: 5m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "El HDD está presente pero el sondeo SMART falla o se ha detenido"
+      - alert: HDDSalud
+        expr: |
+          homelab_hdd_healthy{job="node",host="debian"} == 0
+          or homelab_hdd_pending_sectors{job="node",host="debian"} > 0
+          or homelab_hdd_uncorrectable_sectors{job="node",host="debian"} > 0
+          or homelab_hdd_ext4_errors{job="node",host="debian"} > 0
+          or (homelab_hdd_selftest_status{job="node",host="debian"} >= 3 and homelab_hdd_selftest_status{job="node",host="debian"} <= 8)
+        labels: {nivel: critico}
+        annotations:
+          summary: "Revisar el estado SMART, el último autotest y los errores de ext4"
+      - alert: HDDContadoresEnAumento
+        expr: |
+          delta(homelab_hdd_crc_errors{job="node",host="debian"}[1h]) > 0
+          or delta(homelab_hdd_reallocated_sectors{job="node",host="debian"}[1h]) > 0
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Han aumentado los errores CRC o los sectores reasignados del HDD"
+      - alert: HDDTemperaturaElevada
+        expr: |
+          (homelab_hdd_temperature_celsius{job="node",host="debian"} >= 50)
+          and (time() - homelab_hdd_smart_timestamp_seconds{job="node",host="debian"} < 1300)
+        for: 11m
+        labels: {nivel: aviso}
+        annotations:
+          summary: "Temperatura sostenida del HDD de al menos 50 °C"

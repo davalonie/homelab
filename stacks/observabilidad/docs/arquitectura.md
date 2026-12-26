@@ -1,6 +1,6 @@
 # Arquitectura acordada para Grafana
 
-**Actualizado el 19 de diciembre de 2026.** Hay 27 vistas activas. La [galería](galeria.md) documenta la etapa anterior. Las once nuevas se describen en [Servicios](servicios-activos.md). El diagrama inicial aún agrupa Debian y Docker.
+**Actualizado el 26 de diciembre de 2026.** Hay 28 vistas activas. La [galería](galeria.md) documenta la etapa anterior. Las once vistas de servicios se describen en [Servicios](servicios-activos.md). El diagrama inicial aún agrupa Debian y Docker.
 
 | Nº | Vista | Alcance | Estado |
 | --- | --- | --- | --- |
@@ -19,6 +19,7 @@
 | 06d | VPN | Tailscale, rutas y tráfico del router de subred | Activa |
 | 07 | Almacenamiento | Capacidad, rendimiento y evolución | Activa |
 | 07b | Salud NVMe | SMART, reserva, temperatura y desgaste | Activa |
+| 07c | [Salud HDD](../colectores/hdd.md) | SMART, reposo, mecánica y diagnóstico | Activa |
 | 08 | RustDesk y RD Panel | Presencia y relay agregados | Activa |
 | 08b | Seguridad de RustDesk | Autenticación, auditoría, avisos y contadores de red | Activa |
 | 08c | Nginx | Respuestas web y API, tiempos, tráfico y eventos | Activa |

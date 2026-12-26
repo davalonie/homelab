@@ -1,0 +1,88 @@
+rule_files:
+  - hdd.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'homelab_hdd_mount_state{job="node",host="debian"}'
+        values: '1 0 0 0 1 2 2 2'
+      - series: 'homelab_hdd_avail_bytes{job="node",host="debian"}'
+        values: '4+0x16'
+      - series: 'homelab_hdd_size_bytes{job="node",host="debian"}'
+        values: '100+0x16'
+      - series: 'homelab_hdd_smart_timestamp_seconds{job="node",host="debian"}'
+        values: '0+0x9 600+0x9'
+      - series: 'homelab_hdd_temperature_celsius{job="node",host="debian"}'
+        values: '51+0x11'
+      - series: 'homelab_hdd_pending_sectors{job="node",host="debian"}'
+        values: '0 1'
+      - series: 'homelab_hdd_present{job="node",host="debian"}'
+        values: '1+0x12'
+      - series: 'homelab_hdd_smart_success{job="node",host="debian"}'
+        values: '1+0x12'
+      - series: 'homelab_hdd_standby{job="node",host="debian"}'
+        values: '0+0x11 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HDDMontajeNoDisponible
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HDDMontajeNoDisponible
+        exp_alerts: &ausente
+          - exp_labels: &critico {job: node, host: debian, nivel: critico}
+            exp_annotations:
+              summary: "El HDD está ausente, sin montar o en solo lectura"
+      - eval_time: 4m
+        alertname: HDDMontajeNoDisponible
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: HDDMontajeNoDisponible
+        exp_alerts: *ausente
+      - eval_time: 16m
+        alertname: HDDSinMargen
+        exp_alerts:
+          - exp_labels: &aviso {job: node, host: debian, nivel: aviso}
+            exp_annotations:
+              summary: "Queda menos del 5 % del HDD"
+      - eval_time: 1m
+        alertname: HDDSalud
+        exp_alerts:
+          - exp_labels: *critico
+            exp_annotations:
+              summary: "Revisar el estado SMART, el último autotest y los errores de ext4"
+      - eval_time: 11m
+        alertname: HDDTemperaturaElevada
+        exp_alerts:
+          - exp_labels: *aviso
+            exp_annotations:
+              summary: "Temperatura sostenida del HDD de al menos 50 °C"
+      - eval_time: 12m
+        alertname: HDDSondeoSMART
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HDDRecogidaInterrumpida
+        exp_alerts:
+          - exp_labels: *aviso
+            exp_annotations:
+              summary: "Falta una muestra válida del montaje de bibliotecas"
+  - interval: 1m
+    input_series:
+      - series: 'homelab_hdd_present{job="node",host="debian"}'
+        values: '1+0x9'
+      - series: 'homelab_hdd_crc_errors{job="node",host="debian"}'
+        values: '0 1 1'
+      - series: 'homelab_hdd_reallocated_sectors{job="node",host="debian"}'
+        values: '5+0x9'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HDDContadoresEnAumento
+        exp_alerts:
+          - exp_labels: *aviso
+            exp_annotations:
+              summary: "Han aumentado los errores CRC o los sectores reasignados del HDD"
+      - eval_time: 7m
+        alertname: HDDSondeoSMART
+        exp_alerts:
+          - exp_labels: *aviso
+            exp_annotations:
+              summary: "El HDD está presente pero el sondeo SMART falla o se ha detenido"

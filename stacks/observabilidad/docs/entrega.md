@@ -1,8 +1,10 @@
-# Estado de observabilidad · 20 de diciembre de 2026
+# Estado de observabilidad · 26 de diciembre de 2026
 
 ## Disponible en Grafana
 
-Las 27 definiciones cargadas coinciden con los archivos en disco. [08d · Registro de actividad](servicios-activos.md) está enlazada desde 08, 08b, 08c y 14. Se comprobaron las 79 consultas de Prometheus de las vistas afectadas, los recuentos y filtros de Loki y las cinco vistas en cuatro anchos de pantalla. El laboratorio verificó el catálogo de 71 tipos de evento. La recogida mantiene la misma frecuencia y las mismas series.
+Grafana tiene 28 vistas. Se contrastaron los paneles y enlaces de 07, 07b y 07c con los archivos aprovisionados. Se evaluaron las 37 consultas nuevas del [HDD](../colectores/hdd.md) en seis periodos. Las siete reglas del disco se suman a las trece existentes.
+
+En la entrega anterior, las 27 definiciones cargadas coincidían con los archivos en disco. [08d · Registro de actividad](servicios-activos.md) está enlazada desde 08, 08b, 08c y 14. Se comprobaron las 79 consultas de Prometheus de las vistas afectadas, los recuentos y filtros de Loki y las cinco vistas en cuatro anchos de pantalla. El laboratorio verificó el catálogo de 71 tipos de evento. La recogida mantiene la misma frecuencia y las mismas series.
 
 En [08d](servicios-activos.md#detalle-opcional-con-ip-y-país) se activó el detalle de IP, país aproximado y motivo. Se contrastaron los recuentos con y sin filtro de componente y se probaron ambos formatos de evento en Alloy. Los nombres se consultan en la auditoría de RD Panel. El 20 de diciembre se comprobó que la IP de tres intentos coincidía con Nginx y se verificaron las consultas de 08b, 08d y 14. Se corrigió el seguimiento de archivos que aún no existen al arrancar Alloy. El [ensayo de arranque](../tests/arranque_eventos.py) comprueba las cuatro fuentes y la rotación.
 

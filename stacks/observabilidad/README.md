@@ -8,11 +8,11 @@ Grafana, Prometheus, Uptime Kuma, PVE Exporter, Alloy, Loki y el archivo energé
 
 [Ampliar el diagrama](docs/Arquitectura%20de%20observabilidad.png) · [Arquitectura general del homelab](../../README.md#arquitectura) · [Mapa de paneles](docs/arquitectura.md)
 
-El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 27 vistas activas. Desde **06 · Red** abre [06b · DNS](colectores/envio/README.md) para comparar consultas, bloqueos, caché y errores de Pi-hole.
+El diagrama es anterior a la separación de **03b · VM Debian** y **04 · Docker**. Consulta el [mapa actual](docs/arquitectura.md) para ver las 28 vistas activas. Desde **06 · Red** abre [06b · DNS](colectores/envio/README.md) para comparar consultas, bloqueos, caché y errores de Pi-hole.
 
 Las flechas moradas siguen el flujo de los datos. Prometheus consulta periódicamente Node Exporter en Proxmox y Debian, cAdvisor en la VM, PVE Exporter y Uptime Kuma. Grafana consulta Prometheus y muestra también el informe histórico que el proceso diario genera a partir de los cierres de energía guardados en SQLite.
 
-El ámbar discontinuo refleja la planificación original del diagrama. [Proxy, VPN, aplicaciones, identidad y eventos](docs/servicios-activos.md) ya están activos. Desde **08** se abren **08b · Seguridad de RustDesk**, **08c · Nginx** y **08d · Registro de actividad**. [El desglose de respuestas 2xx](docs/servicios-activos.md#cómo-interpretar-una-ráfaga-de-nginx) distingue API, HTML, estáticos y otros en 08c y en las ráfagas de 08d. [La investigación en 08d](docs/servicios-activos.md#detalle-opcional-con-ip-y-país) permite filtrar por IP, alias y país y abrir la auditoría de RD Panel. Un único Alloy lee eventos filtrados de Caddy, RustDesk y Nginx y los entrega a Loki. La integración de las copias y la lectura SMART del futuro HDD siguen pendientes.
+El ámbar discontinuo refleja la planificación original del diagrama. [Proxy, VPN, aplicaciones, identidad y eventos](docs/servicios-activos.md) ya están activos. Desde **08** se abren **08b · Seguridad de RustDesk**, **08c · Nginx** y **08d · Registro de actividad**. [El desglose de respuestas 2xx](docs/servicios-activos.md#cómo-interpretar-una-ráfaga-de-nginx) distingue API, HTML, estáticos y otros en 08c y en las ráfagas de 08d. [La investigación en 08d](docs/servicios-activos.md#detalle-opcional-con-ip-y-país) permite filtrar por IP, alias y país y abrir la auditoría de RD Panel. Un único Alloy lee eventos filtrados de Caddy, RustDesk y Nginx y los entrega a Loki. El [HDD de bibliotecas](colectores/hdd.md) está integrado en 07 y 07c. Sigue pendiente la integración de las copias independientes.
 
 ## Centro de control
 
