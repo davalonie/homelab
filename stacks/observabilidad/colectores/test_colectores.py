@@ -75,6 +75,42 @@ class DiscoLVM(unittest.TestCase):
         (self.disco.parent / "dm1" / "slaves" / "rama").symlink_to(otro)
         self.assertIsNone(mod.dispositivo_io(self.devs, self.raiz))
 
+    def test_discos_por_montaje_y_cambios_de_letra(self):
+        tabla = self.raiz.parent / "mountinfo"
+        rutas = {"nvme": "/", "hdd": "/volumen"}
+        (self.disco / "dev").write_text("8:0")
+        (self.raiz / "8:2").symlink_to(self.disco / "particion")
+        usb = self.raiz.parent / "usb"
+        for sub in ("device", "slaves", "part"):
+            (usb / sub).mkdir(parents=True)
+        (usb / "part/partition").write_text("1")
+        for minor in (16, 32):
+            (usb / "dev").write_text(f"8:{minor}")
+            (self.raiz / f"8:{minor+1}").symlink_to(usb / "part")
+            tabla.write_text(f"1 0 8:2 / / rw - ext4 root rw\n2 1 8:{minor+1} / /volumen rw - ext4 usb rw\n")
+            self.assertEqual(mod.discos_montados(rutas, self.raiz, tabla),
+                             {(8, 0): "nvme", (8, minor): "hdd"})
+        tabla.write_text("1 0 8:2 / / rw - ext4 root rw\n")
+        self.assertEqual(mod.discos_montados(rutas, self.raiz, tabla), {(8, 0): "nvme"})
+        tabla.write_text("1 0 8:2 / / rw - ext4 root rw\n2 1 8:2 / /volumen rw - ext4 root rw\n")
+        self.assertEqual(mod.discos_montados(rutas, self.raiz, tabla), {})
+
+    def test_desglose_solo_para_discos_conocidos(self):
+        io = stats(1)
+        filas = io["blkio_stats"]["io_service_bytes_recursive"]
+        discos = {(8, 0): "nvme", (8, 16): "hdd"}
+        self.assertNotIn("hdd_read_bytes_total", mod.consumo(io, True, discos))
+        filas.extend([dict(f, minor=16, value=2*f["value"]) for f in filas])
+        datos = mod.consumo(io, True, discos)
+        self.assertEqual(datos["read_bytes_total"], 60)
+        self.assertEqual(datos["written_bytes_total"], 90)
+        self.assertEqual(datos["hdd_read_bytes_total"], 40)
+        self.assertEqual(datos["nvme_written_bytes_total"], 30)
+        filas.append(filas[-1])
+        self.assertNotIn("written_bytes_total", mod.consumo(io, True, discos))
+        with patch.object(mod, "dispositivo_io", return_value=None):
+            self.assertNotIn("read_bytes_total", mod.consumo(io, True, {(8, 0): "nvme"}))
+
 
 class MotorSimulado(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -133,6 +169,26 @@ class Colectores(unittest.TestCase):
             subprocess.run(["promtool", "check", "metrics"], input=texto, text=True, check=True)
         return {s.split("{")[0].removeprefix(f"homelab_{tipo}_"): float(s.split(" ")[1])
                 for s in texto.splitlines() if not s.startswith("#")}
+
+    @patch.object(mod, "discos_montados", return_value={(8, 0): "nvme", (8, 16): "hdd"})
+    @patch.object(mod, "inventario", return_value=[FILA])
+    @patch.object(mod, "estadisticas")
+    def test_contadores_tras_alta_y_reinicio(self, estadisticas, inventario, discos):
+        def carga(n):
+            datos = stats(n)
+            filas = datos["blkio_stats"]["io_service_bytes_recursive"]
+            filas.extend([dict(f, minor=16, value=2*f["value"]) for f in filas])
+            return datos
+        inventario.return_value = [FILA.copy()]
+        estadisticas.side_effect = [carga(n) for n in (20, 21, 100, 102)]
+        for i, incremento in enumerate((0, 1, 1, 3)):
+            if i == 2:
+                inventario.return_value[0][2] = "nuevo"
+            valores = self.obtener()
+            for op, paso in (("read", 20), ("written", 30)):
+                clave = op + "_bytes_total"
+                self.assertEqual(valores[clave], incremento*3*paso)
+                self.assertEqual(valores[clave], valores["nvme_"+clave]+valores["hdd_"+clave])
 
     @unittest.skipUnless(Path("/usr/bin/docker").exists(), "falta cliente Docker")
     def test_cliente_real_solo_socket_falso(self):

@@ -153,7 +153,36 @@ def dispositivo_io(dispositivos, raiz=Path("/sys/dev/block")):
     return None
 
 
-def consumo(stats, propia):
+def discos_montados(montajes, raiz=Path("/sys/dev/block"), tabla=Path("/proc/self/mountinfo")):
+    """Solo discos directos de la VM. No acceder al contenido del HDD ni sumar capas."""
+    if not montajes:
+        return {}
+    if not isinstance(montajes, dict) or montajes.keys() - {"nvme", "hdd"}:
+        raise ValueError("alias de disco")
+    try:
+        filas = [linea.split() for linea in tabla.read_text().splitlines()]
+        discos = {}
+        for alias_disco, ruta in montajes.items():
+            candidatos = {f[2] for f in filas if f[4] == ruta and f[3] == "/"}
+            if not candidatos:
+                continue
+            if len(candidatos) != 1:
+                return {}
+            nodo = (raiz / candidatos.pop()).resolve(strict=True)
+            if (nodo / "partition").is_file():
+                nodo = nodo.parent
+            if not (nodo / "device").is_dir() or any((nodo / "slaves").iterdir()):
+                return {}
+            mayor, menor = map(int, (nodo / "dev").read_text().split(":"))
+            if (mayor, menor) in discos:
+                return {}
+            discos[mayor, menor] = alias_disco
+        return discos
+    except (OSError, RuntimeError, ValueError, IndexError):
+        return {}
+
+
+def consumo(stats, propia, discos=None):
     datos = {}
     cpu = stats.get("cpu_stats", {}).get("cpu_usage", {})
     if "total_usage" in cpu:
@@ -163,13 +192,23 @@ def consumo(stats, propia):
         datos["memory_bytes"] = numero(memoria["usage"])
     io = stats.get("blkio_stats", {}).get("io_service_bytes_recursive") or []
     activos = [fila for fila in io if fila["op"].lower() in ("read", "write")]
-    dispositivo = dispositivo_io({(fila["major"], fila["minor"]) for fila in activos})
-    if dispositivo is not None:
-        activos = [fila for fila in activos if (fila["major"], fila["minor"]) == dispositivo]
-        for op, prefijo in (("read", "read"), ("write", "written")):
-            filas = [fila for fila in activos if fila["op"].lower() == op]
+    dispositivos = {(fila["major"], fila["minor"]) for fila in activos}
+    if not discos or not dispositivos.issubset(discos):
+        # LVM o topología desconocida. Mantener el criterio de una única raíz medida.
+        unico = dispositivo_io(dispositivos)
+        dispositivos = {unico} if unico is not None else set()
+    for op, prefijo in (("read", "read"), ("write", "written")):
+        valores = {}
+        for dev in dispositivos:
+            filas = [f for f in activos if (f["major"], f["minor"]) == dev and f["op"].lower() == op]
             if len(filas) == 1:
-                datos[prefijo + "_bytes_total"] = numero(filas[0]["value"])
+                valores[dev] = numero(filas[0]["value"])
+        if valores and len(valores) == len(dispositivos):
+            nombre = prefijo + "_bytes_total"
+            datos[nombre] = sum(valores.values())
+            for dev, valor in valores.items():
+                if discos and dev in discos:
+                    datos[discos[dev] + "_" + nombre] = valor
     # Se omiten túneles, loopback, espacios compartidos y enlaces ambiguos.
     enlaces = [v for k, v in (stats.get("networks") or {}).items() if re.fullmatch("eth[0-9]+", k)]
     if propia and len(enlaces) == 1:
@@ -194,7 +233,7 @@ def ciclo(antes, identidad, inicio, reinicios):
     }
 
 
-def capturar(claves, remoto=False):
+def capturar(claves, remoto=False, discos=None):
     """Proyectar la lectura en origen. Los índices remiten al catálogo de confianza."""
     indices = {k: i for i, k in enumerate(claves)}
     espacios = set()
@@ -214,7 +253,7 @@ def capturar(claves, remoto=False):
             if propia:
                 espacios.add(espacio)
             try:
-                datos = consumo(estadisticas(identidad), propia)
+                datos = consumo(estadisticas(identidad), propia, discos)
             except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError):
                 datos = {}
         if remoto:
@@ -234,7 +273,7 @@ def docker(config, estado, salida, muestras=None):
     previo = json.loads(estado.read_text()) if estado.exists() else {}
     siguiente = {k: v for k, v in previo.items() if k in catalogo.values()}
     if muestras is None:
-        muestras = capturar(catalogo)
+        muestras = capturar(catalogo, discos=discos_montados(config.get("discos_io")))
     estados = Counter(fila[1] for fila in muestras)
     sondas = Counter(fila[2] for fila in muestras if fila[1] == "running")
     if estados.keys() - set(ESTADOS) or sondas.keys() - SALUD.keys():

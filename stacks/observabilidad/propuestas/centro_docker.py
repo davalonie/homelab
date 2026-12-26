@@ -469,6 +469,44 @@ def accesos(lote, catalogo, vm):
                     )
 
 
+def desglosar_discos(nombre, dashboard):
+    """Conservar filtros, leyendas y enlaces de los totales en las tres vistas."""
+    detalle = nombre == "contenedor"
+    ids = (206,) if detalle else (134, 135)
+    paneles = dashboard["panels"]
+    modelos = [p for p in paneles if p["id"] in ids]
+    if len(modelos) != len(ids):
+        raise ValueError("Faltan los paneles de E/S originales")
+    if any(p["id"] in (207, 208, 160, 161, 162, 163) for p in paneles):
+        raise ValueError("Ya existen paneles en el intervalo reservado")
+    altura = modelos[0]["gridPos"]["h"]
+    inicio = modelos[0]["gridPos"]["y"] + altura
+    for p in paneles:
+        if p["gridPos"]["y"] >= inicio:
+            p["gridPos"]["y"] += altura * (1 if detalle else 2)
+    for j, modelo in enumerate(modelos):
+        modelo["description"] = (
+            "Caudal total de los discos identificados, promediado en cinco minutos. "
+            "Las capas de un mismo disco se cuentan una vez. Un hueco indica que faltan datos."
+        )
+        for i, (disco, titulo) in enumerate((("nvme", "NVMe"), ("hdd", "HDD"))):
+            p = deepcopy(modelo)
+            p["id"] = 207 + i if detalle else 160 + 2 * i + j
+            p["title"] = modelo["title"].replace("Disco ·", titulo + " ·", 1)
+            p["gridPos"].update(x=12 * (i if detalle else j), y=inicio + (0 if detalle else altura * i))
+            p["description"] = (
+                "E/S del disco virtual del sistema en NVMe." if i == 0 else "E/S del HDD de datos."
+            ) + " Media de cinco minutos. Solo aparece cuando el lector obtiene un contador de ese disco."
+            for t in p["targets"]:
+                t["expr"], cambios = re.subn(
+                    r"homelab_docker_(?=(?:read|written)_bytes_total\b)", f"homelab_docker_{disco}_", t["expr"]
+                )
+                if cambios != 1:
+                    raise ValueError("Consulta de disco inesperada")
+            paneles.append(p)
+    paneles.sort(key=lambda p: (p["gridPos"]["y"], p["gridPos"]["x"]))
+
+
 def generar(carpeta, catalogo):
     if carpeta.resolve().is_relative_to((BASE / "grafana").resolve()) or any(
         p.is_symlink() for p in carpeta.glob("*.json")
@@ -488,6 +526,8 @@ def generar(carpeta, catalogo):
     global_docker(lote["docker"], modelos, proyectos)
     compose(d, modelos, s, proyecto)
     contenedor(lote["contenedor"], modelos, s, proyecto)
+    for nombre in ("docker", "motores", "contenedor"):
+        desglosar_discos(nombre, lote[nombre])
     accesos(lote, catalogo, motores[0])
     for nombre, d in lote.items():
         d["panels"].sort(key=lambda p: (p["gridPos"]["y"], p["gridPos"]["x"]))

@@ -22,6 +22,22 @@ Las vistas 04, 04b y 04c calculan la tasa en B/s sobre cinco minutos. Hacen falt
 
 Para revertir el cambio, restaurar la copia previa de cada lector en su propio origen. Conservar el estado y comprobar la siguiente ronda de los cuatro motores. Las series anteriores seguirán disponibles hasta su caducidad.
 
+### Discos independientes en la VM
+
+Para una VM con la raíz en un disco virtual alojado en NVMe y un HDD de datos independiente, añade este campo junto a `motor` y `catalogo` en el JSON privado del lector local. Ajusta la ruta al montaje real.
+
+```json
+{
+  "discos_io": {"nvme": "/", "hdd": "/mnt/bibliotecas"}
+}
+```
+
+En cada ronda el lector resuelve los montajes con `/proc/self/mountinfo` y las particiones con `/sys/dev/block`. No abre la biblioteca ni consulta SMART. Los nombres indican la función de cada disco en esta VM. La serie NVMe mide la E/S atribuida al contenedor en el disco virtual, que puede diferir de las escrituras físicas del host por la caché y otras capas.
+
+Las vistas Docker, proyecto y contenedor conservan los totales y añaden lectura y escritura por disco. Cada réplica solo aporta series de los dispositivos que Docker identifica en sus estadísticas. Si los montajes apuntan al mismo disco o hay capas ambiguas, se conserva el criterio de una única raíz medida. El envío remoto de los LXC sigue usando el formato anterior.
+
+Guarda el lector, la configuración privada y las vistas antes de actualizar. Instala el lector local y espera dos rondas del temporizador. Comprueba en Prometheus las tasas de `homelab_docker_read_bytes_total`, `homelab_docker_nvme_read_bytes_total` y `homelab_docker_hdd_read_bytes_total` para una réplica que usa ambos discos. Repite con `written` en lugar de `read`. La primera ronda fija la referencia. Los huecos históricos se conservan. Para revertir, restaura los archivos guardados sin borrar los acumulados de uso.
+
 ## Lectura de otros LXC desde Proxmox
 
 Ruta anterior para reversión. Dejar los temporizadores del puente desactivados cuando se use el [envío local](envio/README.md).
