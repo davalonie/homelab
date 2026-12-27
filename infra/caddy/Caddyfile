@@ -65,7 +65,30 @@
 
 	import rustdesk-*.caddy
 
-	handle {
-		respond "Servicio no configurado" 404
+	# Uptime Kuma comprueba aquí que Caddy está vivo. Al resto se le corta.
+	@caddy_vivo {
+		host caddy.{$HOMELAB_ZONE}
+		remote_ip {$OBS_LXC_IP:192.0.2.50}
 	}
+	handle @caddy_vivo {
+		respond "ok" 200
+	}
+
+	# Nombre sin configurar: cortar sin responder.
+	handle {
+		abort
+	}
+}
+
+# HTTP: redirige solo los nombres de la zona. Por IP o con otro nombre, corta.
+http://*.{$HOMELAB_ZONE} {
+	redir https://{host}{uri} permanent
+}
+http:// {
+	abort
+}
+
+# TLS con un nombre bueno pero otra cabecera Host.
+https:// {
+	abort
 }

@@ -21,4 +21,6 @@ Ajusta el origen público de cada aplicación a su URL HTTPS, incluidos los call
 3. Valida la configuración antes de instalarla. Desde el directorio de preparación, ejecuta `caddy validate --config Caddyfile --adapter caddyfile --envfile .env`. Guarda una copia privada de la configuración anterior.
 4. Aplica la configuración y prueba desde un cliente autorizado. Si cambias variables cargadas por systemd, asegúrate de que el servicio reciba el entorno actualizado.
 
+La plantilla corta la conexión, sin responder, a quien entra por IP o con un nombre sin configurar. La única excepción es `caddy.HOMELAB_ZONE`, que contesta `200` a la dirección de `OBS_LXC_IP` para vigilar Caddy desde Uptime Kuma.
+
 Comprueba la resolución DNS y la confianza del certificado. Para diagnosticar un error, compara el acceso al backend desde el proxy con la petición HTTPS desde el cliente. Si usas [Uptime Kuma](../stacks/observabilidad/README.md#disponibilidad-con-kuma), comprueba la ruta también desde el monitor.
