@@ -1,0 +1,52 @@
+# Entrada a RD Panel desde Internet. Solo responde a quien llega con el nombre correcto.
+# Sustituye 192.0.2.70 por BIND_IP y soporte.example.org por el nombre público.
+
+# IP, otro nombre o ninguno: cortar sin responder.
+server {
+    listen 192.0.2.70:80 default_server;
+    server_name _;
+    location / { return 444; }
+}
+server {
+    listen 192.0.2.70:443 ssl default_server;
+    server_name _;
+    # Rechaza el TLS sin enseñar el certificado, que revelaría el nombre.
+    ssl_reject_handshake on;
+    # HTTP sin cifrar en el puerto 443.
+    error_page 497 @cortar;
+    location @cortar { return 444; }
+    location / { return 444; }
+}
+
+# HTTP: solo la validación del certificado.
+server {
+    listen 192.0.2.70:80;
+    server_name soporte.example.org;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        try_files $uri =404;
+    }
+    location / { return 444; }
+}
+
+server {
+    listen 192.0.2.70:443 ssl;
+    server_name soporte.example.org;
+
+    ssl_certificate     /etc/letsencrypt/live/soporte.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/soporte.example.org/privkey.pem;
+
+    # Interfaz del panel, su administración y la API que usan los clientes.
+    location ~ ^/(|login/?|assets/.+|favicon[.]svg|apple-touch-icon[.]png|(devices|users|groups|address-books|acl|approvals|audit|identity-providers|server|settings|my|about|forbidden|connect|reset-password)(/.*)?|api/v1/(admin|events)(/.*)?|api/(login-options|login|logout|currentUser|sysinfo|sysinfo_ver|heartbeat))$ {
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_pass http://192.0.2.70:21114;
+    }
+
+    # Los clientes de RustDesk esperan 404 en las rutas de API no publicadas.
+    location /api/ { return 404; }
+    location / { return 444; }
+}
