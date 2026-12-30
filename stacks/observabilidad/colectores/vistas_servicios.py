@@ -593,7 +593,7 @@ def aplicaciones():
         ("Cachés · comandos/s", dato("redis_immich|redis_overleaf", "comandos", True), "ops"),
     )
     v.recursos("immich|overleaf|vaultwarden|" + db, "immich-server|sharelatex|vaultwarden")
-    v.kuma("Immich|Overleaf|Vaultwarden")
+    v.kuma("Immich|OpenCloud|Overleaf|Vaultwarden")
     return v
 
 
