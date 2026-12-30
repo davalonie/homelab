@@ -58,6 +58,14 @@ docker image tag overleaf-sharelatex:antes-texlive overleaf-sharelatex:latest &&
 
 La reversión afecta a la imagen local. Antes de volver a construir, revisa el Dockerfile, ya que el servicio usa `pull_policy: build`.
 
+## Sincronización con GitHub
+
+CE+ incluye el módulo, que está desactivado por defecto. Crea una OAuth App en GitHub, en **Settings → Developer settings → OAuth Apps**, con la dirección pública de Overleaf como **Homepage URL** y `OVERLEAF_SITE_URL/user/github-sync/oauth2/callback` como **Authorization callback URL**. Basta con que tu navegador llegue a esa dirección, así que sirve un dominio privado. [Guía de CE+](https://github.com/yu-i-i/overleaf-cep/wiki/Extended-CE:-Git-Synchronization)
+
+En `.env`, escribe `GITHUB_SYNC_ENABLED=true` y los dos valores de la aplicación. Aplica el cambio con `docker compose up -d --no-deps --no-build --wait sharelatex` y conecta tu cuenta en **Account Settings**.
+
+La sincronización es manual, desde cada proyecto. El permiso que pide alcanza a todos tus repositorios, también los privados, y se retira en GitHub, en **Settings → Applications**. Overleaf guarda el acceso cifrado en MongoDB y la clave en `overleaf/data/.token-cipher.json`, que debe entrar en la copia. No admite Git LFS ni submódulos.
+
 ## Copia y recuperación
 
 Detén los tres servicios con `docker compose stop`. Copia a otro disco `.env` y todo `OVERLEAF_DATA_DIR`, incluidos `overleaf/` (archivos e historial), `mongo/` (usuarios y proyectos) y `redis/` (estado persistente de edición). Conserva propietarios y permisos. Vuelve a arrancar con `docker compose up -d --wait`.

@@ -17,6 +17,9 @@ services:
       REDIS_HOST: redis
       V1_HISTORY_URL: http://sharelatex:3100/api
       EMAIL_CONFIRMATION_DISABLED: "true"
+      GITHUB_SYNC_ENABLED: ${GITHUB_SYNC_ENABLED:-false}
+      GITHUB_SYNC_CLIENT_ID: ${GITHUB_SYNC_CLIENT_ID:-}
+      GITHUB_SYNC_CLIENT_SECRET: ${GITHUB_SYNC_CLIENT_SECRET:-}
     volumes:
       - ${OVERLEAF_DATA_DIR:-./runtime}/overleaf:/var/lib/overleaf
     depends_on:
