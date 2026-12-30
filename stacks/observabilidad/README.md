@@ -170,6 +170,7 @@ Arranca primero `docker compose up -d --wait uptime-kuma`. En el asistente de Ku
 | Vaultwarden | HTTP(s) | Nombre HTTPS de Vaultwarden con la ruta `/alive` |
 | Immich | HTTP(s) | Nombre HTTPS de Immich con la ruta `/api/server/ping` |
 | Overleaf | HTTP(s) | Nombre HTTPS de Overleaf con la ruta `/status` |
+| OpenCloud | HTTP(s) | Nombre HTTPS de OpenCloud con la ruta `/status.php` |
 | SQL Server 2025 | Puerto TCP | Dirección del servidor SQL, puerto `1433`. |
 | RustDesk - Panel | HTTP(s) | `GET https://rustdesk-api.home.example.org/healthz` con el nombre privado real y código esperado `200`. |
 | RustDesk - Servidor ID | Puerto TCP | Dirección del servidor RustDesk, puerto `21116`. |

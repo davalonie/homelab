@@ -23,4 +23,4 @@ Para Requiem y Navidrome conserva bases, cuentas, listas, configuración y clave
 3. Comprueba el acceso y una operación representativa, como leer un documento o recuperar una foto.
 4. Registra el resultado y la antigüedad de los datos recuperados en el inventario privado.
 
-Consulta también los procedimientos de [música](../stacks/music/README.md#copias), [Immich](../stacks/immich/README.md), [Vaultwarden](../stacks/vaultwarden/README.md) y [SQL Server](../stacks/sqlserver/README.md).
+Consulta también los procedimientos de [música](../stacks/music/README.md#copias), [Immich](../stacks/immich/README.md), [Vaultwarden](../stacks/vaultwarden/README.md), [OpenCloud](../stacks/opencloud/README.md#copia-y-recuperación) y [SQL Server](../stacks/sqlserver/README.md).

@@ -1,0 +1,44 @@
+name: opencloud
+
+services:
+  opencloud:
+    image: opencloudeu/opencloud:9.1.2@sha256:f0ca354de614f4196ce67e9a2bd896baf3b08e77fe5794ba3c7905b056cf0d66
+    user: "${OPENCLOUD_UID:-1000}:${OPENCLOUD_GID:-1000}"
+    entrypoint: ["/bin/sh", "-c"]
+    # init genera la configuración y sus claves la primera vez. Después falla porque ya existe, y se ignora.
+    command: ["opencloud init || true; exec opencloud server"]
+    ports:
+      - "${OPENCLOUD_BIND:-127.0.0.1}:${OPENCLOUD_PORT:-9200}:9200"
+    environment:
+      OC_URL: ${OPENCLOUD_URL:?Configura OPENCLOUD_URL en .env}
+      IDM_ADMIN_PASSWORD: ${OPENCLOUD_ADMIN_PASSWORD:?Configura OPENCLOUD_ADMIN_PASSWORD en .env}
+      # El HTTPS lo pone el proxy inverso.
+      PROXY_TLS: "false"
+      OC_INSECURE: ${OPENCLOUD_INSECURE:-false}
+      PROXY_ENABLE_BASIC_AUTH: ${OPENCLOUD_BASIC_AUTH:-false}
+      OC_DEFAULT_LANGUAGE: es
+      OC_LOG_LEVEL: warn
+      FRONTEND_CHECK_FOR_UPDATES: "false"
+      STORAGE_USERS_POSIX_ROOT: /archivos
+      # Carpetas con el nombre de usuario en vez de un identificador.
+      STORAGE_USERS_POSIX_PERSONAL_SPACE_PATH_TEMPLATE: "users/{{.User.Username | lower}}"
+    volumes:
+      - ${OPENCLOUD_STATE_DIR:-./runtime}/config:/etc/opencloud
+      - ${OPENCLOUD_STATE_DIR:-./runtime}/data:/var/lib/opencloud
+      # Si el disco no está montado, el contenedor no arranca en vez de escribir en otro sitio.
+      - type: bind
+        source: ${OPENCLOUD_FILES_DIR:-./runtime/files}
+        target: /archivos
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9200/status.php"]
+      start_period: 1m
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    stop_grace_period: 60s
+    restart: unless-stopped

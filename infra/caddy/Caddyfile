@@ -52,6 +52,11 @@
 		reverse_proxy {$OVERLEAF_UPSTREAM}
 	}
 
+	@opencloud host {$OPENCLOUD_HOST:opencloud.invalid}
+	handle @opencloud {
+		reverse_proxy {$OPENCLOUD_UPSTREAM:opencloud.invalid:9200}
+	}
+
 	@grafana host {$GRAFANA_HOST:grafana.invalid}
 	handle @grafana {
 		redir /disponibilidad https://{$KUMA_HOST:kuma.invalid}/ 302

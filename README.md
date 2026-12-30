@@ -10,13 +10,14 @@ flowchart TD
     PVE --> VM[VM Debian con Docker Compose]
     LXC --> Access[Tailscale · Pi-hole · Caddy · Authentik]
     LXC --> Tools[Observabilidad · RustDesk · SQL Server]
-    VM --> Apps[Overleaf · Vaultwarden · cAdvisor]
+    VM --> Apps[Overleaf · Vaultwarden · OpenCloud · cAdvisor]
     VM --> Music[Requiem · Navidrome]
     VM --> Media[Jellyfin y gestión multimedia]
     VM --> Photos[Immich]
     Music -->|Canciones| USB[HDD USB en la VM]
     Media -->|Biblioteca y descargas| USB
     Photos -->|Originales y vídeos| USB
+    Apps -->|Archivos de OpenCloud| USB
     VM -->|Sistemas, bases, cachés y miniaturas| SSD[NVMe]
 ```
 
@@ -40,6 +41,7 @@ Cada carpeta incluye su propia configuración y guía de uso. Puedes desplegar l
 | [RustDesk](stacks/rustdesk/README.md) | Servidor de ID y relay, con una variante de [RD Panel](stacks/rustdesk/rdpanel/README.md). |
 | [SQL Server](stacks/sqlserver/README.md) | Entorno de desarrollo con volumen persistente. |
 | [Overleaf CE+](stacks/overleaf/README.md) | Edición colaborativa de documentos LaTeX. |
+| [OpenCloud](stacks/opencloud/README.md) | Archivos sincronizados entre equipos y el servidor. |
 | [Observabilidad](stacks/observabilidad/README.md) | Centro de control con Grafana, Prometheus, Uptime Kuma y energía Intel RAPL. |
 
 ## Centro de control
